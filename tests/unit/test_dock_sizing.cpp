@@ -142,6 +142,17 @@ TEST_CASE("Adaptive vertical sizing includes both primary-axis insets", "[docksi
     CHECK(result.fits);
     CHECK(result.contentLength + result.magnificationReserve
           <= result.availableContentLength + 1e-6);
+
+    // The compositor can shorten the stretched layer surface inside an
+    // exclusive zone (for example below a 32 px top panel). The fit must use
+    // that real length, not the full 1080 px output height.
+    input.availableLength = 1048.0;
+    const auto constrained = kdockw::computeAdaptiveDockSizing(input);
+    CHECK(constrained.availableContentLength == 1040.0);
+    CHECK(constrained.iconSize > kdockw::kMinimumAdaptiveIconSize);
+    CHECK(constrained.fits);
+    CHECK(constrained.contentLength + constrained.magnificationReserve
+          <= constrained.availableContentLength + 1e-6);
 }
 
 TEST_CASE("Adaptive dock sizing reports residual overflow at the minimum", "[docksizing]")

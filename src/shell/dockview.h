@@ -30,6 +30,7 @@ class VirtualDesktopInfo;
 
 class KDockWSettings;
 class QScreen;
+class QResizeEvent;
 class QLocalServer;
 class QLocalSocket;
 
@@ -237,6 +238,10 @@ protected:
     /// A drag over the dock surface, including the hidden dock's edge strip,
     /// counts as a hover so an auto-hidden dock comes up to take the drop.
     bool event(QEvent *event) override;
+    /// The compositor may constrain the stretched layer-shell axis (for
+    /// example below a top panel). Adaptive sizing must use that real surface
+    /// length, not the full output geometry.
+    void resizeEvent(QResizeEvent *event) override;
 
 private:
     /// Extra height above the panel needed for zoomed icons.
@@ -268,6 +273,7 @@ private:
     qreal m_adaptiveOverflowLength = 0.0;
     bool m_adaptiveSizingActive = false;
     bool m_adaptiveSizingUpdateScheduled = false;
+    int m_lastAdaptiveSurfaceLength = -1;
     DockVisibilityController *m_visibilityController = nullptr;
     std::unique_ptr<PointerFocusTracker> m_pointerFocusTracker;
     PointerFocusTrackerFactory m_pointerTrackerFactory;

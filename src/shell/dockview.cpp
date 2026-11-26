@@ -27,6 +27,7 @@
 #include <QRegularExpression>
 #include <QQuickStyle>
 #include <QRegion>
+#include <QResizeEvent>
 #include <LayerShellQt/Window>
 
 #include <taskmanager/tasksmodel.h>
@@ -834,7 +835,22 @@ void DockView::setEdge(DockPlatform::Edge edge)
     if (m_edge == edge) {
         return;
     }
+    const bool wasVertical = isVertical();
     m_edge = edge;
+#ifndef KDOCKW_COMPAT_NO_LAYERSHELL_DESIRED_SIZE
+    // Restore the stretched axis only when the orientation changes. The
+    // compositor may then constrain it to the real available area (for example
+    // below a top panel); resizeEvent() re-fits that length. Moving between
+    // Left and Right (or Top and Bottom) keeps the existing axis untouched.
+    if (isVisible() && wasVertical != isVertical()) {
+        const QRect screen = screenGeometry();
+        if (isVertical() && screen.height() > 0) {
+            setHeight(screen.height());
+        } else if (!isVertical() && screen.width() > 0) {
+            setWidth(screen.width());
+        }
+    }
+#endif
     updateSize();
     Q_EMIT edgeChanged();
 }
@@ -945,8 +961,16 @@ void DockView::recomputeAdaptiveSizing()
     const qreal configuredSpacing = configuredIconSpacing();
     const QRect screen = screenGeometry();
 
+    const qreal surfaceLength = isVertical() ? height() : width();
+    const qreal screenLength = isVertical() ? screen.height() : screen.width();
     kdockw::DockSizingInput input;
-    input.availableLength = isVertical() ? screen.height() : screen.width();
+    // The stretched layer-shell axis can be shorter than the output geometry
+    // when the compositor places it inside an exclusive zone. The real surface
+    // length is authoritative; the output length is only a pre-show fallback.
+    input.availableLength = surfaceLength > 0.0 ? surfaceLength : screenLength;
+    if (surfaceLength > 0.0) {
+        m_lastAdaptiveSurfaceLength = static_cast<int>(std::lround(surfaceLength));
+    }
     input.configuredIconSize = configured;
     input.configuredSpacing = configuredSpacing;
     input.minimumIconSize = kdockw::kMinimumAdaptiveIconSize;
@@ -1011,6 +1035,7 @@ void DockView::recomputeAdaptiveSizing()
             << "configured=" << configured
             << "effective=" << effective
             << "spacing=" << spacing
+            << "surface=" << input.availableLength
             << "available=" << result.availableContentLength
             << "content=" << result.contentLength
             << "reserve=" << result.magnificationReserve
@@ -1035,6 +1060,24 @@ int DockView::panelBarHeight() const
 DockPlatform *DockView::platform() const
 {
     return m_platform.get();
+}
+
+void DockView::resizeEvent(QResizeEvent *event)
+{
+    QQuickView::resizeEvent(event);
+
+    // A double-anchored layer surface is sized by the compositor. When that
+    // size differs from the output geometry (an exclusive zone above or below
+    // the dock), the primary-axis fit must use the compositor's real length.
+    if (!isVisible()) {
+        return;
+    }
+    const int surfaceLength = isVertical() ? height() : width();
+    if (surfaceLength <= 0 || surfaceLength == m_lastAdaptiveSurfaceLength) {
+        return;
+    }
+    m_lastAdaptiveSurfaceLength = surfaceLength;
+    scheduleAdaptiveSizingUpdate();
 }
 
 bool DockView::event(QEvent *event)
@@ -1138,15 +1181,27 @@ void DockView::updateSize()
     const QRect screenGeo = dockScreen() ? dockScreen()->geometry() : QRect();
 
     if (isVertical()) {
-        // Vertical dock: h becomes width, screen height becomes height
+        // Vertical dock: h becomes width, the compositor owns the height.
         setWidth(h);
+#ifdef KDOCKW_COMPAT_NO_LAYERSHELL_DESIRED_SIZE
         setHeight(screenGeo.height());
+#else
+        if (!isVisible()) {
+            setHeight(screenGeo.height());
+        }
+#endif
         // Layer-shell: 0 on double-anchored axis (Top+Bottom) lets compositor decide
         m_platform->setSize(QSize(h, 0));
     } else {
-        // Horizontal dock: screen width becomes width, h becomes height
-        setWidth(screenGeo.width());
+        // Horizontal dock: h becomes height, the compositor owns the width.
         setHeight(h);
+#ifdef KDOCKW_COMPAT_NO_LAYERSHELL_DESIRED_SIZE
+        setWidth(screenGeo.width());
+#else
+        if (!isVisible()) {
+            setWidth(screenGeo.width());
+        }
+#endif
         // Layer-shell: 0 on double-anchored axis (Left+Right) lets compositor decide
         m_platform->setSize(QSize(0, h));
     }
