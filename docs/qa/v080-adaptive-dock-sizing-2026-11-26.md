@@ -107,6 +107,8 @@ owner after adaptive sizing acceptance. Do not implement either now.
 - Existing QML/KWin integration coverage for hit testing, DnD, previews,
   Launcher, media widget, badges, indicators and all edges passed unchanged.
 - `git diff --check` and docs SEO checks passed.
+- `clang-format` is not installed in this environment; the repository pre-commit formatting hook could not be run. Formatting was kept consistent manually.
+- Full Distro E2E was not run for this development candidate.
 
 ## Diagnostic candidate
 
