@@ -1,7 +1,8 @@
 # KDockW v0.8.0 — Dock Overflow Protection
 
 Date: 2026-11-26
-Status: implementation review; owner manual acceptance pending.
+Status: accepted by the owner on 2026-11-26. Documented limitations remain in
+force; scenarios not separately exercised are not claimed as verified.
 
 ## Approved behavior
 
@@ -81,6 +82,8 @@ layer surface and lose trailing items.
 - Production Release full CTest: **261/262 passed**. The single failure was
   `kdockw_update_checker_launcher_tests`, an unrelated environment-inspection
   race in an existing test. The failed test passed when rerun in isolation.
+  The instability is recorded in the Update Checker Scheduling task card for
+  investigation and stabilization in that task.
 - Diagnostic Release full CTest: **266/266 passed**.
 - New unit coverage:
   - no overflow while the full row fits;
@@ -112,8 +115,9 @@ layer surface and lose trailing items.
 - Candidate profile: `overflow-stack-review` (isolated). It deliberately contains
   20 additional launchers so the dock reaches the overflow range at 24 px.
   The normal `adaptive-sizing-review` profile was restored separately.
-- Candidate is currently running on the Left edge. The ellipsis is visible after
-  the last fitting item.
+- The candidate was used for owner acceptance on the Left edge; the ellipsis was
+  visible after the last fitting item. The candidate is now stopped and
+  installed stable KDockW v0.7.2 is running.
 
 Relaunch the overflow acceptance profile:
 
@@ -128,6 +132,13 @@ Restore stable after acceptance:
 ```bash
 tools/kdockw-v080-dev-stop-and-restore
 ```
+
+## Owner acceptance — 2026-11-26
+
+The owner completed the manual acceptance pass and accepted the Overflow Stack.
+The task was moved to `done`. The checklist below is retained as the record of
+the accepted behavior and the documented limitations remain part of the
+implementation.
 
 ## Manual acceptance checklist
 
@@ -145,7 +156,8 @@ tools/kdockw-v080-dev-stop-and-restore
 
 ## Known limitations
 
-- Owner manual acceptance in real Plasma/Wayland is **NOT VERIFIED**.
+- Manual acceptance is complete; separately unreported scenarios are not
+  claimed as verified.
 - Dragging rows out of the popup is not implemented; hidden entries remain in
   the original model and are not corrupted. Dock reorder continues to operate
   on visible rows only.

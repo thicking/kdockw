@@ -659,13 +659,13 @@ acceptance was 36/36. The source archive, both DEBs, Fedora RPM, and
   remains running for v0.8.0 development. See
   [`v0.8.0-adaptive-dock-sizing-2026-11-26.md`](docs/qa/v080-adaptive-dock-sizing-2026-11-26.md).
   Residual overflow is handled by Dock Overflow Protection.
-- [ ] **Dock Overflow Protection (`08f9576485df21a7`, High / review):** when the
+- [x] **Dock Overflow Protection (`08f9576485df21a7`, High / done):** when the
   full row still does not fit at the 24 px minimum, keep the largest fitting
   prefix and move the rest into an approved Overflow Stack. The ellipsis remains
   inside the dock and opens a Folder Stack-style popup with real identity,
   badges, indicators, context menus and activation. Items return automatically
-  when space becomes available. Implemented; owner manual acceptance is pending.
-  See
+  when space becomes available. The owner accepted the implementation on
+  2026-11-26; documented limitations remain. See
   [`v0.8.0-dock-overflow-protection-2026-11-26.md`](docs/qa/v080-dock-overflow-protection-2026-11-26.md).
 - [ ] **Downloads Stack (`a75ec7a3ccd54b4e`, TODO):** add a Downloads folder with
   a real download-progress indicator and a neutral state when no progress is
@@ -676,7 +676,7 @@ acceptance was 36/36. The source archive, both DEBs, Fedora RPM, and
   elapsed; retry a network failure after 15 minutes while respecting GitHub
   `Retry-After` and rate-limit limits. Do not repeat notifications for the same
   version; keep the existing automatic/notification settings and manual checks.
-  Planned separately from the current Dock Overflow Protection acceptance.
+  Planned as a separate task; it also owns the flaky update-checker launcher test investigation.
 
 Follow Active external drag (`9a617a384d89dd4b`) is cancelled and is not part of
 v0.8.0: the owner declined further development of automatic dock movement that
