@@ -1,7 +1,8 @@
 # KDockW v0.8.0 — Adaptive Dock Sizing
 
 Date: 2026-11-26
-Status: implementation review; owner manual acceptance pending.
+Status: accepted by the owner on 2026-11-26. The diagnostic candidate remains
+running for v0.8.0 development.
 
 ## Problem
 
@@ -201,7 +202,7 @@ Vertical geometry follow-up (`9c88f80`, `a977209`):
 - Installed stable `/usr/bin/kdockw` v0.7.2 was **not stopped** and was not
   changed.
 
-Launch (after the owner decides to begin manual acceptance):
+The accepted candidate is currently running. To relaunch the same profile:
 
 ```bash
 systemctl --user stop 'app-com.thicking.kdockw@*.service'
@@ -218,12 +219,21 @@ The start script refuses if stable is still running, if another KDockW process
 is active, or if the stage identity/catalog checks fail. The restore script
 stops only the recorded candidate and starts the installed stable version.
 
+## Owner acceptance — 2026-11-26
+
+The owner completed the manual acceptance pass and accepted Adaptive Dock
+Sizing. Horizontal and vertical adaptation, all four edges, the corrected
+vertical geometry, size restoration and the existing interactions were
+confirmed in real Plasma/Wayland. The task was moved to `done`.
+
+The candidate at Build ID
+`e0018e3b2648d4e032b252aed87dddff15c96e63` is intentionally left running for the
+next v0.8.0 task; stable v0.7.2 was not changed.
+
 ## Manual acceptance checklist
 
-First owner pass: horizontal adaptation passed; vertical bottom spacing and
-trailing-icon clipping failed. The follow-up fix is installed in the updated
-candidate; the checklist below must be repeated in real Plasma/Wayland before
-the task leaves `review`.
+The checklist below is retained as the reference for future candidates and for
+the v0.8.0 release acceptance pass.
 
 Use a dense dock with enough task icons, a Folder Stack, Launcher, media widget,
 separator/spacer and at least one unpinned running application.
@@ -255,12 +265,10 @@ separator/spacer and at least one unpinned running application.
 
 ## Known limitations
 
-- The first owner pass verified horizontal adaptation but found the vertical
-  defect described above. The fix has automated coverage and a left/right
-  visual check, but final owner re-acceptance on real Plasma/Wayland is
-  **NOT VERIFIED**.
+- Manual acceptance is complete; no known defect remains from this task.
 - The overflow solution and its UX are **NOT IMPLEMENTED**; only residual
-  overflow is calculated and exposed.
+  overflow is calculated and exposed. The approved Overflow Stack is the next
+  v0.8.0 task.
 - Fixed-width widgets do not shrink, so a dock made mostly of large fixed
   widgets can still overflow at the 24 px icon floor.
 - Adaptive size changes disable the panel cross-axis size animation while the

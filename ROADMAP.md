@@ -648,16 +648,15 @@ acceptance was 36/36. The source archive, both DEBs, Fedora RPM, and
 
 ## v0.8.0 — Adaptive Dock Sizing, Overflow Protection, Downloads Stack & Update Checker Scheduling (in progress) ⬅️ Current approved milestone
 
-- [ ] **Adaptive Dock Sizing (`9e388f987f05ee44`, High / review):** automatically
+- [x] **Adaptive Dock Sizing (`9e388f987f05ee44`, High / done):** automatically
   reduce effective icon size and spacing to fit the selected output and dock
   edge, restoring the user's configured size when space returns. Fixed widgets
   keep their extents; spacing scales with icons; the magnification allowance and
   all four edges are included. The automatic floor is 24 logical pixels.
-  Implemented in the existing DockView geometry path with a diagnostic candidate
-  and full local test coverage. The first owner pass accepted horizontal sizing
-  and found a vertical bottom-spacing/clipping defect; the fixes keep vertical
-  center-aligned content symmetrical and fit the real constrained layer-surface
-  length, and await owner re-acceptance in real Plasma/Wayland. See
+  Implemented in the existing DockView geometry path with full local test
+  coverage. The owner accepted the implementation on 2026-11-26 after the
+  vertical centering and real layer-surface fixes; the diagnostic candidate
+  remains running for v0.8.0 development. See
   [`v0.8.0-adaptive-dock-sizing-2026-11-26.md`](docs/qa/v080-adaptive-dock-sizing-2026-11-26.md).
   Residual overflow is calculated but not implemented.
 - [ ] **Dock Overflow Protection (`08f9576485df21a7`, High / TODO; depends on Adaptive
