@@ -717,4 +717,36 @@
       <default>true</default>
     </entry>
   </group>
+  <group name="DownloadsStack">
+    <entry name="DownloadsStackWidgetConfigured" type="Bool">
+      <label>Downloads Stack widget initialized in dock entries</label>
+      <default>false</default>
+    </entry>
+    <entry name="DownloadsStackMode" type="Int">
+      <label>Downloads Stack display mode (0=Automatic, 1=Fan, 2=Grid)</label>
+      <default>0</default>
+      <min>0</min>
+      <max>2</max>
+    </entry>
+    <entry name="DownloadsStackIconStyle" type="Int">
+      <label>Downloads Stack icon appearance (0=Folder, 1=Stack)</label>
+      <default>1</default>
+      <min>0</min>
+      <max>1</max>
+    </entry>
+    <entry name="DownloadsStackSortMode" type="Int">
+      <label>Downloads Stack sort order (0=Added, 1=Name, 2=Modified, 3=Type)</label>
+      <default>0</default>
+      <min>0</min>
+      <max>3</max>
+    </entry>
+    <entry name="DownloadsStackShowProgress" type="Bool">
+      <label>Show browser download progress on the Downloads Stack</label>
+      <default>true</default>
+    </entry>
+    <entry name="DownloadsStackCompletionAnimation" type="Bool">
+      <label>Bounce the Downloads Stack when a download finishes</label>
+      <default>true</default>
+    </entry>
+  </group>
 </kcfg>

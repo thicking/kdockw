@@ -7,6 +7,7 @@
 #include "dockvisibilitycontroller.h"
 #include "kdockw.h"
 #include "models/dockpresentationmodel.h"
+#include "models/downloadsthumbnailprovider.h"
 #include "models/taskiconprovider.h"
 #include "models/icondiag.h"
 #include "platform/pointerfocustracker.h"
@@ -287,6 +288,7 @@ void DockView::initialize(TaskManager::TasksModel *tasksModel,
     m_iconProvider = new TaskIconProvider(m_settings->iconNormalization(), m_iconDiagnostics);
     m_iconProvider->setIconScale(m_settings->iconScale());
     engine()->addImageProvider(QStringLiteral("icon"), m_iconProvider);
+    engine()->addImageProvider(QStringLiteral("downloadsthumb"), new DownloadsThumbnailProvider);
 
     // Invalidate icon normalization cache when icon theme changes
     connect(KIconLoader::global(), &KIconLoader::iconChanged, this, [this]() {

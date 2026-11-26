@@ -66,6 +66,19 @@ inline QUrl diagnosticReleaseMockApiUrl()
 #endif
 }
 
+inline QString diagnosticDownloadsDirectory()
+{
+#ifdef KDOCKW_DIAGNOSTIC_BUILD
+    static const QString path = [] {
+        const QString value = qEnvironmentVariable("KDOCKW_DIAGNOSTIC_DOWNLOADS_DIR");
+        return !value.isEmpty() && QFileInfo(value).isAbsolute() ? QDir::cleanPath(value) : QString{};
+    }();
+    return path;
+#else
+    return {};
+#endif
+}
+
 inline QString diagnosticReleaseOpenLogPath()
 {
 #ifdef KDOCKW_DIAGNOSTIC_BUILD
@@ -91,6 +104,7 @@ inline void clearDiagnosticLaunchEnvironment()
     qunsetenv("KDOCKW_DIAGNOSTIC_RELEASE_MOCK");
     qunsetenv("KDOCKW_DIAGNOSTIC_RELEASE_API_URL");
     qunsetenv("KDOCKW_DIAGNOSTIC_RELEASE_OPEN_LOG");
+    qunsetenv("KDOCKW_DIAGNOSTIC_DOWNLOADS_DIR");
 #endif
 }
 

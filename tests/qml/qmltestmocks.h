@@ -53,6 +53,7 @@ class MockFolderStackModel : public QAbstractListModel
     Q_PROPERTY(QUrl currentUrl READ currentUrl NOTIFY currentUrlChanged)
     Q_PROPERTY(QString errorMessage READ errorMessage NOTIFY errorMessageChanged)
     Q_PROPERTY(bool loading READ loading NOTIFY loadingChanged)
+    Q_PROPERTY(int count READ count NOTIFY countChanged)
 
 public:
     using QAbstractListModel::QAbstractListModel;
@@ -73,6 +74,8 @@ public:
             return entry.iconName;
         case Qt::UserRole + 2:
             return entry.isDirectory;
+        case Qt::UserRole + 3:
+            return QUrl::fromLocalFile(m_currentUrl.toLocalFile() + QLatin1Char('/') + entry.display);
         default:
             return {};
         }
@@ -81,12 +84,14 @@ public:
     {
         return {{Qt::DisplayRole, "display"},
                 {Qt::UserRole + 1, "iconName"},
-                {Qt::UserRole + 2, "isDirectory"}};
+                {Qt::UserRole + 2, "isDirectory"},
+                {Qt::UserRole + 3, "fileUrl"}};
     }
     QUrl rootUrl() const { return m_rootUrl; }
     QUrl currentUrl() const { return m_currentUrl; }
     QString errorMessage() const { return {}; }
     bool loading() const { return false; }
+    int count() const { return rowCount(); }
     Q_INVOKABLE bool openFolder(const QUrl &url)
     {
         m_rootUrl = url;
@@ -107,8 +112,13 @@ public:
             m_entries = {{QStringLiteral("nested.txt"), QStringLiteral("text-plain"), false}};
             endResetModel();
             Q_EMIT currentUrlChanged();
+            Q_EMIT countChanged();
         }
         return true;
+    }
+    Q_INVOKABLE bool isDirectoryAt(int row) const
+    {
+        return row >= 0 && row < m_entries.size() && m_entries.at(row).isDirectory;
     }
     Q_INVOKABLE void goUp()
     {
@@ -119,6 +129,7 @@ public:
         Q_EMIT currentUrlChanged();
     }
     Q_INVOKABLE void openCurrentFolder() {}
+    Q_INVOKABLE bool openContainingFolder(int row) { return row >= 0 && row < m_entries.size(); }
     Q_INVOKABLE void close() {}
 
 Q_SIGNALS:
@@ -126,6 +137,7 @@ Q_SIGNALS:
     void currentUrlChanged();
     void errorMessageChanged();
     void loadingChanged();
+    void countChanged();
 
 private:
     struct Entry {
@@ -139,6 +151,7 @@ private:
         m_entries = {{QStringLiteral("Nested"), QStringLiteral("folder"), true},
                      {QStringLiteral("readme.txt"), QStringLiteral("text-plain"), false}};
         endResetModel();
+        Q_EMIT countChanged();
     }
     QUrl m_rootUrl;
     QUrl m_currentUrl;

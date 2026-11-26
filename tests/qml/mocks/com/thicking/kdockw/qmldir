@@ -8,6 +8,7 @@ singleton DockContextMenu 1.0 DockContextMenu.qml
 singleton PreviewController 1.0 PreviewController.qml
 singleton NotificationTracker 1.0 NotificationTracker.qml
 singleton LauncherEntryTracker 1.0 LauncherEntryTracker.qml
+singleton DownloadsStack 1.0 DownloadsStack.qml
 singleton KDockWMocks 1.0 KDockWMocks.qml
 MockMediaPlayerController 1.0 MockMediaPlayerController.qml
 MediaArtworkItem 1.0 MediaArtworkItem.qml

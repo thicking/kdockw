@@ -94,6 +94,7 @@ int main(int argc, char *argv[])
     (void)kdockw::diagnosticReleaseMockModeEnabled();
     (void)kdockw::diagnosticReleaseMockApiUrl();
     (void)kdockw::diagnosticReleaseOpenLogPath();
+    (void)kdockw::diagnosticDownloadsDirectory();
     kdockw::IconDiagnostics::prepareProcessEnvironment();
     kdockw::clearDiagnosticLaunchEnvironment();
     aboutData = kdockw::Application::makeAboutData();

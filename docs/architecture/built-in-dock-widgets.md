@@ -52,6 +52,14 @@ is the only row for all discovered MPRIS sessions; selecting a player does not
 create or persist another dock entry. Its three display modes change the row's
 primary extent while retaining the same stable entry ID and saved order.
 
+The Downloads Stack is another built-in widget descriptor
+(`widgetKind=downloadsStack`). It is seeded once in the same way, remains a
+single row, and is magnifiable like the Application Launcher icon. Its model,
+Fan/Grid popup, thumbnail provider, progress scoping, and overflow behavior are
+documented in [downloads-stack.md](downloads-stack.md). The popup is owned by
+`main.qml` once rather than by every dock surface so a Downloads Stack hidden
+inside the Overflow Stack still opens the same model and actions.
+
 The v3 separator migrates to visible with automatic size (`size=0`). Version 4
 stores explicit size and visibility. Version 5 stores whether an Application
 Launcher icon is a user override. Earlier launcher entries infer an override

@@ -2273,3 +2273,242 @@ msgstr "Дополнительные элементы дока"
 #: src/qml/OverflowStackPopup.qml
 msgid "Running application"
 msgstr "Запущенное приложение"
+
+#: src/qml/DownloadsStackItem.qml
+msgid "Open Downloads"
+msgstr "Открыть «Загрузки»"
+
+#: src/qml/DownloadsStackItem.qml src/qml/DownloadsStackPopup.qml
+msgid "Refresh"
+msgstr "Обновить"
+
+#: src/qml/DownloadsStackPopup.qml
+#, qt-format
+msgid "Showing the newest %1 items. Open the Downloads folder to see everything."
+msgstr "Показаны последние %1 элементов. Откройте папку «Загрузки», чтобы увидеть все файлы."
+
+#: src/qml/DownloadsStackPopup.qml
+msgid "Loading downloads…"
+msgstr "Загрузка списка…"
+
+#: src/qml/DownloadsStackPopup.qml
+#, qt-format
+msgid "Downloading — %1% · %2"
+msgstr "Загрузка — %1% · %2"
+
+#: src/qml/DownloadsStackPopup.qml
+#, qt-format
+msgid "Downloading — %1%"
+msgstr "Загрузка — %1%"
+
+#: src/qml/DownloadsStackPopup.qml
+msgid "Browser download activity"
+msgstr "Активность загрузок браузера"
+
+#: src/qml/DownloadsStackPopup.qml src/qml/DockItem.qml
+msgid "Download in progress"
+msgstr "Идёт загрузка"
+
+#: src/qml/DownloadsStackPopup.qml
+#, qt-format
+msgid "1 item"
+msgid_plural "%1 items"
+msgstr[0] "%1 элемент"
+msgstr[1] "%1 элемента"
+msgstr[2] "%1 элементов"
+
+#: src/qml/DownloadsStackPopup.qml
+#, qt-format
+msgid "1 more item"
+msgid_plural "%1 more items"
+msgstr[0] "ещё %1 элемент"
+msgstr[1] "ещё %1 элемента"
+msgstr[2] "ещё %1 элементов"
+
+#: src/qml/DownloadsStackPopup.qml
+msgid "Show all downloads in a grid"
+msgstr "Показать все загрузки сеткой"
+
+#: src/qml/DownloadsStackPopup.qml
+msgid "Open Downloads in the file manager"
+msgstr "Открыть «Загрузки» в файловом менеджере"
+
+#: src/qml/DownloadsStackPopup.qml
+msgid "Application-reported aggregate progress for browser download activity. It is not assigned to a specific file."
+msgstr "Общий прогресс загрузок браузера, который сообщает приложение. Он не относится к конкретному файлу."
+
+#: src/qml/DownloadsStackPopup.qml
+msgid "A download looks active, but no application reported a reliable percentage."
+msgstr "Загрузка выглядит активной, но приложение не сообщило достоверный процент."
+
+#: src/qml/DownloadsStackPopup.qml
+msgid "The Downloads folder is not available"
+msgstr "Папка «Загрузки» недоступна"
+
+#: src/qml/DownloadsStackPopup.qml
+msgid "It will appear here automatically when the folder is available again."
+msgstr "Она появится здесь автоматически, когда снова станет доступна."
+
+#: src/qml/DownloadsStackPopup.qml
+msgid "No downloads yet"
+msgstr "Загрузок пока нет"
+
+#: src/qml/DownloadsStackPopup.qml
+msgid "Show in Folder"
+msgstr "Показать в папке"
+
+#: src/qml/DownloadsStackPopup.qml
+msgid "Copy Path"
+msgstr "Скопировать путь"
+
+#: src/qml/DockItem.qml
+msgid "Downloads"
+msgstr "Загрузки"
+
+#: src/qml/DockItem.qml
+msgid "Loading"
+msgstr "Загрузка"
+
+#: src/qml/main.qml
+msgid "Downloads Stack already added"
+msgstr "Стопка загрузок уже добавлена"
+
+#: src/qml/main.qml
+msgid "Add Downloads Stack"
+msgstr "Добавить стопку загрузок"
+
+#: src/qml/main.qml
+msgid "The dock already has a Downloads Stack widget."
+msgstr "В доке уже есть виджет стопки загрузок."
+
+#: src/qml/main.qml
+msgid "Add the XDG Downloads folder as an interactive stack."
+msgstr "Добавить папку загрузок XDG как интерактивную стопку."
+
+#: src/qml/main.qml
+msgid "One Downloads Stack follows the XDG Downloads folder. Configure Fan or Grid mode in Settings → Downloads Stack."
+msgstr "Одна стопка загрузок следует папке загрузок XDG. Режим веера или сетки настраивается в разделе «Настройки → Стопка загрузок»."
+
+#: src/qml/main.qml src/qml/SettingsDialog.qml src/qml/settings/DownloadsPage.qml
+msgid "Downloads Stack"
+msgstr "Стопка загрузок"
+
+#: src/qml/SettingsDialog.qml
+msgid "Fan"
+msgstr "Веер"
+
+#: src/qml/SettingsDialog.qml src/qml/settings/DownloadsPage.qml
+msgid "Grid"
+msgstr "Сетка"
+
+#: src/qml/SettingsDialog.qml src/qml/settings/DownloadsPage.qml
+msgid "Automatic"
+msgstr "Автоматически"
+
+#: src/qml/SettingsDialog.qml src/qml/settings/DownloadsPage.qml
+msgid "Stack"
+msgstr "Стопка"
+
+#: src/qml/SettingsDialog.qml
+msgid "Download progress"
+msgstr "Прогресс загрузки"
+
+#: src/qml/SettingsDialog.qml src/qml/settings/DownloadsPage.qml
+msgid "Sort order"
+msgstr "Порядок сортировки"
+
+#: src/qml/SettingsDialog.qml
+msgid "Completion animation"
+msgstr "Анимация завершения"
+
+#: src/qml/SettingsDialog.qml
+msgid "XDG"
+msgstr "XDG"
+
+#: src/qml/settings/DownloadsPage.qml
+msgid "Show the XDG Downloads folder as a Fan or a file grid"
+msgstr "Показывать папку загрузок XDG в виде веера или сетки файлов"
+
+#: src/qml/settings/DownloadsPage.qml
+msgid "Automatic uses Fan only when all files fit comfortably; otherwise it uses the scrollable Grid."
+msgstr "В автоматическом режиме веер используется, только когда все файлы удобно помещаются; иначе показывается сетка с прокруткой."
+
+#: src/qml/settings/DownloadsPage.qml
+msgid "Dock icon appearance"
+msgstr "Вид значка в доке"
+
+#: src/qml/settings/DownloadsPage.qml
+msgid "Stack shows real thumbnails or file type icons with the newest file in front."
+msgstr "Стопка показывает настоящие миниатюры или значки типов файлов, а самый новый файл находится спереди."
+
+#: src/qml/settings/DownloadsPage.qml
+msgid "Files with a reliable creation time use it. Otherwise KDockW falls back to the modification time and does not pretend it is the download date."
+msgstr "Для файлов с достоверным временем создания используется оно. Иначе KDockW берёт время изменения и не выдаёт его за дату загрузки."
+
+#: src/qml/settings/DownloadsPage.qml
+msgid "Date added (newest first)"
+msgstr "Дата добавления (сначала новые)"
+
+#: src/qml/settings/DownloadsPage.qml
+msgid "Name"
+msgstr "Имя"
+
+#: src/qml/settings/DownloadsPage.qml
+msgid "Date modified (newest first)"
+msgstr "Дата изменения (сначала новые)"
+
+#: src/qml/settings/DownloadsPage.qml
+msgid "File type"
+msgstr "Тип файла"
+
+#: src/qml/settings/DownloadsPage.qml
+msgid "Download activity"
+msgstr "Активность загрузок"
+
+#: src/qml/settings/DownloadsPage.qml
+msgid "Show download progress"
+msgstr "Показывать прогресс загрузки"
+
+#: src/qml/settings/DownloadsPage.qml
+msgid "Shows a vertical progress bar while a download is active. When the application reports no percentage, KDockW shows an indeterminate indicator instead."
+msgstr "Показывает вертикальную полосу прогресса во время загрузки. Если приложение не сообщает процент, KDockW показывает неопределённый индикатор."
+
+#: src/qml/settings/DownloadsPage.qml
+msgid "Animate when a download finishes"
+msgstr "Анимировать завершение загрузки"
+
+#: src/qml/settings/DownloadsPage.qml
+msgid "A short bounce marks a reliably detected completion. Existing files and cancelled downloads never trigger it."
+msgstr "Короткий подскок отмечает достоверно обнаруженное завершение. Существующие файлы и отменённые загрузки его не вызывают."
+
+#: src/qml/settings/DownloadsPage.qml
+msgid "Progress sources"
+msgstr "Источники прогресса"
+
+#: src/qml/settings/DownloadsPage.qml
+msgid "What KDockW can show"
+msgstr "Что может показать KDockW"
+
+#: src/qml/settings/DownloadsPage.qml
+msgid "Temporary browser files such as .crdownload and .part show that a download is active. A percentage is shown only when a known browser publishes aggregate progress through the Unity LauncherEntry API. That percentage belongs to the browser's download activity as a whole, not to one file. Discover updates and arbitrary file copies are never treated as Downloads progress."
+msgstr "Временные файлы браузера, например .crdownload и .part, показывают, что загрузка активна. Процент показывается, только если известный браузер публикует общий прогресс через Unity LauncherEntry API. Этот процент относится ко всей активности загрузок браузера, а не к одному файлу. Обновления Discover и произвольное копирование файлов никогда не считаются прогрессом загрузок."
+
+#: src/qml/settings/DownloadsPage.qml
+msgid "No synthetic percentages"
+msgstr "Без выдуманных процентов"
+
+#: src/qml/settings/DownloadsPage.qml
+msgid "KDockW does not estimate progress from the current file size, does not read browser history databases, and does not require browser extensions."
+msgstr "KDockW не оценивает прогресс по текущему размеру файла, не читает базы истории браузеров и не требует расширений браузера."
+
+#: src/models/downloadsstackmodel.cpp
+msgid "Could not open the file manager"
+msgstr "Не удалось открыть файловый менеджер"
+
+#: src/models/downloadsstackmodel.cpp
+msgid "The Downloads folder could not be found"
+msgstr "Не удалось найти папку «Загрузки»"
+
+#: src/qml/DownloadsStackPopup.qml
+msgid "Open this folder in the file manager"
+msgstr "Открыть эту папку в файловом менеджере"

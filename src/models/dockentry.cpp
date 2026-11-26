@@ -112,6 +112,15 @@ DockEntry DockEntry::mediaPlayer(DockWidgetSlot slot)
     return entry;
 }
 
+DockEntry DockEntry::downloadsStack(DockWidgetSlot slot)
+{
+    const QString id = QStringLiteral("widget:downloads-stack:%1").arg(QUuid::createUuid().toString(QUuid::WithoutBraces));
+    DockEntry entry{id, DockEntryType::BuiltInWidget};
+    entry.widgetKind = QStringLiteral("downloadsStack");
+    entry.slot = slot;
+    return entry;
+}
+
 bool DockEntry::isValid() const
 {
     if (id.isEmpty()) {
@@ -136,6 +145,9 @@ bool DockEntry::isValid() const
                     && widgetSize == 0)
                 || (widgetKind == QLatin1String("mediaPlayer")
                     && id.startsWith(QLatin1String("widget:media-player:"))
+                    && iconName.isEmpty() && widgetSize == 0)
+                || (widgetKind == QLatin1String("downloadsStack")
+                    && id.startsWith(QLatin1String("widget:downloads-stack:"))
                     && iconName.isEmpty() && widgetSize == 0));
     }
     return false;

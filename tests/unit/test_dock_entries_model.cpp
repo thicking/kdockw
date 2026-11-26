@@ -84,6 +84,36 @@ TEST_CASE("Media player widget is a unique persisted entry and follows runtime v
     CHECK(zoomSpecs.first().toMap().value(QStringLiteral("size")).toDouble() == 280.0);
 }
 
+TEST_CASE("Downloads Stack widget is a unique persisted entry and remains magnifiable", "[dock-widgets][downloads-stack]")
+{
+    kdockw::DockEntriesModel entries;
+    const QString id = entries.appendDownloadsStack(QStringLiteral("end"));
+    REQUIRE_FALSE(id.isEmpty());
+    CHECK(entries.hasDownloadsStack());
+    CHECK(entries.appendDownloadsStack().isEmpty());
+    REQUIRE(entries.entries().size() == 1);
+    CHECK(entries.entries().first().widgetKind == QStringLiteral("downloadsStack"));
+
+    const QString saved = kdockw::DockEntriesCodec::encode(entries.entries());
+    const auto decoded = kdockw::DockEntriesCodec::decode(saved);
+    REQUIRE(decoded.validDocument);
+    REQUIRE(decoded.entries.size() == 1);
+    CHECK(decoded.entries.first().id == id);
+    CHECK(decoded.entries.first().widgetKind == QStringLiteral("downloadsStack"));
+    CHECK(decoded.entries.first().slot == kdockw::DockWidgetSlot::End);
+    CHECK(decoded.entries.first().widgetSize == 0);
+
+    QStandardItemModel tasks;
+    kdockw::DockPresentationModel presentation(&tasks, &entries);
+    QTRY_COMPARE(presentation.rowCount(), 1);
+    CHECK(presentation.data(presentation.index(0, 0), kdockw::DockPresentationModel::WidgetKindRole).toString()
+          == QStringLiteral("downloadsStack"));
+    const auto zoomSpecs = presentation.zoomLayoutSpecs(48);
+    REQUIRE(zoomSpecs.size() == 1);
+    CHECK(zoomSpecs.first().toMap().value(QStringLiteral("canMagnify")).toBool());
+    CHECK(zoomSpecs.first().toMap().value(QStringLiteral("size")).toDouble() == 48.0);
+}
+
 TEST_CASE("Dock entries model appends, moves, and removes only folder stacks", "[dock-entries]")
 {
     kdockw::DockEntriesModel model;

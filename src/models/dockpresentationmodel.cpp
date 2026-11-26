@@ -378,6 +378,7 @@ QVariantList DockPresentationModel::zoomLayoutSpecs(qreal iconSize) const
         const bool widget = row.entryType == QLatin1String("builtInWidget");
         const bool launcher = widget && row.widgetKind == QLatin1String("applicationLauncher");
         const bool media = widget && row.widgetKind == QLatin1String("mediaPlayer");
+        const bool downloads = widget && row.widgetKind == QLatin1String("downloadsStack");
         const bool mediaExpanded = media && m_mediaPlayerDisplayMode == 2;
         const bool mediaControls = media && m_mediaPlayerDisplayMode == 1;
         const bool sizedWidget = widget && row.widgetSize > 0;
@@ -388,7 +389,7 @@ QVariantList DockPresentationModel::zoomLayoutSpecs(qreal iconSize) const
         specs.append(QVariantMap{
             {QStringLiteral("size"), size},
             {QStringLiteral("scalesWithIcon"), usesIconExtent},
-            {QStringLiteral("canMagnify"), !widget || launcher || (media && m_mediaPlayerDisplayMode == 0)},
+            {QStringLiteral("canMagnify"), !widget || launcher || downloads || (media && m_mediaPlayerDisplayMode == 0)},
         });
     }
     if (overflowActive()) {
@@ -409,6 +410,7 @@ QVariantList DockPresentationModel::allZoomLayoutSpecs(qreal iconSize) const
         const bool widget = row.entryType == QLatin1String("builtInWidget");
         const bool launcher = widget && row.widgetKind == QLatin1String("applicationLauncher");
         const bool media = widget && row.widgetKind == QLatin1String("mediaPlayer");
+        const bool downloads = widget && row.widgetKind == QLatin1String("downloadsStack");
         const bool mediaExpanded = media && m_mediaPlayerDisplayMode == 2;
         const bool mediaControls = media && m_mediaPlayerDisplayMode == 1;
         const bool sizedWidget = widget && row.widgetSize > 0;
@@ -419,7 +421,7 @@ QVariantList DockPresentationModel::allZoomLayoutSpecs(qreal iconSize) const
         specs.append(QVariantMap{
             {QStringLiteral("size"), size},
             {QStringLiteral("scalesWithIcon"), usesIconExtent},
-            {QStringLiteral("canMagnify"), !widget || launcher || (media && m_mediaPlayerDisplayMode == 0)},
+            {QStringLiteral("canMagnify"), !widget || launcher || downloads || (media && m_mediaPlayerDisplayMode == 0)},
         });
     }
     return specs;

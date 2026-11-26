@@ -9,6 +9,7 @@
 #include <KFileItem>
 #include <KIO/Global>
 #include <KIO/Job>
+#include <KIO/OpenFileManagerWindowJob>
 #include <KIO/OpenUrlJob>
 #include <KJob>
 #include <KLocalizedString>
@@ -41,6 +42,10 @@ FolderStackModel::FolderStackModel(QObject *parent)
         setLoading(false);
         reportJobError(job->error(), job->errorString());
     });
+    connect(this, &QAbstractItemModel::rowsInserted, this, &FolderStackModel::countChanged);
+    connect(this, &QAbstractItemModel::rowsRemoved, this, &FolderStackModel::countChanged);
+    connect(this, &QAbstractItemModel::modelReset, this, &FolderStackModel::countChanged);
+    connect(this, &QAbstractItemModel::layoutChanged, this, &FolderStackModel::countChanged);
 }
 
 QUrl FolderStackModel::rootUrl() const
@@ -61,6 +66,11 @@ QString FolderStackModel::errorMessage() const
 bool FolderStackModel::loading() const
 {
     return m_loading;
+}
+
+int FolderStackModel::count() const
+{
+    return rowCount();
 }
 
 QVariant FolderStackModel::data(const QModelIndex &index, int role) const
@@ -113,6 +123,12 @@ bool FolderStackModel::openFolder(const QUrl &rootUrl)
     return true;
 }
 
+bool FolderStackModel::isDirectoryAt(int row) const
+{
+    const QModelIndex itemIndex = index(row, 0);
+    return itemIndex.isValid() && data(itemIndex, IsDirectoryRole).toBool();
+}
+
 bool FolderStackModel::openItem(int row)
 {
     const QModelIndex itemIndex = index(row, 0);
@@ -157,6 +173,25 @@ void FolderStackModel::openCurrentFolder()
     if (!m_currentUrl.isEmpty()) {
         openUrlWithDefaultApplication(m_currentUrl);
     }
+}
+
+bool FolderStackModel::openContainingFolder(int row)
+{
+    const QModelIndex itemIndex = index(row, 0);
+    if (!itemIndex.isValid()) {
+        return false;
+    }
+    const QUrl url = data(itemIndex, FileUrlRole).toUrl();
+    if (!url.isValid() || !url.isLocalFile()) {
+        return false;
+    }
+    auto *job = KIO::highlightInFileManager({url});
+    connect(job, &KJob::result, this, [this, job](KJob *) {
+        if (job->error() != KJob::NoError) {
+            setErrorMessage(i18n("Could not open the file manager"));
+        }
+    });
+    return true;
 }
 
 void FolderStackModel::close()

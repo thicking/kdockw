@@ -8,6 +8,9 @@
         <file>MediaPlayerControlButton.qml</file>
         <file>DockSeparator.qml</file>
         <file>FolderStackItem.qml</file>
+        <file>DownloadsStackItem.qml</file>
+        <file>DownloadsStackPopup.qml</file>
+        <file>DownloadsStackLayout.js</file>
         <file>ApplicationLauncherPopup.qml</file>
         <file>ApplicationLauncherToolButton.qml</file>
         <file>ApplicationLauncherMenuItem.qml</file>
@@ -43,6 +46,7 @@
         <file>settings/PreviewPage.qml</file>
         <file>settings/ApplicationLauncherPage.qml</file>
         <file>settings/MediaPlayerPage.qml</file>
+        <file>settings/DownloadsPage.qml</file>
         <file>settings/PreviewSizePresets.js</file>
     </qresource>
 </RCC>

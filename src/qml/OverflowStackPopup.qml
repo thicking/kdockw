@@ -37,6 +37,7 @@ QQC2.Popup {
 
     signal folderStackRequested(var row)
     signal applicationLauncherRequested()
+    signal downloadsStackRequested()
 
     readonly property real cardPadding: DockSettings.previewCardPadding
     readonly property real shadowMargin: Kirigami.Units.smallSpacing * 2
@@ -181,6 +182,10 @@ QQC2.Popup {
         }
         if (row.widgetKind === "applicationLauncher") {
             overflowPopup.applicationLauncherRequested()
+            return
+        }
+        if (row.widgetKind === "downloadsStack") {
+            overflowPopup.downloadsStackRequested()
             return
         }
         if (row.widgetKind === "mediaPlayer") {
@@ -364,6 +369,7 @@ QQC2.Popup {
                         if (entryType === "folderStack") return model.display || i18n("Folder stack")
                         if (widgetKind === "applicationLauncher") return i18n("Application Launcher")
                         if (widgetKind === "mediaPlayer") return i18n("Media Player")
+                        if (widgetKind === "downloadsStack") return i18n("Downloads")
                         return model.display || ""
                     }
                     readonly property bool running: !!(model.IsWindow || model.IsGroupParent)
@@ -391,7 +397,9 @@ QQC2.Popup {
                                     ? (model.iconName || "view-grid")
                                     : overflowTile.widgetKind === "mediaPlayer"
                                         ? "multimedia-player"
-                                        : (model.taskIndex >= 0 ? DockModel.iconName(model.taskIndex) : "")
+                                        : overflowTile.widgetKind === "downloadsStack"
+                                            ? "folder-download"
+                                            : (model.taskIndex >= 0 ? DockModel.iconName(model.taskIndex) : "")
                             fallback: "application-x-executable"
                             Accessible.ignored: true
                         }

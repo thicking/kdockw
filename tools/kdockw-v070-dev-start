@@ -46,6 +46,7 @@ controls_style=""
 media_popup_trace=false
 media_hover_debug=false
 launcher_timing=false
+downloads_dir=""
 
 fail() { printf 'KDockW v%s launcher refused: %s\n' "$candidate_version" "$1" >&2; exit 1; }
 [[ "$candidate_numeric_version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] || fail "candidate version must be numeric x.y.z"
@@ -81,6 +82,12 @@ while (($#)); do
         --media-popup-trace) media_popup_trace=true; shift ;;
         --media-hover-debug) media_hover_debug=true; shift ;;
         --launcher-timing) launcher_timing=true; shift ;;
+        --downloads-dir)
+            (($# >= 2)) || fail "--downloads-dir requires an absolute path"
+            downloads_dir="$2"
+            shift 2
+            ;;
+        --downloads-dir=*) downloads_dir="${1#*=}"; shift ;;
         --model-debug) model_debug=true; shift ;;
         --performance-diagnostics) performance_diagnostics=true; shift ;;
         --qml-profiler) qml_profiler=true; shift ;;
@@ -100,7 +107,7 @@ while (($#)); do
             shift 2
             ;;
         --controls-style=*) controls_style="${1#*=}"; shift ;;
-        *) fail "usage: $0 [--preflight-only] [--wayland-debug] [--profile NAME] [--preview-capture-mode auto|cpu-only] [--task-diagnostics] [--media-popup-trace] [--media-hover-debug] [--launcher-timing] [--model-debug] [--performance-diagnostics] [--qml-profiler] [--experiment-suppress-task-model-forwarding] [--gdb-attach] [--object-census] [--kservice-trace] [--launcher-page PAGE] [--controls-style org.kde.desktop|Fusion|Basic]" ;;
+        *) fail "usage: $0 [--preflight-only] [--wayland-debug] [--profile NAME] [--preview-capture-mode auto|cpu-only] [--task-diagnostics] [--media-popup-trace] [--media-hover-debug] [--launcher-timing] [--downloads-dir PATH] [--model-debug] [--performance-diagnostics] [--qml-profiler] [--experiment-suppress-task-model-forwarding] [--gdb-attach] [--object-census] [--kservice-trace] [--launcher-page PAGE] [--controls-style org.kde.desktop|Fusion|Basic]" ;;
     esac
 done
 if [[ -n "$launcher_page" ]]; then
@@ -150,6 +157,11 @@ if [[ "$wayland_debug" == true ]]; then
     wayland_debug_args+=(--setenv=WAYLAND_DEBUG=client)
     wayland_client_trace_log="${diagnostic_root}/logs/wayland-client-${profile_name:-default}-$(date +%Y%m%d-%H%M%S%N).jsonl"
     wayland_debug_args+=(--setenv="KDOCKW_WAYLAND_CLIENT_TRACE_OUT=${wayland_client_trace_log}")
+fi
+
+if [[ -n "$downloads_dir" ]]; then
+    [[ "$downloads_dir" == /* ]] || fail "--downloads-dir must be an absolute path"
+    [[ "$downloads_dir" != *$'\n'* ]] || fail "--downloads-dir contains a newline"
 fi
 
 [[ -x "$source_binary" ]] || fail "diagnostic build binary is missing: $source_binary"
@@ -469,6 +481,10 @@ controls_style_args=()
 if [[ -n "$controls_style" ]]; then
     controls_style_args+=(--setenv="QT_QUICK_CONTROLS_STYLE=${controls_style}")
 fi
+downloads_dir_args=()
+if [[ -n "$downloads_dir" ]]; then
+    downloads_dir_args+=(--setenv="KDOCKW_DIAGNOSTIC_DOWNLOADS_DIR=${downloads_dir}")
+fi
 plasma_config_args=(--setenv="KDOCKW_PLASMA_CONFIG_HOME=${source_config_home}")
 runtime_observer_log="${diagnostic_root}/logs/runtime-${profile_name:-default}-$(date +%Y%m%d-%H%M%S).jsonl"
 runtime_observer_service="kdockw-v070-runtime-observer-$(date +%s)"
@@ -507,6 +523,7 @@ systemd-run --user --no-block --collect --unit="$service" \
     "${kservice_trace_args[@]}" \
     "${launcher_probe_args[@]}" \
     "${controls_style_args[@]}" \
+    "${downloads_dir_args[@]}" \
     "${plasma_config_args[@]}" \
     --setenv=KDOCKW_GEOMETRY_TRACE=1 \
     --setenv="XDG_DATA_HOME=${runtime_data_home}" \

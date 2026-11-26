@@ -55,6 +55,7 @@ KDockW started as a personal project. I wanted a modern, customizable dock with 
 - **Smooth dock interaction** — Classic Zoom, adjustable animation, launch feedback, and configurable running-app indicators.
 - **Live window previews** — Preview open and minimized windows, browse grouped apps, and activate a window with a click.
 - **Media Player widget** — Control playback from the dock and open the popup to seek or adjust volume.
+- **Downloads Stack** — Open the XDG Downloads folder as a macOS-style Fan or a scrollable Grid with real thumbnails, reliable download progress, and completion feedback.
 - **Personalized appearance** — Adjust panel styling, icon opacity, notification badges, and preview-card sizes.
 - **Verified Linux packages** — Stable releases are published on GitHub Releases for Debian 13, Ubuntu 26.04 LTS, and Fedora 45.
 
@@ -72,6 +73,7 @@ For implementation and troubleshooting details, see the [window-preview architec
 - **First-Run Appearance** — The default layout uses 40 px icons, 13 px spacing, 8/8/8/0 px insets, 1.7 zoom, and a tinted `#4b4144` panel with shadow
 - **Pin/Unpin** — Keep favorite apps in the dock
 - **Folder Stacks** — Pin local folders, browse nested directories, open files with their default apps, and choose a folder icon
+- **Downloads Stack** — Follows the XDG Downloads folder with Folder or thumbnail-Stack icon styles, Fan/Grid/Automatic modes, sorting, file opening, drag-out, context menus, and a vertical progress indicator. Temporary browser files provide honest activity state; a percentage appears only when a known browser reports aggregate progress. Configure it under Settings → Downloads Stack.
 - **Built-in Dock Widgets** — Add, order, resize, and place fixed spacers and separators at the start, center, or end of the dock
 - **Application Launcher** — Choose Launchpad, Windows Start, or KDE Hierarchical; search apps, organize Launchpad folders, and manage launcher favorites
 - **Context Menu** — Right-click for pin, close, new instance, and the app's own actions like "New Private Window" (KDE Breeze native)

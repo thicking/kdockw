@@ -667,9 +667,17 @@ acceptance was 36/36. The source archive, both DEBs, Fedora RPM, and
   when space becomes available. The owner accepted the implementation on
   2026-11-26; documented limitations remain. See
   [`v0.8.0-dock-overflow-protection-2026-11-26.md`](docs/qa/v080-dock-overflow-protection-2026-11-26.md).
-- [ ] **Downloads Stack (`a75ec7a3ccd54b4e`, TODO):** add a Downloads folder with
-  a real download-progress indicator and a neutral state when no progress is
-  available. Detailed requirements will be agreed before implementation.
+- [ ] **Downloads Stack (`a75ec7a3ccd54b4e`, High / review):** the XDG Downloads
+  folder is available as a built-in widget with Folder and thumbnail-Stack icon
+  styles, Automatic/Fan/Grid modes, sorting, full-name tooltips, scrolling,
+  opening, reveal-in-file-manager, file drag-out, context menus, and a vertical
+  progress indicator. Temporary browser files provide activity state; a
+  percentage is shown only for a known browser's aggregate Unity LauncherEntry
+  progress while such activity exists. Completion is detected when a temporary
+  file becomes a changed final file, with cancellation and duplicate-event
+  guards. Fan geometry is screen-bounded on all four edges and reduces the
+  visible count when necessary. Implemented and awaiting owner acceptance; see
+  [`v0.8.0-downloads-stack-2026-11-27.md`](docs/qa/v080-downloads-stack-2026-11-27.md).
 - [ ] **Update Checker Scheduling (`ed91719d1a48071d`, Normal / TODO):** replace
   the 24-hour automatic update interval with 3 hours measured from the last
   successful check. Check after startup and system wake when the interval has

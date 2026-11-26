@@ -22,6 +22,7 @@ Item {
     id: root
     anchors.fill: parent
     property alias builtInWidgetManager: widgetManager
+    readonly property var downloadsStackPopup: downloadsPopup
 
     Accessible.role: Accessible.ToolBar
     Accessible.name: i18n("KDockW Dock")
@@ -911,6 +912,8 @@ Item {
                     appLauncherPopup.openFor(item)
                 else if (item && item.isFolderStack)
                     item.openFolderStack()
+                else if (item && item.isDownloadsStack)
+                    root.openDownloadsStack(item)
                 else if (item)
                     DockActions.activate(taskIndexAtDockIndex(hoveredIndex))
                 endKeyboardNavigation(false)
@@ -1937,6 +1940,17 @@ Item {
     // it closes, re-evaluate hover only if KWin's Wayland focus tracker says
     // the pointer is actually back over the dock. Do not infer hover from the
     // popup's old anchor when the pointer was dismissed elsewhere.
+    function openDownloadsStack(anchorItem) {
+        if (!anchorItem)
+            return
+        suppressDockTooltip()
+        downloadsPopup.openFor(anchorItem)
+    }
+
+    function downloadsStackPopupClosed() {
+        folderStackPopupClosed()
+    }
+
     function folderStackPopupClosed() {
         Qt.callLater(() => {
             if (!DockView.pointerInside) {
@@ -2143,6 +2157,10 @@ Item {
             if (root._dragWasActive) return
             if (mouse.button === Qt.RightButton) {
                 const item = root.hoveredIndex >= 0 ? dockRepeater.itemAt(root.hoveredIndex) : null
+                if (item && item.isDownloadsStack) {
+                    item.openDownloadsContextMenu()
+                    return
+                }
                 if (!item || item.isBuiltInWidget || item.isOverflowStack) {
                     DockContextMenu.showForDock()
                     return
@@ -2161,6 +2179,10 @@ Item {
                 }
                 if (item && item.isFolderStack) {
                     item.openFolderStack()
+                    return
+                }
+                if (item && item.isDownloadsStack) {
+                    root.openDownloadsStack(item)
                     return
                 }
                 if (item && item.isMediaPlayer) {
@@ -2212,6 +2234,8 @@ Item {
                     DockContextMenu.showForDock()
                 else if (item && item.isFolderStack)
                     item.openFolderContextMenu()
+                else if (item && item.isDownloadsStack)
+                    item.openDownloadsContextMenu()
                 else {
                     const taskIndex = root.taskIndexAtDockIndex(root.hoveredIndex)
                     if (taskIndex >= 0) DockContextMenu.showForTask(taskIndex)
@@ -2867,7 +2891,7 @@ Item {
                         ? taskZoneGap : 0
                     restOffsetAnimationEnabled: dockPanel.animationsReady
                         && !dockPanel.mouseInside
-                    zoomScale: isBuiltInWidget && !isApplicationLauncher
+                    zoomScale: isBuiltInWidget && !isApplicationLauncher && !isDownloadsStack
                             && !(isMediaPlayer && DockSettings.mediaPlayerDisplayMode === 0)
                         ? 1.0 : (dockPanel.zoomLayout.scales?.[index] ?? 1.0)
                     zoomOffset: dockPanel.zoomLayout.offsets?.[index] ?? 0.0
@@ -3294,6 +3318,11 @@ Item {
                     tooltipItem.show = true
                 return
             }
+            if (hoveredItem.isDownloadsStack) {
+                if (!downloadsPopup.visible || downloadsPopup.anchorItem !== hoveredItem)
+                    tooltipItem.show = true
+                return
+            }
             const taskIndex = root.taskIndexAtDockIndex(root.hoveredIndex)
             if (taskIndex < 0) return
             let idx = DockModel.tasksModel.index(taskIndex, 0)
@@ -3588,6 +3617,12 @@ Item {
         dockRoot: root
     }
 
+    DownloadsStackPopup {
+        id: downloadsPopup
+        objectName: "downloadsStackPopupControl"
+        dockRoot: root
+    }
+
     OverflowStackPopup {
         id: overflowPopup
         dockRoot: root
@@ -3600,6 +3635,11 @@ Item {
             const anchor = root.overflowAnchorItem()
             if (anchor)
                 appLauncherPopup.openFor(anchor)
+        }
+        onDownloadsStackRequested: {
+            const anchor = overflowPopup.anchorItem
+            if (anchor)
+                root.openDownloadsStack(anchor)
         }
     }
 
@@ -3637,6 +3677,7 @@ Item {
         readonly property bool showsEmptyState: DockModel.dockEntriesModel.count === 0
         readonly property bool hasApplicationLauncher: DockModel.dockEntriesModel.hasApplicationLauncher
         readonly property bool hasMediaPlayer: DockModel.dockEntriesModel.hasMediaPlayer
+        readonly property bool hasDownloadsStack: DockModel.dockEntriesModel.hasDownloadsStack
         readonly property real screenWidth: DockView.screenGeometry.width > 0
             ? DockView.screenGeometry.width : root.width
         readonly property real screenHeight: DockView.screenGeometry.height > 0
@@ -3677,6 +3718,17 @@ Item {
                     objectName: "widgetManagerAddActions"
                     Layout.fillWidth: true
                     spacing: Kirigami.Units.smallSpacing
+                    QQC2.Button {
+                        objectName: "addDownloadsStackButton"
+                        text: widgetManager.hasDownloadsStack
+                            ? i18n("Downloads Stack already added") : i18n("Add Downloads Stack")
+                        icon.name: "folder-download"
+                        enabled: !widgetManager.hasDownloadsStack
+                        Accessible.description: widgetManager.hasDownloadsStack
+                            ? i18n("The dock already has a Downloads Stack widget.")
+                            : i18n("Add the XDG Downloads folder as an interactive stack.")
+                        onClicked: DockModel.dockEntriesModel.appendDownloadsStack("end")
+                    }
                     QQC2.Button {
                         text: i18n("Add separator")
                         icon.name: "insert-horizontal-rule"
@@ -3724,6 +3776,13 @@ Item {
                     wrapMode: Text.Wrap
                     visible: widgetManager.hasMediaPlayer
                     text: i18n("One media player widget serves all available MPRIS sources. Configure its display mode in Settings → Media Player.")
+                }
+                QQC2.Label {
+                    objectName: "downloadsStackLimitNotice"
+                    Layout.fillWidth: true
+                    wrapMode: Text.Wrap
+                    visible: widgetManager.hasDownloadsStack
+                    text: i18n("One Downloads Stack follows the XDG Downloads folder. Configure Fan or Grid mode in Settings → Downloads Stack.")
                 }
 
                 ColumnLayout {
@@ -3780,7 +3839,9 @@ Item {
                                     Layout.fillWidth: true
                                     text: widgetKind === "spacer" ? i18n("Spacer")
                                         : widgetKind === "applicationLauncher" ? i18n("Application Launcher")
-                                        : widgetKind === "mediaPlayer" ? i18n("Media Player") : i18n("Separator")
+                                        : widgetKind === "mediaPlayer" ? i18n("Media Player")
+                                        : widgetKind === "downloadsStack" ? i18n("Downloads Stack")
+                                        : i18n("Separator")
                                     font.weight: Font.DemiBold
                                     elide: Text.ElideRight
                                 }
@@ -3810,7 +3871,9 @@ Item {
                                     text: i18n("Remove")
                                     Accessible.name: i18n("Remove %1", widgetKind === "spacer"
                                         ? i18n("Spacer") : widgetKind === "applicationLauncher"
-                                        ? i18n("Application Launcher") : i18n("Separator"))
+                                        ? i18n("Application Launcher") : widgetKind === "mediaPlayer"
+                                        ? i18n("Media Player") : widgetKind === "downloadsStack"
+                                        ? i18n("Downloads Stack") : i18n("Separator"))
                                     onClicked: DockModel.dockEntriesModel.removeBuiltInWidget(entryId)
                                 }
                                 }
@@ -3839,6 +3902,7 @@ Item {
                                     ColumnLayout {
                                         visible: widgetKind !== "applicationLauncher"
                                         && widgetKind !== "mediaPlayer"
+                                        && widgetKind !== "downloadsStack"
                                         Layout.fillWidth: true
                                         spacing: Kirigami.Units.smallSpacing / 2
                                         QQC2.Label { text: i18n("Size") }

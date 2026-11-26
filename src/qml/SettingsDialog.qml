@@ -136,6 +136,15 @@ Kirigami.AbstractApplicationWindow {
                 i18n("Automatic visibility"), i18n("Hover popup"), i18n("Media session source")]
         },
         {
+            moduleId: "downloads",
+            text: i18n("Downloads Stack"),
+            iconName: "folder-download",
+            group: "",
+            keywords: [i18n("Downloads"), i18n("Fan"), i18n("Grid"), i18n("Automatic"),
+                i18n("Stack"), i18n("Download progress"), i18n("Sort order"),
+                i18n("Completion animation"), i18n("XDG")]
+        },
+        {
             moduleId: "about",
             text: i18n("About KDockW"),
             iconName: "help-about",
@@ -162,7 +171,8 @@ Kirigami.AbstractApplicationWindow {
         "monitors": "settings/MonitorsPage.qml",
         "preview": "settings/PreviewPage.qml",
         "applicationlauncher": "settings/ApplicationLauncherPage.qml",
-        "mediaplayer": "settings/MediaPlayerPage.qml"
+        "mediaplayer": "settings/MediaPlayerPage.qml",
+        "downloads": "settings/DownloadsPage.qml"
     })
 
     // Page components created on first use, keyed by module id.

@@ -161,6 +161,16 @@ QtObject {
                 if (get(row).widgetKind === "applicationLauncher") return true
             return false
         }
+        readonly property bool hasMediaPlayer: {
+            for (let row = 0; row < count; ++row)
+                if (get(row).widgetKind === "mediaPlayer") return true
+            return false
+        }
+        readonly property bool hasDownloadsStack: {
+            for (let row = 0; row < count; ++row)
+                if (get(row).widgetKind === "downloadsStack") return true
+            return false
+        }
         function entryIdAt(row) { return row >= 0 && row < count ? get(row).entryId : "" }
         function entryTypeAt(row) { return row >= 0 && row < count ? get(row).entryType : "" }
         function appendSeparator(slot) {
@@ -181,6 +191,20 @@ QtObject {
             append({ entryId: id, entryType: "builtInWidget", widgetKind: "applicationLauncher",
                      iconName: "start-here-kde", iconIsCustom: false,
                      placementSlot: slot || "center", widgetSize: 0, widgetVisible: true })
+            return id
+        }
+        function appendMediaPlayer(slot) {
+            if (hasMediaPlayer) return ""
+            const id = "widget:media-player:mock-" + (++_nextWidgetId)
+            append({ entryId: id, entryType: "builtInWidget", widgetKind: "mediaPlayer",
+                     placementSlot: slot || "end", widgetSize: 0, widgetVisible: true })
+            return id
+        }
+        function appendDownloadsStack(slot) {
+            if (hasDownloadsStack) return ""
+            const id = "widget:downloads-stack:mock-" + (++_nextWidgetId)
+            append({ entryId: id, entryType: "builtInWidget", widgetKind: "downloadsStack",
+                     placementSlot: slot || "end", widgetSize: 0, widgetVisible: true })
             return id
         }
         function setBuiltInWidgetIcon(entryId, iconName) {

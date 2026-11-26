@@ -33,12 +33,14 @@ Item {
         ? (model.widgetKind === "spacer" ? i18n("Dock spacer")
             : model.widgetKind === "applicationLauncher" ? i18n("Application Launcher")
             : model.widgetKind === "mediaPlayer" ? i18n("Media Player")
+            : model.widgetKind === "downloadsStack" ? i18n("Downloads")
             : i18n("Separator")) : display || ""
     readonly property bool isFolderStack: model.entryType === "folderStack"
     readonly property bool isOverflowStack: model.entryType === "overflowStack"
     readonly property bool isBuiltInWidget: model.entryType === "builtInWidget"
     readonly property bool isApplicationLauncher: isBuiltInWidget && model.widgetKind === "applicationLauncher"
     readonly property bool isMediaPlayer: isBuiltInWidget && model.widgetKind === "mediaPlayer"
+    readonly property bool isDownloadsStack: isBuiltInWidget && model.widgetKind === "downloadsStack"
     readonly property bool usesDefaultLauncherIcon: isApplicationLauncher && !(model.iconIsCustom ?? false)
     readonly property string defaultLauncherIconName: {
         switch (DockModel.applicationLauncherState.style) {
@@ -67,6 +69,26 @@ Item {
 
     function openFolderContextMenu() {
         folderStackDelegate.openContextMenu()
+    }
+
+    function openDownloadsStack() {
+        if (dockRoot && typeof dockRoot.openDownloadsStack === "function")
+            dockRoot.openDownloadsStack(dockItem)
+    }
+
+    function openDownloadsContextMenu() {
+        downloadsStackDelegate.openContextMenu()
+    }
+
+    // Matches the icon placement used by FolderStackItem and DownloadsStackItem.
+    // The popup anchors to the icon, not to the full delegate slot that also
+    // reserves the running-indicator band.
+    readonly property rect dockIconRect: {
+        const inset = Math.max(0, (width - iconSize) / 2)
+        return Qt.rect(
+            DockView.isVertical ? (_indicatorAfterIcon ? 0 : width - iconSize) : inset,
+            DockView.isVertical ? inset : (_indicatorAfterIcon ? 0 : height - iconSize),
+            iconSize, iconSize)
     }
 
     function openOverflowFolder(row) {
@@ -105,6 +127,13 @@ Item {
         let parts = []
         if (isOverflowStack) return i18n("Hidden dock items")
         if (isFolderStack) return i18n("Folder stack")
+        if (isDownloadsStack) {
+            let parts = [i18n("Downloads")]
+            if (DownloadsStack.loading) parts.push(i18n("Loading"))
+            else parts.push(i18np("1 item", "%1 items", DownloadsStack.count))
+            if (DownloadsStack.activeDownload) parts.push(i18n("Download in progress"))
+            return parts.join(", ")
+        }
         if (isApplicationLauncher) return i18n("Open application launcher")
         if (isBuiltInWidget) return model.widgetKind === "spacer" ? i18n("Dock spacer") : i18n("Dock separator")
         if (DockModel.isPinned(taskIndex)) parts.push(i18n("Pinned"))
@@ -122,15 +151,16 @@ Item {
     // Keyboard focus state (set by main.qml during keyboard navigation)
     property bool isKeyboardFocused: false
 
-    Accessible.role: isBuiltInWidget && !isApplicationLauncher ? Accessible.Separator : Accessible.Button
+    Accessible.role: isBuiltInWidget && !isApplicationLauncher && !isDownloadsStack ? Accessible.Separator : Accessible.Button
     Accessible.name: displayName
     Accessible.description: accessibleDescription
-    Accessible.focusable: !isBuiltInWidget || isApplicationLauncher
+    Accessible.focusable: !isBuiltInWidget || isApplicationLauncher || isDownloadsStack
     Accessible.focused: isKeyboardFocused
     Accessible.onPressAction: {
         if (isOverflowStack) overflowStackRequested()
         else if (isFolderStack) openFolderStack()
         else if (isApplicationLauncher) applicationLauncherRequested()
+        else if (isDownloadsStack) openDownloadsStack()
         else if (!isBuiltInWidget) DockActions.activate(taskIndex)
     }
     signal applicationLauncherRequested()
@@ -915,7 +945,7 @@ Item {
         // Anchors set via states below (iconAnchorStates)
         width: iconSize
         height: iconSize
-        visible: !dockItem.isFolderStack && !dockItem.isOverflowStack
+        visible: !dockItem.isFolderStack && !dockItem.isOverflowStack && !dockItem.isDownloadsStack
             && (!dockItem.isBuiltInWidget || dockItem.isApplicationLauncher)
             && !dockItem.usesDefaultLauncherIcon
         source: {
@@ -1121,6 +1151,19 @@ Item {
         isMask: true
         color: dockItem.launcherIconForeground
         opacity: DockSettings.iconOpacity
+        Accessible.ignored: true
+    }
+
+    DownloadsStackItem {
+        id: downloadsStackDelegate
+        anchors.fill: parent
+        visible: dockItem.isDownloadsStack
+        iconSize: dockItem.iconSize
+        maxZoomFactor: dockItem.maxZoomFactor
+        verticalDock: DockView.isVertical
+        dockEdge: DockView.edge
+        indicatorAfterIcon: dockItem._indicatorAfterIcon
+        entryId: dockItem.model.entryId || ""
         Accessible.ignored: true
     }
 
@@ -1640,7 +1683,7 @@ Item {
     // Uses States + AnchorChanges for clean runtime edge switching.
     Flow {
         id: indicatorRow
-        visible: !dockItem.isFolderStack
+        visible: !dockItem.isFolderStack && !dockItem.isDownloadsStack
         flow: DockView.isVertical ? Flow.TopToBottom : Flow.LeftToRight
         spacing: Kirigami.Units.smallSpacing
         Accessible.ignored: true

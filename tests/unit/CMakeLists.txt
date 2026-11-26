@@ -26,6 +26,7 @@ add_executable(kdockw_unit_tests
     test_application_launcher.cpp
     test_dock_presentation_model.cpp
     test_folder_stack_model.cpp
+    test_downloads_stack_model.cpp
     test_language_setting.cpp
     test_taskiconprovider.cpp
     test_icondiag.cpp

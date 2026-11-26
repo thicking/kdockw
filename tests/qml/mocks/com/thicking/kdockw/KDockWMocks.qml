@@ -15,6 +15,7 @@ QtObject {
         PreviewController.reset()
         NotificationTracker.reset()
         LauncherEntryTracker.reset()
+        DownloadsStack.reset()
         DockModel.reset()
     }
 }

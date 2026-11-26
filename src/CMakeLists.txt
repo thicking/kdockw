@@ -78,6 +78,11 @@ add_library(kdockw_lib STATIC
     models/dockrowmodels.cpp
     models/folderstackmodel.h
     models/folderstackmodel.cpp
+    models/downloadprogresssource.h
+    models/downloadsstackmodel.h
+    models/downloadsstackmodel.cpp
+    models/downloadsthumbnailprovider.h
+    models/downloadsthumbnailprovider.cpp
     models/dockactions.h
     models/dockactions.cpp
     models/dockcontextmenu.h

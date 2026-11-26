@@ -169,6 +169,37 @@ bool LauncherEntryTracker::urgent(const QUrl &launcherUrl) const
     return !storageId.isEmpty() && m_entries.value(storageId).urgent;
 }
 
+QObject *LauncherEntryTracker::progressNotifier()
+{
+    return this;
+}
+
+QVariantList LauncherEntryTracker::visibleProgressEntries() const
+{
+    QVariantList result;
+    QStringList storageIds;
+    storageIds.reserve(m_entries.size());
+    for (auto it = m_entries.cbegin(); it != m_entries.cend(); ++it) {
+        if (it.value().progressVisible) {
+            storageIds.append(it.key());
+        }
+    }
+    std::sort(storageIds.begin(), storageIds.end());
+    result.reserve(storageIds.size());
+    for (const QString &storageId : std::as_const(storageIds)) {
+        QString name;
+        if (const KService::Ptr service = KService::serviceByStorageId(storageId)) {
+            name = service->name();
+        }
+        result.append(QVariantMap{
+            {QStringLiteral("appId"), storageId},
+            {QStringLiteral("name"), name},
+            {QStringLiteral("progress"), m_entries.value(storageId).progress},
+        });
+    }
+    return result;
+}
+
 void LauncherEntryTracker::update(const QString &appUri, const QVariantMap &properties)
 {
     QString storageId = m_appUriToStorageId.value(appUri);

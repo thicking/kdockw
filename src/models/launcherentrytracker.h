@@ -3,6 +3,8 @@
 
 #pragma once
 
+#include "downloadprogresssource.h"
+
 #include <QDBusContext>
 #include <QDBusServiceWatcher>
 #include <QHash>
@@ -33,7 +35,7 @@ namespace kdockw
  * launcher URL. Bindings that read `revision` are re-evaluated whenever an
  * entry or the badge settings change.
  */
-class LauncherEntryTracker : public QObject, protected QDBusContext
+class LauncherEntryTracker : public QObject, protected QDBusContext, public DownloadProgressSource
 {
     Q_OBJECT
 
@@ -53,6 +55,12 @@ public:
     [[nodiscard]] Q_INVOKABLE int progress(const QUrl &launcherUrl) const;
     [[nodiscard]] Q_INVOKABLE bool progressVisible(const QUrl &launcherUrl) const;
     [[nodiscard]] Q_INVOKABLE bool urgent(const QUrl &launcherUrl) const;
+    /// All applications that currently publish visible task progress.
+    /// Each map contains appId (storage ID), name and progress (0..100).
+    /// Unity LauncherEntry does not describe the operation, so callers must
+    /// not attribute this progress to a specific file or download.
+    [[nodiscard]] Q_INVOKABLE QVariantList visibleProgressEntries() const override;
+    [[nodiscard]] QObject *progressNotifier() override;
 
 Q_SIGNALS:
     void revisionChanged();

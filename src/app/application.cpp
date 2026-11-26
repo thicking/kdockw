@@ -8,6 +8,7 @@
 #include "models/dockactions.h"
 #include "models/dockentry.h"
 #include "models/dockmodel.h"
+#include "models/downloadsstackmodel.h"
 #include "models/mediaartworkitem.h"
 #include "models/folderstackmodel.h"
 #include "models/launcherentrytracker.h"
@@ -250,6 +251,12 @@ void Application::connectSettingsAutoSave(KDockWSettings *settings, QObject *con
     connect(settings, &KDockWSettings::MediaPlayerShowVolumeChanged, context, saveSettings);
     connect(settings, &KDockWSettings::MediaPlayerVolumeModeChanged, context, saveSettings);
     connect(settings, &KDockWSettings::MediaPlayerShowSourceChanged, context, saveSettings);
+    connect(settings, &KDockWSettings::DownloadsStackWidgetConfiguredChanged, context, saveSettings);
+    connect(settings, &KDockWSettings::DownloadsStackModeChanged, context, saveSettings);
+    connect(settings, &KDockWSettings::DownloadsStackIconStyleChanged, context, saveSettings);
+    connect(settings, &KDockWSettings::DownloadsStackSortModeChanged, context, saveSettings);
+    connect(settings, &KDockWSettings::DownloadsStackShowProgressChanged, context, saveSettings);
+    connect(settings, &KDockWSettings::DownloadsStackCompletionAnimationChanged, context, saveSettings);
     connect(settings, &KDockWSettings::StartPinnedApplicationsChanged, context, saveSettings);
     connect(settings, &KDockWSettings::LaunchpadFoldersChanged, context, saveSettings);
     connect(settings, &KDockWSettings::LaunchpadItemOrderChanged, context, saveSettings);
@@ -401,6 +408,14 @@ int Application::run(const KAboutData &aboutData)
         m_settings->setDockEntries(m_dockModel->dockEntries());
         m_settings->save();
     }
+    if (!m_settings->downloadsStackWidgetConfigured()) {
+        if (!m_dockModel->dockEntriesModel()->hasDownloadsStack()) {
+            m_dockModel->dockEntriesModel()->appendDownloadsStack(QStringLiteral("end"));
+        }
+        m_settings->setDownloadsStackWidgetConfigured(true);
+        m_settings->setDockEntries(m_dockModel->dockEntries());
+        m_settings->save();
+    }
     m_dockModel->setSeparateLaunchers(m_settings->separateLaunchers());
     m_dockModel->setMediaPlayerEnabled(m_settings->mediaPlayerEnabled());
     m_dockModel->dockPresentationModel()->setMediaPlayerDisplayMode(m_settings->mediaPlayerDisplayMode());
@@ -409,6 +424,8 @@ int Application::run(const KAboutData &aboutData)
     // Create notification trackers (before QML loading)
     m_notificationTracker = std::make_unique<NotificationTracker>();
     m_launcherEntryTracker = std::make_unique<LauncherEntryTracker>();
+    m_downloadsStackModel = std::make_unique<DownloadsStackModel>(m_launcherEntryTracker.get());
+    m_downloadsStackModel->setSortMode(m_settings->downloadsStackSortMode());
 
     // Register global QML singletons (must be before any QML loading)
     // Use qmlRegisterSingletonType (not qmlRegisterSingletonInstance) so multiple
@@ -437,6 +454,12 @@ int Application::run(const KAboutData &aboutData)
     qmlRegisterSingletonType<LauncherEntryTracker>("com.thicking.kdockw", 1, 0, "LauncherEntryTracker", [launcherEntries](QQmlEngine *, QJSEngine *) -> QObject * {
         QQmlEngine::setObjectOwnership(launcherEntries, QQmlEngine::CppOwnership);
         return launcherEntries;
+    });
+    auto *downloadsStack = m_downloadsStackModel.get();
+    qmlRegisterSingletonType<DownloadsStackModel>("com.thicking.kdockw", 1, 0, "DownloadsStack",
+                                                  [downloadsStack](QQmlEngine *, QJSEngine *) -> QObject * {
+        QQmlEngine::setObjectOwnership(downloadsStack, QQmlEngine::CppOwnership);
+        return downloadsStack;
     });
     qmlRegisterType<ClippedPipeWireSourceItem>("com.thicking.kdockw", 1, 0, "ClippedPipeWireSourceItem");
     qmlRegisterType<SpringZoomController>("com.thicking.kdockw", 1, 0, "SpringZoomController");
@@ -508,6 +531,9 @@ int Application::run(const KAboutData &aboutData)
     connect(s, &KDockWSettings::MediaPlayerAutoVisibilityChanged, this, updateMediaVisibilityPolicy);
     connect(s, &KDockWSettings::MediaPlayerShowPausedChanged, this, updateMediaVisibilityPolicy);
     connect(s, &KDockWSettings::MediaPlayerStoppedHideDelayChanged, this, updateMediaVisibilityPolicy);
+    connect(s, &KDockWSettings::DownloadsStackSortModeChanged, this, [this] {
+        m_downloadsStackModel->setSortMode(m_settings->downloadsStackSortMode());
+    });
 
     // Monitor mode change
     connect(s, &KDockWSettings::MonitorModeChanged, this, [this]() {

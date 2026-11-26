@@ -134,6 +134,41 @@ TEST_CASE("Badge colors default to the approved palette and persist independentl
     CHECK(restarted.badgeTextColor() == QStringLiteral("#ffabcdef"));
 }
 
+TEST_CASE("Downloads Stack settings use the existing widget configuration", "[settings][downloads-stack]")
+{
+    QTemporaryDir directory;
+    REQUIRE(directory.isValid());
+    const QString configPath = directory.filePath(QStringLiteral("kdockwrc"));
+
+    KDockWSettings settings;
+    settings.setSharedConfig(KSharedConfig::openConfig(configPath, KConfig::SimpleConfig));
+    settings.load();
+    CHECK(settings.downloadsStackMode() == 0);
+    CHECK(settings.downloadsStackIconStyle() == 1);
+    CHECK(settings.downloadsStackSortMode() == 0);
+    CHECK(settings.downloadsStackShowProgress());
+    CHECK(settings.downloadsStackCompletionAnimation());
+    CHECK_FALSE(settings.downloadsStackWidgetConfigured());
+
+    settings.setDownloadsStackMode(2);
+    settings.setDownloadsStackIconStyle(0);
+    settings.setDownloadsStackSortMode(3);
+    settings.setDownloadsStackShowProgress(false);
+    settings.setDownloadsStackCompletionAnimation(false);
+    settings.setDownloadsStackWidgetConfigured(true);
+    settings.save();
+
+    KDockWSettings restarted;
+    restarted.setSharedConfig(KSharedConfig::openConfig(configPath, KConfig::SimpleConfig));
+    restarted.load();
+    CHECK(restarted.downloadsStackMode() == 2);
+    CHECK(restarted.downloadsStackIconStyle() == 0);
+    CHECK(restarted.downloadsStackSortMode() == 3);
+    CHECK_FALSE(restarted.downloadsStackShowProgress());
+    CHECK_FALSE(restarted.downloadsStackCompletionAnimation());
+    CHECK(restarted.downloadsStackWidgetConfigured());
+}
+
 TEST_CASE("Media volume mode migration preserves v0.7.0 behavior and fresh defaults", "[settings][migration][media-player]")
 {
     SECTION("An existing v0.7.0 config migrates to Player Only")
