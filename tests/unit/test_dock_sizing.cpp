@@ -123,6 +123,27 @@ TEST_CASE("Adaptive dock sizing reserves growth for magnification", "[docksizing
     CHECK(withZoom.fits);
 }
 
+TEST_CASE("Adaptive vertical sizing includes both primary-axis insets", "[docksizing]")
+{
+    // The vertical dock uses the asymmetric configured top/bottom values as
+    // one total inset. Both must reduce the available height; the centered
+    // panel then splits the remaining space equally.
+    auto input = baseInput(32, 1080.0);
+    input.configuredIconSize = 36.0;
+    input.configuredSpacing = 7.0;
+    input.leadingPadding = 8.0;
+    input.trailingPadding = 0.0;
+    input.maxZoomFactor = 1.7;
+
+    const auto result = kdockw::computeAdaptiveDockSizing(input);
+    CHECK(result.availableContentLength == 1072.0);
+    CHECK(result.adapted);
+    CHECK(result.iconSize > kdockw::kMinimumAdaptiveIconSize);
+    CHECK(result.fits);
+    CHECK(result.contentLength + result.magnificationReserve
+          <= result.availableContentLength + 1e-6);
+}
+
 TEST_CASE("Adaptive dock sizing reports residual overflow at the minimum", "[docksizing]")
 {
     auto input = baseInput(100, 400.0);

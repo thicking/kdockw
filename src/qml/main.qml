@@ -2318,12 +2318,18 @@ Item {
         readonly property real paddingBottom: DockSettings.contentPaddingBottom
         readonly property int indicatorReserve: DockSettings.runningIndicatorSize * 2
 
-        function alignedContentStart(available, contentExtent, leadingPadding, trailingPadding, alignment) {
+        function alignedContentStart(available, contentExtent, leadingPadding, trailingPadding, alignment, symmetricCenter) {
             const freeSpace = Math.max(0, available - leadingPadding - trailingPadding - contentExtent)
             if (alignment === 0)
                 return leadingPadding
             if (alignment === 2)
                 return leadingPadding + freeSpace
+            // A vertical dock has no screen-edge side on its primary axis.
+            // Center it in the panel instead of in the asymmetric padded area,
+            // so equal top and bottom insets use only the configured total
+            // padding and never require an extra spacer.
+            if (symmetricCenter)
+                return Math.max(0, (available - contentExtent) / 2)
             return leadingPadding + freeSpace / 2
         }
 
@@ -2727,7 +2733,12 @@ Item {
             property real animatedContentWidth: implicitWidth + (DockView.isVertical ? 0 : root.taskZoneGap)
             property real animatedContentHeight: implicitHeight + (DockView.isVertical ? root.taskZoneGap : 0)
             Behavior on animatedContentWidth {
+                // The panel snaps while adaptive sizing is active, so the
+                // content extent must snap with it. Animating one against the
+                // other lets the live Flow outgrow the panel and clip the
+                // trailing icon until the animation catches up.
                 enabled: dockPanel.animationsReady && !DockView.isVertical
+                         && !DockView.adaptiveSizingActive
                 NumberAnimation {
                     duration: Kirigami.Units.longDuration
                     easing.type: Easing.InOutQuad
@@ -2735,6 +2746,7 @@ Item {
             }
             Behavior on animatedContentHeight {
                 enabled: dockPanel.animationsReady && DockView.isVertical
+                         && !DockView.adaptiveSizingActive
                 NumberAnimation {
                     duration: Kirigami.Units.longDuration
                     easing.type: Easing.InOutQuad
@@ -2744,8 +2756,8 @@ Item {
                 ? dockPanel.alignedContentStart(parent.width, implicitWidth, dockPanel.paddingLeft, dockPanel.paddingRight, DockSettings.contentAlignment)
                 : dockPanel.alignedContentStart(parent.width, animatedContentWidth, dockPanel.paddingLeft, dockPanel.paddingRight, DockSettings.contentAlignment)
             y: DockView.isVertical
-                ? dockPanel.alignedContentStart(parent.height, animatedContentHeight, dockPanel.paddingTop, dockPanel.paddingBottom, DockSettings.contentAlignment)
-                : dockPanel.alignedContentStart(parent.height, implicitHeight, dockPanel.paddingTop, dockPanel.paddingBottom, DockSettings.contentAlignment)
+                ? dockPanel.alignedContentStart(parent.height, animatedContentHeight, dockPanel.paddingTop, dockPanel.paddingBottom, DockSettings.contentAlignment, true)
+                : dockPanel.alignedContentStart(parent.height, implicitHeight, dockPanel.paddingTop, dockPanel.paddingBottom, DockSettings.contentAlignment, false)
 
             // Animate existing items displaced by add/remove within the Flow.
             // Disabled during hover zoom (mouseInside) to avoid lagging sibling

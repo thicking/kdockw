@@ -1472,7 +1472,12 @@ Item {
             const primaryTrailing = vertical ? DockSettings.contentPaddingBottom : DockSettings.contentPaddingRight
             const freeSpace = Math.max(0, primaryAvailable - primaryLeading - primaryTrailing - primaryExtent)
             const alignmentFactor = data.alignment === 0 ? 0 : data.alignment === 2 ? 1 : 0.5
-            const expectedPrimaryStart = primaryLeading + freeSpace * alignmentFactor
+            // Vertical center alignment centers in the full panel so the
+            // primary-axis insets stay symmetric even when the configured
+            // top and bottom padding differ.
+            const expectedPrimaryStart = vertical && data.alignment === 1
+                ? Math.max(0, (primaryAvailable - primaryExtent) / 2)
+                : primaryLeading + freeSpace * alignmentFactor
             fuzzyCompare(vertical ? row.y : row.x, expectedPrimaryStart, 0.5)
 
             const crossLeading = vertical ? DockSettings.contentPaddingLeft : DockSettings.contentPaddingTop
@@ -1596,6 +1601,110 @@ Item {
                       2000, "row did not restore the configured metrics")
         }
 
+        function test_verticalCenterAlignmentKeepsSymmetricInsets_data() {
+            return [
+                { tag: "left", edge: 2 },
+                { tag: "right", edge: 3 },
+            ]
+        }
+
+        function test_verticalCenterAlignmentKeepsSymmetricInsets(data) {
+            DockView.edge = data.edge
+            DockSettings.iconSize = 32
+            DockSettings.iconSpacing = 5
+            DockSettings.contentPaddingLeft = 8
+            DockSettings.contentPaddingRight = 8
+            DockSettings.contentPaddingTop = 8
+            DockSettings.contentPaddingBottom = 0
+            DockSettings.contentAlignment = 1
+            DockSettings.maxZoomFactor = 1
+            DockSettings.separateLaunchers = false
+            addTasks(["A", "B", "C", "D", "E"])
+
+            const dock = makeDock(5)
+            const its = items(dock)
+            const row = its[0].parent
+            const panel = row.parent
+            const panelTop = panel.mapToItem(stage, 0, 0).y
+            const panelBottom = panel.mapToItem(stage, 0, panel.height).y
+            const contentTop = row.mapToItem(stage, 0, 0).y
+            const contentBottom = row.mapToItem(stage, 0, row.animatedContentHeight).y
+
+            fuzzyCompare(panelTop, stage.height - panelBottom, 0.5)
+            fuzzyCompare(contentTop - panelTop, panelBottom - contentBottom, 0.5)
+            verify(contentTop >= panelTop - 0.5)
+            verify(contentBottom <= panelBottom + 0.5)
+
+            const first = drawnBounds(its[0])
+            const last = drawnBounds(its[its.length - 1])
+            verify(first.y >= panelTop - 0.5)
+            verify(last.y + last.height <= panelBottom + 0.5)
+            verify(last.y + last.height <= stage.height + 0.5)
+        }
+
+        function test_verticalAdaptiveCenterAlignmentDoesNotClip() {
+            DockView.edge = 2
+            DockSettings.iconSize = 48
+            DockSettings.iconSpacing = 10
+            DockSettings.contentPaddingLeft = 8
+            DockSettings.contentPaddingRight = 8
+            DockSettings.contentPaddingTop = 8
+            DockSettings.contentPaddingBottom = 0
+            DockSettings.contentAlignment = 1
+            DockSettings.maxZoomFactor = 1
+            DockSettings.separateLaunchers = false
+            addTasks(["A", "B", "C", "D", "E", "F", "G"])
+
+            DockView.effectiveIconSize = 28
+            DockView.effectiveIconSpacing = 6
+            DockView.adaptiveSizingActive = true
+            const dock = makeDock(7)
+            const its = items(dock)
+            const row = its[0].parent
+            const panel = row.parent
+            const panelTop = panel.mapToItem(stage, 0, 0).y
+            const panelBottom = panel.mapToItem(stage, 0, panel.height).y
+            const contentTop = row.mapToItem(stage, 0, 0).y
+            const contentBottom = row.mapToItem(stage, 0, row.animatedContentHeight).y
+
+            fuzzyCompare(panelTop, stage.height - panelBottom, 0.5)
+            fuzzyCompare(contentTop - panelTop, panelBottom - contentBottom, 0.5)
+            verify(contentTop >= panelTop - 0.5)
+            verify(contentBottom <= panelBottom + 0.5)
+
+            const first = drawnBounds(its[0])
+            const last = drawnBounds(its[its.length - 1])
+            verify(first.y >= panelTop - 0.5)
+            verify(last.y + last.height <= panelBottom + 0.5)
+            verify(last.y + last.height <= stage.height + 0.5)
+        }
+
+        function test_adaptiveContentExtentTracksLiveLayoutImmediately() {
+            DockView.edge = 2
+            DockSettings.iconSize = 48
+            DockSettings.iconSpacing = 10
+            DockSettings.contentAlignment = 1
+            DockSettings.maxZoomFactor = 1
+            DockSettings.separateLaunchers = false
+            addTasks(["A", "B", "C", "D", "E", "F", "G", "H"])
+
+            const dock = makeDock(8)
+            const its = items(dock)
+            const row = its[0].parent
+            const panel = row.parent
+            DockView.adaptiveSizingActive = true
+            DockView.effectiveIconSize = 30
+            DockView.effectiveIconSpacing = 6
+
+            const expectedExtent = 8 * 30 + 7 * 6
+            tryCompare(row, "implicitHeight", expectedExtent, 500)
+            wait(50)
+            fuzzyCompare(row.animatedContentHeight, expectedExtent, 0.5)
+            fuzzyCompare(panel.height,
+                         expectedExtent + DockSettings.contentPaddingTop + DockSettings.contentPaddingBottom,
+                         0.5)
+        }
+
         function test_panelHugsContent() {
             addTasks(["A", "B", "C", "D", "E"])
             makeDock(5)
@@ -1659,9 +1768,11 @@ Item {
                     ? DockSettings.contentPaddingTop : DockSettings.contentPaddingLeft
                 let trailingPadding = DockView.isVertical
                     ? DockSettings.contentPaddingBottom : DockSettings.contentPaddingRight
-                // Center alignment centers within the asymmetric padded area.
-                let contentCenter = (DockView.isVertical ? stage.height : stage.width) / 2
-                    + (leadingPadding - trailingPadding) / 2
+                // Vertical center alignment centers in the panel; horizontal
+                // center alignment centers within the asymmetric padded area.
+                let contentCenter = DockView.isVertical
+                    ? stage.height / 2
+                    : stage.width / 2 + (leadingPadding - trailingPadding) / 2
                 return Math.abs(primaryNear(after) - primaryNear(before) - primaryExtent(before) - 15) < 1e-6
                     && Math.abs((primaryNear(first) + primaryNear(last) + primaryExtent(last)) / 2
                         - contentCenter) < 1e-6
