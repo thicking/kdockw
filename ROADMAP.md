@@ -646,14 +646,18 @@ acceptance was 36/36. The source archive, both DEBs, Fedora RPM, and
 
 - [ ] Investigate the intermittent badge that can remain after reading or dismissing a notification. The root cause is unknown. This issue is separate from the completed v0.7.2 release and remains non-blocking.
 
-## v0.8.0 — Adaptive Dock Sizing, Overflow Protection & Downloads Stack (planned) ⬅️ Current approved milestone
+## v0.8.0 — Adaptive Dock Sizing, Overflow Protection & Downloads Stack (in progress) ⬅️ Current approved milestone
 
-- [ ] **Adaptive Dock Sizing (`9e388f987f05ee44`, High / TODO):** calculate
-  available dock length and proportionally reduce effective icon size and spacing
-  when needed, restoring the user's configured size when space returns. Cover all
-  four edges, screen geometry/orientation/scaling and monitor changes, every dock
-  entry type, magnification allowance, live layout changes, smooth transitions,
-  hit testing, DnD, badges, indicators and previews. Define the minimum icon size.
+- [ ] **Adaptive Dock Sizing (`9e388f987f05ee44`, High / review):** automatically
+  reduce effective icon size and spacing to fit the selected output and dock
+  edge, restoring the user's configured size when space returns. Fixed widgets
+  keep their extents; spacing scales with icons; the magnification allowance and
+  all four edges are included. The automatic floor is 24 logical pixels.
+  Implemented in the existing DockView geometry path with a diagnostic candidate
+  and full local test coverage; owner acceptance in real Plasma/Wayland remains
+  pending. See
+  [`v0.8.0-adaptive-dock-sizing-2026-11-26.md`](docs/qa/v080-adaptive-dock-sizing-2026-11-26.md).
+  Residual overflow is calculated but not implemented.
 - [ ] **Dock Overflow Protection (`08f9576485df21a7`, TODO; depends on Adaptive
   Dock Sizing):** protect the dock when it still overflows at the minimum icon
   size. Research scrolling and overflow-container options; no concrete UX design
