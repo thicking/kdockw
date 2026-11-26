@@ -102,6 +102,7 @@ All new user-visible strings added by this task have Russian translations in
 
 ## Diagnostic candidate
 
+- Implementation commit: `9d6ef5b` (`feat(dock): add Downloads Stack widget`).
 - Stage: `build/v080-diagnostic-release/stage/bin/kdockw`.
 - Version: `0.8.0-dev`.
 - GNU Build ID: `72738f433dff17383afd92082ce3bce594048764`.
