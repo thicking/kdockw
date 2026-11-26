@@ -28,6 +28,19 @@ the configured TUXEDO repositories together; mixing a newer runtime with
 Noble's older development packages can cause ABI or CMake configuration
 mismatches.
 
+## Optional browser download progress
+
+KDE Discover and Dolphin progress needs no extra package. For Yandex Browser
+download progress, install the optional Unity bridge and fully restart the
+browser:
+
+```bash
+sudo apt install libunity9
+```
+
+KDockW does not require or link against `libunity`; other Chromium-based
+browsers are not confirmed.
+
 ## Release build and installation
 
 From the KDockW source directory:

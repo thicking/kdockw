@@ -7,8 +7,10 @@ own KWin, Qt, KDE Frameworks, Kirigami and PipeWire. It catches what Tier 2
 cannot:
 
 * packaging bugs: missing or misnamed runtime dependencies (`Requires` in
-  `packaging/obs/kdockw.spec`, `Depends` in `packaging/obs/debian.control`,
-  wrong install paths;
+  `packaging/obs/kdockw.spec`, `Depends` in `packaging/obs/debian.control`) or
+  wrong install paths. Weak `Recommends` dependencies are intentionally not
+  installed by Tier 3, so the optional `libunity` browser bridge is not a CI
+  requirement;
 * behaviour that differs with the Qt/KF/Kirigami/KWin versions a distro ships.
 
 Everything runs in one unprivileged container per target, exactly like Tier 2:

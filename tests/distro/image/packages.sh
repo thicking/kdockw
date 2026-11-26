@@ -95,6 +95,10 @@ rpm_missing_buildreqs() {
 # of packaging/ (the runtime container has no mounts). Parsing is
 # best-effort by design: a missed dep is still resolved and downloaded by
 # the actual install.
+#
+# Recommends/weak dependencies are intentionally not parsed: Tier 3 installs
+# with apt --no-install-recommends and dnf install_weak_deps=False. The
+# optional libunity browser bridge is therefore not a CI requirement.
 dep_names() {
     case "$FAMILY" in
     fedora | suse)

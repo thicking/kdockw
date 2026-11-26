@@ -98,7 +98,7 @@ For implementation and troubleshooting details, see the [window-preview architec
 - **Badge Display Modes** — Choose between Number, Dot, or Off
 - **Running App Indicators** — Choose Dot, Line, Pill, Glow, or Bar, place markers at the screen edge or dock interior, and set their size and color
 - **6 Attention Animations** — Bounce, Wiggle, Pulse, Glow, Dot Color, and Blink
-- **Task Progress Bar** — Progress indicator on dock icons (e.g. file copy in Dolphin)
+- **Task Progress Bar** — Progress indicator on dock icons (e.g. file copy in Dolphin, update progress in Discover, and browser downloads with the optional `libunity` bridge)
 - **Do Not Disturb** — Attention animations suppressed when system DND is active
 - **Auto-Stop** — Attention animations stop after a configurable duration (3s by default)
 - **Release Update Checker** — Check stable KDockW GitHub Releases automatically or on demand, receive a KDE notification, and open the release page; updates are never downloaded or installed automatically
@@ -160,6 +160,20 @@ sudo apt install ./kdockw-0.7.2-debian-13.deb
 sudo apt install ./kdockw-0.7.2-ubuntu-26.04.deb
 sudo dnf install ./kdockw-0.7.2-fedora-45.rpm
 ```
+
+### Optional browser download progress
+
+KDE Discover and Dolphin report progress through KDE's native APIs and need no extra package. Some browsers expose download progress through the optional Unity LauncherEntry bridge. The KDockW packages recommend it, but do not require it and do not link against it:
+
+```bash
+# Debian 13 / Ubuntu 26.04 LTS
+sudo apt install libunity9
+
+# Fedora 45
+sudo dnf install libunity
+```
+
+Fully quit and restart the browser after installing the package. This was verified with Yandex Browser. Other Chromium-based browsers are not confirmed. KDockW works without `libunity`; only that optional progress source is unavailable.
 
 ```bash
 git clone --branch main --single-branch https://github.com/thicking/kdockw.git kdockw

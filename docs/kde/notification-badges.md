@@ -20,6 +20,26 @@ KDockW combines four badge sources:
 Most Electron apps (Slack, Discord, etc.) do NOT send Unity Launcher API signals on Linux, so
 sources 2–4 cover the rest.
 
+### Optional libunity browser bridge
+
+Some Chromium-based browsers only enable their Unity LauncherEntry integration when the
+`libunity` runtime library is present. KDockW's packages recommend, but do not require, that
+library; KDockW itself neither links to it nor changes the D-Bus progress path.
+
+```bash
+# Debian 13 / Ubuntu 26.04 LTS
+sudo apt install libunity9
+
+# Fedora 45
+sudo dnf install libunity
+```
+
+Fully quit and restart the browser after installation. Yandex Browser download progress was
+manually verified with this bridge. Other Chromium-based browsers are **not confirmed**. KDE
+Discover and Dolphin use native KDE progress sources and work without it. The package
+recommendation is intentionally weak, so installations made with `--no-install-recommends` or
+`install_weak_deps=False` need the manual command above.
+
 ---
 
 ## Approach 1: RegisterWatcher (Notification Watcher)

@@ -88,6 +88,9 @@ Requires:       kpipewire%{?_isa}
 Requires:       qt6-qtquick3d%{?_isa}
 Requires:       plasma-workspace%{?_isa}
 Requires:       layer-shell-qt%{?_isa}
+# Optional Unity LauncherEntry bridge used by Yandex Browser for download
+# progress. Weak dependency: KDockW never links against libunity.
+Recommends:     libunity
 %endif
 
 %description

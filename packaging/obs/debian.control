@@ -50,6 +50,7 @@ Depends: ${shlibs:Depends},
          qml6-module-qtquick-effects,
          plasma-workspace,
          liblayershellqtinterface6
+Recommends: libunity9
 Description: A lightweight dock for KDE Plasma 6
  KDockW is a lightweight dock for KDE Plasma 6, designed as a spiritual
  successor to Latte Dock. It features parabolic zoom animations, window
