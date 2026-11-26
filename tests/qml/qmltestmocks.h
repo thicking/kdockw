@@ -220,7 +220,7 @@ public:
     Q_INVOKABLE int dockIndexForEntryId(const QString &entryId) const;
     Q_INVOKABLE QString entryIdForDockIndex(int dockIndex) const;
     Q_INVOKABLE bool isPinnedDockIndex(int dockIndex) const;
-    Q_INVOKABLE QVariantList zoomLayoutSpecs(int iconSize) const;
+    Q_INVOKABLE QVariantList zoomLayoutSpecs(qreal iconSize) const;
     Q_INVOKABLE bool moveByEntryId(const QString &entryId, const QString &targetEntryId);
     // Role lookup by name, used by the QML DockModel mock.
     Q_INVOKABLE QVariant get(int row, const QString &roleName) const;

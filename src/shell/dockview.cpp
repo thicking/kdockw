@@ -6,9 +6,11 @@
 #include "config/screensettings.h"
 #include "dockvisibilitycontroller.h"
 #include "kdockw.h"
+#include "models/dockpresentationmodel.h"
 #include "models/taskiconprovider.h"
 #include "models/icondiag.h"
 #include "platform/pointerfocustracker.h"
+#include "utils/docksizing.h"
 #include "utils/surfacegeometry.h"
 #include "utils/zoomlayoutvariant.h"
 
@@ -35,6 +37,7 @@
 #include <QMap>
 #include <QQuickItem>
 #include <QScreen>
+#include <QTimer>
 #include <QtQml>
 #ifdef KDOCKW_DIAGNOSTIC_BUILD
 #include <QElapsedTimer>
@@ -43,6 +46,7 @@
 
 #include <utility>
 #include <functional>
+#include <cmath>
 #include <time.h>
 
 Q_LOGGING_CATEGORY(lcDockView, "kdockw.shell.dockview")
@@ -856,9 +860,169 @@ void DockView::setScreenSettings(ScreenSettings *screenSettings)
     m_screenSettings = screenSettings;
 }
 
+void DockView::setPresentationModel(DockPresentationModel *model)
+{
+    if (m_presentationModel == model) {
+        return;
+    }
+    if (m_presentationModel) {
+        disconnect(m_presentationModel, nullptr, this, nullptr);
+    }
+    m_presentationModel = model;
+    if (model) {
+        connect(model, &QAbstractItemModel::rowsInserted, this, &DockView::scheduleAdaptiveSizingUpdate);
+        connect(model, &QAbstractItemModel::rowsRemoved, this, &DockView::scheduleAdaptiveSizingUpdate);
+        connect(model, &QAbstractItemModel::rowsMoved, this, &DockView::scheduleAdaptiveSizingUpdate);
+        connect(model, &QAbstractItemModel::modelReset, this, &DockView::scheduleAdaptiveSizingUpdate);
+        connect(model, &QAbstractItemModel::layoutChanged, this, &DockView::scheduleAdaptiveSizingUpdate);
+        connect(model, &DockPresentationModel::pinnedEntryCountChanged,
+                this, &DockView::scheduleAdaptiveSizingUpdate);
+        connect(model, &QAbstractItemModel::dataChanged, this,
+                [this](const QModelIndex &, const QModelIndex &, const QList<int> &roles) {
+                    // Title, icon, badge and attention updates are frequent and do
+                    // not change row extents. Only size-affecting roles schedule
+                    // an adaptive pass; an empty role list means "all roles".
+                    const bool sizeAffecting = roles.isEmpty()
+                        || roles.contains(DockPresentationModel::WidgetSizeRole)
+                        || roles.contains(DockPresentationModel::WidgetVisibleRole)
+                        || roles.contains(DockPresentationModel::WidgetKindRole)
+                        || roles.contains(DockPresentationModel::EntryTypeRole)
+                        || roles.contains(DockPresentationModel::IsPinnedRole);
+                    if (sizeAffecting) {
+                        scheduleAdaptiveSizingUpdate();
+                    }
+                });
+    }
+    recomputeAdaptiveSizing();
+}
+
+qreal DockView::configuredIconSize() const
+{
+    const int configured = m_screenSettings ? m_screenSettings->iconSize() : m_settings->iconSize();
+    return std::max(1, configured);
+}
+
+qreal DockView::configuredIconSpacing() const
+{
+    return std::max(0, m_settings->iconSpacing());
+}
+
+qreal DockView::effectiveIconSize() const
+{
+    return m_effectiveIconSize > 0.0 ? m_effectiveIconSize : configuredIconSize();
+}
+
+qreal DockView::effectiveIconSpacing() const
+{
+    return m_effectiveIconSpacing >= 0.0 ? m_effectiveIconSpacing : configuredIconSpacing();
+}
+
+qreal DockView::adaptiveOverflowLength() const
+{
+    return m_adaptiveOverflowLength;
+}
+
+bool DockView::adaptiveSizingActive() const
+{
+    return m_adaptiveSizingActive;
+}
+
+void DockView::scheduleAdaptiveSizingUpdate()
+{
+    if (m_adaptiveSizingUpdateScheduled || !m_presentationModel) {
+        return;
+    }
+    m_adaptiveSizingUpdateScheduled = true;
+    QTimer::singleShot(0, this, [this]() {
+        m_adaptiveSizingUpdateScheduled = false;
+        updateSize();
+    });
+}
+
+void DockView::recomputeAdaptiveSizing()
+{
+    const qreal configured = configuredIconSize();
+    const qreal configuredSpacing = configuredIconSpacing();
+    const QRect screen = screenGeometry();
+
+    kdockw::DockSizingInput input;
+    input.availableLength = isVertical() ? screen.height() : screen.width();
+    input.configuredIconSize = configured;
+    input.configuredSpacing = configuredSpacing;
+    input.minimumIconSize = kdockw::kMinimumAdaptiveIconSize;
+    input.maxZoomFactor = m_screenSettings ? m_screenSettings->maxZoomFactor() : m_settings->maxZoomFactor();
+    if (isVertical()) {
+        input.leadingPadding = m_settings->contentPaddingTop();
+        input.trailingPadding = m_settings->contentPaddingBottom();
+    } else {
+        input.leadingPadding = m_settings->contentPaddingLeft();
+        input.trailingPadding = m_settings->contentPaddingRight();
+    }
+
+    if (m_presentationModel && input.availableLength > 0.0) {
+        const QVariantList specs = m_presentationModel->zoomLayoutSpecs(configured);
+        input.items.reserve(static_cast<std::size_t>(specs.size()));
+        for (const QVariant &spec : specs) {
+            const QVariantMap map = spec.toMap();
+            kdockw::DockSizingItem item;
+            item.fixedExtent = map.value(QStringLiteral("size")).toDouble();
+            item.scalesWithIcon = map.value(QStringLiteral("scalesWithIcon")).toBool();
+            input.items.push_back(item);
+        }
+
+        const int rows = m_presentationModel->rowCount();
+        int boundary = -1;
+        if (m_settings->separateLaunchers()) {
+            for (int row = 0; row < rows; ++row) {
+                if (!m_presentationModel->isPinnedDockIndex(row)) {
+                    boundary = row;
+                    break;
+                }
+            }
+        }
+        input.hasBoundary = boundary > 0 && boundary < rows;
+    }
+
+    const kdockw::DockSizingResult result = kdockw::computeAdaptiveDockSizing(input);
+    const qreal effective = result.iconSize > 0.0 ? result.iconSize : configured;
+    const qreal spacing = result.iconSize > 0.0 ? result.spacing : configuredSpacing;
+    const bool sizeChanged = std::abs(m_effectiveIconSize - effective) > 1e-6;
+    const bool spacingChanged = std::abs(m_effectiveIconSpacing - spacing) > 1e-6;
+    const bool overflowChanged = std::abs(m_adaptiveOverflowLength - result.overflow) > 1e-6;
+    const bool activeChanged = m_adaptiveSizingActive != result.adapted;
+
+    m_effectiveIconSize = effective;
+    m_effectiveIconSpacing = spacing;
+    m_adaptiveOverflowLength = result.overflow;
+    m_adaptiveSizingActive = result.adapted;
+
+    if (sizeChanged) {
+        Q_EMIT effectiveIconSizeChanged();
+    }
+    if (spacingChanged) {
+        Q_EMIT effectiveIconSpacingChanged();
+    }
+    if (overflowChanged || activeChanged) {
+        Q_EMIT adaptiveSizingChanged();
+    }
+    if ((sizeChanged || spacingChanged || overflowChanged || activeChanged) && m_geometryTraceEnabled) {
+        qCInfo(lcDockView).noquote()
+            << "[KDOCKW_ADAPTIVE_SIZING]"
+            << "configured=" << configured
+            << "effective=" << effective
+            << "spacing=" << spacing
+            << "available=" << result.availableContentLength
+            << "content=" << result.contentLength
+            << "reserve=" << result.magnificationReserve
+            << "overflow=" << result.overflow
+            << "rows=" << input.items.size()
+            << "vertical=" << isVertical();
+    }
+}
+
 int DockView::panelBarHeight() const
 {
-    const int iconSize = m_screenSettings ? m_screenSettings->iconSize() : m_settings->iconSize();
+    const int iconSize = static_cast<int>(std::ceil(effectiveIconSize()));
     const int leadingPadding = isVertical() ? m_settings->contentPaddingLeft() : m_settings->contentPaddingTop();
     const int trailingPadding = isVertical() ? m_settings->contentPaddingRight() : m_settings->contentPaddingBottom();
     return kdockw::panelBarHeight(iconSize,
@@ -955,7 +1119,8 @@ QVariantMap DockView::zoomLayoutForItems(const QVariantList &specs,
 
 void DockView::updateSize()
 {
-    const int iconSize = m_screenSettings ? m_screenSettings->iconSize() : m_settings->iconSize();
+    recomputeAdaptiveSizing();
+    const int iconSize = static_cast<int>(std::ceil(effectiveIconSize()));
     const double maxZoom = m_screenSettings ? m_screenSettings->maxZoomFactor() : m_settings->maxZoomFactor();
     const int crossPaddingLeading = isVertical() ? m_settings->contentPaddingLeft() : m_settings->contentPaddingTop();
     const int crossPaddingTrailing = isVertical() ? m_settings->contentPaddingRight()
@@ -1001,7 +1166,7 @@ void DockView::updateSize()
 
 int DockView::zoomOverflowHeight() const
 {
-    const int iconSize = m_screenSettings ? m_screenSettings->iconSize() : m_settings->iconSize();
+    const int iconSize = static_cast<int>(std::ceil(effectiveIconSize()));
     const double maxZoom = m_screenSettings ? m_screenSettings->maxZoomFactor() : m_settings->maxZoomFactor();
     return kdockw::zoomOverflowHeight(iconSize, maxZoom);
 }

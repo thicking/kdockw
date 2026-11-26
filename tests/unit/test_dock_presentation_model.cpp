@@ -268,16 +268,22 @@ TEST_CASE("Application Launcher and compact media participate in dock magnificat
         const double expectedSize = kind == QLatin1String("spacer") ? 32.0
             : kind == QLatin1String("mediaPlayer") ? 48.0 : 48.0;
         CHECK(spec.value(QStringLiteral("size")).toDouble() == expectedSize);
+        const bool expectedScalesWithIcon = kind == QLatin1String("separator")
+            || kind == QLatin1String("applicationLauncher")
+            || kind == QLatin1String("mediaPlayer");
+        CHECK(spec.value(QStringLiteral("scalesWithIcon")).toBool() == expectedScalesWithIcon);
         CHECK(spec.value(QStringLiteral("canMagnify")).toBool()
               == (kind == QLatin1String("applicationLauncher")
                   || kind == QLatin1String("mediaPlayer")));
     }
     model.setMediaPlayerDisplayMode(1);
     CHECK_FALSE(model.zoomLayoutSpecs(48).at(3).toMap().value(QStringLiteral("canMagnify")).toBool());
+    CHECK_FALSE(model.zoomLayoutSpecs(48).at(3).toMap().value(QStringLiteral("scalesWithIcon")).toBool());
     model.setMediaPlayerDisplayMode(2);
     const auto expandedSpecs = model.zoomLayoutSpecs(48);
     CHECK(expandedSpecs.at(3).toMap().value(QStringLiteral("size")).toDouble() == 200.0);
     CHECK_FALSE(expandedSpecs.at(3).toMap().value(QStringLiteral("canMagnify")).toBool());
+    CHECK_FALSE(expandedSpecs.at(3).toMap().value(QStringLiteral("scalesWithIcon")).toBool());
     model.setMediaPlayerExpandedWidth(203);
     CHECK(model.zoomLayoutSpecs(48).at(3).toMap().value(QStringLiteral("size")).toDouble() == 205.0);
     model.setMediaPlayerExpandedWidth(275);

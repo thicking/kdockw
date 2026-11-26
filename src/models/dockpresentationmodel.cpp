@@ -326,7 +326,7 @@ bool DockPresentationModel::isPinnedDockIndex(int dockIndex) const
     return dockIndex >= 0 && dockIndex < m_rows.size() && m_rows.at(dockIndex).pinned;
 }
 
-QVariantList DockPresentationModel::zoomLayoutSpecs(int iconSize) const
+QVariantList DockPresentationModel::zoomLayoutSpecs(qreal iconSize) const
 {
     QVariantList specs;
     specs.reserve(m_rows.size());
@@ -334,10 +334,18 @@ QVariantList DockPresentationModel::zoomLayoutSpecs(int iconSize) const
         const bool widget = row.entryType == QLatin1String("builtInWidget");
         const bool launcher = widget && row.widgetKind == QLatin1String("applicationLauncher");
         const bool media = widget && row.widgetKind == QLatin1String("mediaPlayer");
-        const double size = media && m_mediaPlayerDisplayMode == 2 ? m_mediaPlayerExpandedWidth
-            : media && m_mediaPlayerDisplayMode == 1 ? std::max(96, iconSize)
-            : widget && row.widgetSize > 0 ? std::max(4, row.widgetSize) : std::max(1, iconSize);
-        specs.append(QVariantMap{{QStringLiteral("size"), size}, {QStringLiteral("canMagnify"), !widget || launcher || (media && m_mediaPlayerDisplayMode == 0)}});
+        const bool mediaExpanded = media && m_mediaPlayerDisplayMode == 2;
+        const bool mediaControls = media && m_mediaPlayerDisplayMode == 1;
+        const bool sizedWidget = widget && row.widgetSize > 0;
+        const bool usesIconExtent = !sizedWidget && !mediaExpanded && !mediaControls;
+        const double size = mediaExpanded ? m_mediaPlayerExpandedWidth
+            : mediaControls ? std::max(96.0, iconSize)
+            : sizedWidget ? std::max(4, row.widgetSize) : std::max(1.0, iconSize);
+        specs.append(QVariantMap{
+            {QStringLiteral("size"), size},
+            {QStringLiteral("scalesWithIcon"), usesIconExtent},
+            {QStringLiteral("canMagnify"), !widget || launcher || (media && m_mediaPlayerDisplayMode == 0)},
+        });
     }
     return specs;
 }

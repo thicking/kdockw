@@ -37,6 +37,7 @@ namespace kdockw
 {
 
 class DockVisibilityController;
+class DockPresentationModel;
 class IconDiagnostics;
 class ScreenSettings;
 class TaskIconProvider;
@@ -60,6 +61,13 @@ class DockView : public QQuickView
     Q_PROPERTY(bool isVertical READ isVertical NOTIFY edgeChanged)
     Q_PROPERTY(int tooltipReserve READ tooltipReserve WRITE setTooltipReserve NOTIFY tooltipReserveChanged)
     Q_PROPERTY(QRect screenGeometry READ screenGeometry NOTIFY screenGeometryChanged)
+    /// Effective primary-axis icon size after adaptive fitting. Equal to the
+    /// configured size when the dock fits; never written back to settings.
+    Q_PROPERTY(qreal effectiveIconSize READ effectiveIconSize NOTIFY effectiveIconSizeChanged)
+    Q_PROPERTY(qreal effectiveIconSpacing READ effectiveIconSpacing NOTIFY effectiveIconSpacingChanged)
+    /// Residual primary-axis overflow at the minimum effective icon size.
+    Q_PROPERTY(qreal adaptiveOverflowLength READ adaptiveOverflowLength NOTIFY adaptiveSizingChanged)
+    Q_PROPERTY(bool adaptiveSizingActive READ adaptiveSizingActive NOTIFY adaptiveSizingChanged)
     /// Whether the compositor's pointer focus is on the dock surface. Unlike
     /// Qt's hover state this ignores the leave QtWayland fakes for a popup
     /// grab (see PointerFocusTracker). False without a Wayland pointer.
@@ -122,6 +130,16 @@ public:
 
     /// Set per-screen settings overlay for size calculations.
     void setScreenSettings(ScreenSettings *screenSettings);
+
+    /// Model used to measure all dock rows for adaptive sizing. Must be set
+    /// before initialize() so the first surface size already contains the
+    /// effective layout.
+    void setPresentationModel(DockPresentationModel *model);
+
+    [[nodiscard]] qreal effectiveIconSize() const;
+    [[nodiscard]] qreal effectiveIconSpacing() const;
+    [[nodiscard]] qreal adaptiveOverflowLength() const;
+    [[nodiscard]] bool adaptiveSizingActive() const;
 
     // --- Platform access ---
     [[nodiscard]] DockPlatform *platform() const;
@@ -210,6 +228,9 @@ Q_SIGNALS:
     void pointerSourceModeChanged();
     void pointerSampleChanged();
     void screenGeometryChanged();
+    void effectiveIconSizeChanged();
+    void effectiveIconSpacingChanged();
+    void adaptiveSizingChanged();
     void mediaHoverMarkerReceived(const QString &label);
 
 protected:
@@ -220,6 +241,10 @@ protected:
 private:
     /// Extra height above the panel needed for zoomed icons.
     [[nodiscard]] int zoomOverflowHeight() const;
+    [[nodiscard]] qreal configuredIconSize() const;
+    [[nodiscard]] qreal configuredIconSpacing() const;
+    void recomputeAdaptiveSizing();
+    void scheduleAdaptiveSizingUpdate();
 
     void handleScreenChanged(QScreen *newScreen);
     void handleScreenGeometryChanged();
@@ -237,6 +262,12 @@ private:
     KDockWSettings *m_settings = nullptr;
     BackgroundEffectPlan m_backgroundEffectPlan;
     ScreenSettings *m_screenSettings = nullptr;
+    QPointer<DockPresentationModel> m_presentationModel;
+    qreal m_effectiveIconSize = 0.0;
+    qreal m_effectiveIconSpacing = -1.0;
+    qreal m_adaptiveOverflowLength = 0.0;
+    bool m_adaptiveSizingActive = false;
+    bool m_adaptiveSizingUpdateScheduled = false;
     DockVisibilityController *m_visibilityController = nullptr;
     std::unique_ptr<PointerFocusTracker> m_pointerFocusTracker;
     PointerFocusTrackerFactory m_pointerTrackerFactory;

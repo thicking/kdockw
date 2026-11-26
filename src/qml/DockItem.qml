@@ -359,9 +359,9 @@ Item {
     property bool isExternalDropTarget: false
 
     // Configuration from DockView
-    property int iconSize: 48
+    property real iconSize: 48
     property real maxZoomFactor: 1.6
-    property int spacing: 4
+    property real spacing: 4
     // Fixed separator-slot displacement for items in the second zone.
     property real restOffset: 0
     property bool restOffsetAnimationEnabled: false

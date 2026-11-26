@@ -80,7 +80,7 @@ Item {
         return DockView.isVertical ? point.x : point.y
     }
     readonly property real taskZoneGap: taskZoneBoundary >= 0
-        ? DockSettings.iconSpacing + taskZoneSeparatorThickness : 0
+        ? DockView.effectiveIconSpacing + taskZoneSeparatorThickness : 0
     property string hoveredName: ""
     // The ordinary item resolver retains a validated Compact identity only
     // while applying its in-motion maximum-zoom envelope.
@@ -1081,7 +1081,7 @@ Item {
     // outside releases explicitly instead of choosing the nearest primary
     // axis item anyway.
     function pointerWithinDockDragDropArea(rootX, rootY) {
-        const zoomExtension = DockSettings.iconSize * (DockSettings.maxZoomFactor - 1.0)
+        const zoomExtension = DockView.effectiveIconSize * (DockSettings.maxZoomFactor - 1.0)
         if (DockView.isVertical) {
             const panelNear = dockPanel.x
             const panelFar = dockPanel.x + dockPanel.width
@@ -1309,7 +1309,7 @@ Item {
         // The context menu holds hover and magnification. Media popup lifecycle
         // is independent: magnification always follows the actual dock pointer.
         if (_hoverHeld) return
-        let zoomExtension = DockSettings.iconSize * (DockSettings.maxZoomFactor - 1.0)
+        let zoomExtension = DockView.effectiveIconSize * (DockSettings.maxZoomFactor - 1.0)
         let primarySample = -1
         let secondarySample = -1
 
@@ -1471,7 +1471,7 @@ Item {
         let bestNormalizedDistance = Infinity
         const parabolic = dockPanel.zoomStyle !== 1
         const hysteresisFactor = 0.25
-        const maxExtension = DockSettings.iconSize * (DockSettings.maxZoomFactor - 1.0)
+        const maxExtension = DockView.effectiveIconSize * (DockSettings.maxZoomFactor - 1.0)
         let rowNear = DockView.isVertical ? dockRow.x : dockRow.y
         let rowFar = rowNear + (DockView.isVertical ? dockRow.width : dockRow.height)
         if (DockView.edge === 0 || DockView.edge === 2)
@@ -1492,7 +1492,7 @@ Item {
                 const distance = Math.abs(sampleX - (item.itemCenterX + item.currentOffset))
                 const hitScale = entryEnvelope && !outsideRowDepth
                     ? Math.max(item.currentScale, DockSettings.maxZoomFactor) : item.currentScale
-                const halfPrimary = DockSettings.iconSize * hitScale / 2 + DockSettings.iconSpacing / 2
+                const halfPrimary = DockView.effectiveIconSize * hitScale / 2 + DockView.effectiveIconSpacing / 2
                 if (distance <= halfPrimary && distance < slotDistance) {
                     slot = i
                     slotDistance = distance
@@ -2331,11 +2331,11 @@ Item {
         // alignment is applied separately below, so alignment does not alter
         // the stored inset values.
         width: DockView.isVertical
-            ? (DockSettings.iconSize + indicatorReserve + paddingLeft + paddingRight)
+            ? (DockView.effectiveIconSize + indicatorReserve + paddingLeft + paddingRight)
             : Math.max(dockRow.animatedContentWidth + paddingLeft + paddingRight, Kirigami.Units.gridUnit * 6)
         height: DockView.isVertical
             ? Math.max(dockRow.animatedContentHeight + paddingTop + paddingBottom, Kirigami.Units.gridUnit * 6)
-            : (DockSettings.iconSize + indicatorReserve + paddingTop + paddingBottom)
+            : (DockView.effectiveIconSize + indicatorReserve + paddingTop + paddingBottom)
         color: "transparent"
 
         // Rest slot coordinates stay at the visible panel position even
@@ -2441,7 +2441,7 @@ Item {
         }
 
         Behavior on width {
-            enabled: dockPanel.animationsReady
+            enabled: dockPanel.animationsReady && !DockView.adaptiveSizingActive
             NumberAnimation {
                 duration: Kirigami.Units.longDuration
                 easing.type: Easing.InOutQuad
@@ -2450,6 +2450,7 @@ Item {
 
         Behavior on height {
             enabled: dockPanel.animationsReady && DockView.isVertical
+                     && !DockView.adaptiveSizingActive
             NumberAnimation {
                 duration: Kirigami.Units.longDuration
                 easing.type: Easing.InOutQuad
@@ -2587,8 +2588,8 @@ Item {
             ? root.height - y
             : root.width - x
         readonly property var zoomLayout: DockView.zoomLayoutForItems(
-            DockModel.dockPresentationModel.zoomLayoutSpecs(DockSettings.iconSize), _restStart,
-            DockSettings.iconSpacing,
+            DockModel.dockPresentationModel.zoomLayoutSpecs(DockView.effectiveIconSize), _restStart,
+            DockView.effectiveIconSpacing,
             root.taskZoneBoundary, root.taskZoneGap,
             0, DockView.isVertical ? height : width,
             1.0 + (DockSettings.maxZoomFactor - 1.0) * _layoutZoomAmount,
@@ -2655,8 +2656,8 @@ Item {
                 const indicatorBeforeIcon = !indicatorAfterIcon
                 const contentX = dockRow.x + (DockView.isVertical && indicatorBeforeIcon ? dockPanel.indicatorReserve : 0)
                 const contentY = dockRow.y + (!DockView.isVertical && indicatorBeforeIcon ? dockPanel.indicatorReserve : 0)
-                const contentWidth = DockView.isVertical ? DockSettings.iconSize : dockRow.animatedContentWidth
-                const contentHeight = DockView.isVertical ? dockRow.animatedContentHeight : DockSettings.iconSize
+                const contentWidth = DockView.isVertical ? DockView.effectiveIconSize : dockRow.animatedContentWidth
+                const contentHeight = DockView.isVertical ? dockRow.animatedContentHeight : DockView.effectiveIconSize
                 hitLeft = Math.floor(x + contentX - leading)
                 hitTop = Math.floor(y + contentY - leadingY)
                 hitRight = Math.ceil(x + contentX + contentWidth + trailing)
@@ -2708,7 +2709,7 @@ Item {
         Flow {
             id: dockRow
             flow: DockView.isVertical ? Flow.TopToBottom : Flow.LeftToRight
-            spacing: DockSettings.iconSpacing
+            spacing: DockView.effectiveIconSpacing
 
             onXChanged: {
                 root.scheduleDelegateGeometryRefresh()
@@ -2801,9 +2802,9 @@ Item {
                     dockRoot: root
                     z: (root.hoveredIndex === index) ? 1 : 0
                     isKeyboardFocused: root.keyboardNavigating && root.hoveredIndex === index
-                    iconSize: DockSettings.iconSize
+                    iconSize: DockView.effectiveIconSize
                     maxZoomFactor: DockSettings.maxZoomFactor
-                    spacing: DockSettings.iconSpacing
+                    spacing: DockView.effectiveIconSpacing
                     restOffset: taskZoneBoundary >= 0 && index >= taskZoneBoundary
                         ? taskZoneGap : 0
                     restOffsetAnimationEnabled: dockPanel.animationsReady
@@ -2856,7 +2857,7 @@ Item {
             }
             readonly property real secondaryCenter: root.taskZoneSeparatorSecondaryCenter
             readonly property real thickness: root.taskZoneSeparatorThickness
-            readonly property real length: Math.min(DockSettings.iconSize, Kirigami.Units.gridUnit * 2)
+            readonly property real length: Math.min(DockView.effectiveIconSize, Kirigami.Units.gridUnit * 2)
             visible: hasBoundary && pinnedItem !== null && runningItem !== null
             verticalDock: DockView.isVertical
             lineLength: length
@@ -3062,8 +3063,8 @@ Item {
         id: dragGhost
         Accessible.ignored: true
         visible: root._dragActive && root._dragSourceIndex >= 0
-        width: DockSettings.iconSize
-        height: DockSettings.iconSize
+        width: DockView.effectiveIconSize
+        height: DockView.effectiveIconSize
         source: {
             if (!visible) return ""
             const sourceItem = dockRepeater.itemAt(root._dragSourceIndex)
@@ -3074,7 +3075,7 @@ Item {
             if (!name.length) return ""
             return "image://icon/" + name + "?v=" + DockView.iconCacheVersion
         }
-        sourceSize: Qt.size(DockSettings.iconSize, DockSettings.iconSize)
+        sourceSize: Qt.size(DockView.effectiveIconSize, DockView.effectiveIconSize)
         x: root._dragCurrentX - width / 2
         y: root._dragCurrentY - height / 2
         opacity: 0.8
@@ -3087,8 +3088,8 @@ Item {
         Accessible.ignored: true
         visible: root._dragActive && root._dragTargetIndex >= 0
                  && root._dragTargetIndex !== root._dragSourceIndex
-        width: DockView.isVertical ? DockSettings.iconSize : 2
-        height: DockView.isVertical ? 2 : DockSettings.iconSize
+        width: DockView.isVertical ? DockView.effectiveIconSize : 2
+        height: DockView.isVertical ? 2 : DockView.effectiveIconSize
         color: Kirigami.Theme.highlightColor
         radius: 1
         z: 150
@@ -3100,9 +3101,9 @@ Item {
             if (!targetItem) return 0
             let itemX = dockPanel.x + root._primaryRestSlotStart(targetItem)
             if (root._dragTargetIndex > root._dragSourceIndex) {
-                return itemX + targetItem.width + DockSettings.iconSpacing / 2 - 1
+                return itemX + targetItem.width + DockView.effectiveIconSpacing / 2 - 1
             } else {
-                return itemX - DockSettings.iconSpacing / 2 - 1
+                return itemX - DockView.effectiveIconSpacing / 2 - 1
             }
         }
         y: {
@@ -3112,9 +3113,9 @@ Item {
             if (!targetItem) return 0
             let itemY = dockPanel.y + root._primaryRestSlotStart(targetItem)
             if (root._dragTargetIndex > root._dragSourceIndex) {
-                return itemY + targetItem.height + DockSettings.iconSpacing / 2 - 1
+                return itemY + targetItem.height + DockView.effectiveIconSpacing / 2 - 1
             } else {
-                return itemY - DockSettings.iconSpacing / 2 - 1
+                return itemY - DockView.effectiveIconSpacing / 2 - 1
             }
         }
     }
@@ -3277,7 +3278,7 @@ Item {
         // DockItem scales its full hit/indicator slot, not only iconSize.
         // Include the reserved running-indicator band so the tooltip remains
         // clear at the larger default magnification as well.
-        readonly property real maximumZoomGrowth: (DockSettings.iconSize
+        readonly property real maximumZoomGrowth: (DockView.effectiveIconSize
             + DockSettings.runningIndicatorSize * 2)
             * Math.max(0, DockSettings.maxZoomFactor - 1)
         readonly property real maximumGap: Kirigami.Units.largeSpacing + maximumZoomGrowth

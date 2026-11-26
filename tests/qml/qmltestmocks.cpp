@@ -273,7 +273,7 @@ bool MockTasksModel::isPinnedDockIndex(int dockIndex) const
     return explicitPinned.isValid() ? explicitPinned.toBool() : idx.data(MockAbstractTasksModel::IsLauncher).toBool();
 }
 
-QVariantList MockTasksModel::zoomLayoutSpecs(int iconSize) const
+QVariantList MockTasksModel::zoomLayoutSpecs(qreal iconSize) const
 {
     QVariantList specs;
     for (int row = 0; row < rowCount(); ++row) {
@@ -281,10 +281,18 @@ QVariantList MockTasksModel::zoomLayoutSpecs(int iconSize) const
         const QString kind = get(row, QStringLiteral("widgetKind")).toString();
         const bool widget = type == QLatin1String("builtInWidget");
         const int widgetSize = get(row, QStringLiteral("widgetSize")).toInt();
-        const int size = widget && widgetSize > 0 ? std::max(4, widgetSize) : std::max(1, iconSize);
-        const bool mediaCanMagnify = kind == QLatin1String("mediaPlayer") && m_mediaPlayerDisplayMode == 0;
+        const bool media = widget && kind == QLatin1String("mediaPlayer");
+        const bool mediaExpanded = media && m_mediaPlayerDisplayMode == 2;
+        const bool mediaControls = media && m_mediaPlayerDisplayMode == 1;
+        const bool sizedWidget = widget && widgetSize > 0;
+        const bool usesIconExtent = !sizedWidget && !mediaExpanded && !mediaControls;
+        const qreal size = mediaExpanded ? 200.0
+            : mediaControls ? std::max(96.0, iconSize)
+            : sizedWidget ? std::max(4, widgetSize) : std::max(1.0, iconSize);
+        const bool mediaCanMagnify = media && m_mediaPlayerDisplayMode == 0;
         const bool launcherCanMagnify = kind == QLatin1String("applicationLauncher");
         specs.append(QVariantMap{{QStringLiteral("size"), size},
+                                 {QStringLiteral("scalesWithIcon"), usesIconExtent},
                                  {QStringLiteral("canMagnify"), !widget || launcherCanMagnify || mediaCanMagnify}});
     }
     return specs;

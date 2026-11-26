@@ -8,6 +8,7 @@ add_executable(kdockw_unit_tests
     smoke_test.cpp
     test_zoom_calculator.cpp
     test_spring_zoom_controller.cpp
+    test_dock_sizing.cpp
     test_surface_geometry.cpp
     test_unlock_recovery_policy.cpp
     test_input_region.cpp

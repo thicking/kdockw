@@ -63,7 +63,7 @@ public:
     Q_INVOKABLE int dockIndexForEntryId(const QString &entryId) const;
     Q_INVOKABLE QString entryIdForDockIndex(int dockIndex) const;
     Q_INVOKABLE bool isPinnedDockIndex(int dockIndex) const;
-    Q_INVOKABLE QVariantList zoomLayoutSpecs(int iconSize) const;
+    Q_INVOKABLE QVariantList zoomLayoutSpecs(qreal iconSize) const;
 
 Q_SIGNALS:
     void pinnedEntryCountChanged();

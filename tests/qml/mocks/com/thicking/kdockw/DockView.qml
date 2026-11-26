@@ -19,6 +19,10 @@ QtObject {
     property int iconCacheVersion: 0
     property int tooltipReserve: 0
     property rect screenGeometry: Qt.rect(0, 0, 800, 240)
+    property real effectiveIconSize: DockSettings.iconSize
+    property real effectiveIconSpacing: DockSettings.iconSpacing
+    property real adaptiveOverflowLength: 0
+    property bool adaptiveSizingActive: false
     // Compositor pointer focus (DockView::pointerInside).
     property bool pointerInside: false
     property bool pointerFocusKnown: false
@@ -67,6 +71,13 @@ QtObject {
                                 active, cursor, minEdge, maxEdge) {
         return ZoomLayoutEngine.zoomLayoutForItems(specs, restStart, spacing, boundary, boundaryGap,
             restBackgroundStart, restBackgroundEnd, maxZoomFactor, style, active, cursor, minEdge, maxEdge)
+    }
+
+    function resetEffectiveSizing() {
+        effectiveIconSize = Qt.binding(function() { return DockSettings.iconSize })
+        effectiveIconSpacing = Qt.binding(function() { return DockSettings.iconSpacing })
+        adaptiveOverflowLength = 0
+        adaptiveSizingActive = false
     }
 
     // Restores every property listed in _resettable to its declared value.

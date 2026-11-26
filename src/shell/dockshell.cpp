@@ -46,6 +46,7 @@ void DockShell::initialize(DockPlatform::Edge edge, DockPlatform::VisibilityMode
 {
     // Pass per-screen settings to DockView for correct surface sizing
     m_view->setScreenSettings(m_screenSettings);
+    m_view->setPresentationModel(m_model->dockPresentationModel());
 
     // Set context properties for shell-owned objects (must be before QML loading).
     // Context properties are per-engine, unlike qmlRegisterSingletonType which is
@@ -121,6 +122,7 @@ void DockShell::connectSettingsSignals()
     // Per-screen overrideable: iconSize, maxZoomFactor, floating → use ScreenSettings signals
     connect(ss, &ScreenSettings::iconSizeChanged, m_view.get(), &DockView::updateSize);
     connect(ss, &ScreenSettings::maxZoomFactorChanged, m_view.get(), &DockView::updateSize);
+    connect(s, &KDockWSettings::IconSpacingChanged, m_view.get(), &DockView::updateSize);
     // The preview popup is anchored past panelBarHeight(), which includes the gap.
     const auto updateFloatingPadding = [this]() {
         m_view->updateSize();

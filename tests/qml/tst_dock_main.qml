@@ -31,6 +31,7 @@ Item {
 
         function init() {
             KDockWMocks.resetAll()
+            DockView.resetEffectiveSizing()
             // Most DockMain cases exercise legacy Classic behavior; Spring
             // defaults are covered explicitly in the settings and MiniDock
             // tests, while Spring dock coverage opts in per test.
@@ -1545,6 +1546,54 @@ Item {
             tryCompare(its[1], "x", its[0].x + DockSettings.iconSize + 12)
             DockSettings.iconSize = 64
             tryCompare(its[1], "x", its[0].x + 64 + 12)
+        }
+
+        function test_adaptiveEffectiveSizeShrinksAndRestoresLayout_data() {
+            return [
+                { tag: "top", edge: 0 },
+                { tag: "bottom", edge: 1 },
+                { tag: "left", edge: 2 },
+                { tag: "right", edge: 3 },
+            ]
+        }
+
+        function test_adaptiveEffectiveSizeShrinksAndRestoresLayout(data) {
+            DockView.edge = data.edge
+            DockSettings.iconSize = 48
+            DockSettings.iconSpacing = 10
+            addTasks(["A", "B", "C", "D", "E", "F"])
+            const dock = makeDock(6)
+            const its = items(dock)
+            const row = its[0].parent
+            const vertical = data.edge >= 2
+            const extent = () => vertical ? row.implicitHeight : row.implicitWidth
+            const configuredExtent = extent()
+            compare(its[0].iconSize, 48)
+            compare(row.spacing, 10)
+
+            // Values published by DockView after it fits a long dock.
+            DockView.effectiveIconSize = 30
+            DockView.effectiveIconSpacing = 6
+            tryCompare(its[0], "iconSize", 30)
+            tryCompare(row, "spacing", 6)
+            const expectedExtent = 6 * 30 + 5 * 6
+            tryVerify(() => Math.abs(extent() - expectedExtent) <= 0.5,
+                      2000, "row did not follow effective icon metrics")
+            verify(extent() < configuredExtent)
+            const panelExtent = () => vertical ? DockVisibility.panelRect.height : DockVisibility.panelRect.width
+            const configuredPanel = configuredExtent
+                + (vertical ? DockSettings.contentPaddingTop + DockSettings.contentPaddingBottom
+                            : DockSettings.contentPaddingLeft + DockSettings.contentPaddingRight)
+            tryVerify(() => panelExtent() < configuredPanel,
+                      2000, "panel did not shrink with the effective metrics")
+
+            // Restored values return the row to the configured layout.
+            DockView.effectiveIconSize = 48
+            DockView.effectiveIconSpacing = 10
+            tryCompare(its[0], "iconSize", 48)
+            tryCompare(row, "spacing", 10)
+            tryVerify(() => Math.abs(extent() - configuredExtent) <= 0.5,
+                      2000, "row did not restore the configured metrics")
         }
 
         function test_panelHugsContent() {
