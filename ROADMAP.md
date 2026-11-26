@@ -646,7 +646,7 @@ acceptance was 36/36. The source archive, both DEBs, Fedora RPM, and
 
 - [ ] Investigate the intermittent badge that can remain after reading or dismissing a notification. The root cause is unknown. This issue is separate from the completed v0.7.2 release and remains non-blocking.
 
-## v0.8.0 — Adaptive Dock Sizing, Overflow Protection & Downloads Stack (in progress) ⬅️ Current approved milestone
+## v0.8.0 — Adaptive Dock Sizing, Overflow Protection, Downloads Stack & Update Checker Scheduling (in progress) ⬅️ Current approved milestone
 
 - [ ] **Adaptive Dock Sizing (`9e388f987f05ee44`, High / review):** automatically
   reduce effective icon size and spacing to fit the selected output and dock
@@ -665,6 +665,13 @@ acceptance was 36/36. The source archive, both DEBs, Fedora RPM, and
 - [ ] **Downloads Stack (`a75ec7a3ccd54b4e`, TODO):** add a Downloads folder with
   a real download-progress indicator and a neutral state when no progress is
   available. Detailed requirements will be agreed before implementation.
+- [ ] **Update Checker Scheduling (`ed91719d1a48071d`, Normal / TODO):** replace
+  the 24-hour automatic update interval with 3 hours measured from the last
+  successful check. Check after startup and system wake when the interval has
+  elapsed; retry a network failure after 15 minutes while respecting GitHub
+  `Retry-After` and rate-limit limits. Do not repeat notifications for the same
+  version; keep the existing automatic/notification settings and manual checks.
+  Planned separately from the current Adaptive Dock Sizing acceptance.
 
 Follow Active external drag (`9a617a384d89dd4b`) is cancelled and is not part of
 v0.8.0: the owner declined further development of automatic dock movement that
