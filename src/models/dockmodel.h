@@ -43,6 +43,8 @@ class DockModel : public QObject
     Q_PROPERTY(TaskManager::TasksModel *tasksModel READ tasksModel CONSTANT)
     Q_PROPERTY(DockEntriesModel *dockEntriesModel READ dockEntriesModel CONSTANT)
     Q_PROPERTY(DockPresentationModel *dockPresentationModel READ dockPresentationModel CONSTANT)
+    Q_PROPERTY(QAbstractItemModel *visibleDockRows READ visibleDockRows CONSTANT)
+    Q_PROPERTY(QAbstractItemModel *overflowDockRows READ overflowDockRows CONSTANT)
     Q_PROPERTY(ApplicationCatalog *applicationCatalog READ applicationCatalog CONSTANT)
     Q_PROPERTY(ApplicationLauncherState *applicationLauncherState READ applicationLauncherState CONSTANT)
     Q_PROPERTY(MediaPlayerController *mediaPlayerController READ mediaPlayerController CONSTANT)
@@ -61,6 +63,8 @@ public:
     [[nodiscard]] TaskManager::TasksModel *tasksModel() const;
     [[nodiscard]] DockEntriesModel *dockEntriesModel() const;
     [[nodiscard]] DockPresentationModel *dockPresentationModel() const;
+    [[nodiscard]] QAbstractItemModel *visibleDockRows() const;
+    [[nodiscard]] QAbstractItemModel *overflowDockRows() const;
     [[nodiscard]] ApplicationCatalog *applicationCatalog() const;
     [[nodiscard]] ApplicationLauncherState *applicationLauncherState() const;
     [[nodiscard]] MediaPlayerController *mediaPlayerController() const;

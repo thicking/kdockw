@@ -70,6 +70,7 @@ set(KDOCKW_QML_TEST_FILES
     tst_shadow_settings
     tst_rounded_clip
     tst_dock_main
+    tst_overflow_stack
     tst_preview_popup
     tst_preview_frame_prefetcher
     tst_preview_border_color

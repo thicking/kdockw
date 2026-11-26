@@ -23,6 +23,8 @@ QtObject {
     property real effectiveIconSpacing: DockSettings.iconSpacing
     property real adaptiveOverflowLength: 0
     property bool adaptiveSizingActive: false
+    property bool overflowActive: false
+    property int visibleDockRowCount: 0
     // Compositor pointer focus (DockView::pointerInside).
     property bool pointerInside: false
     property bool pointerFocusKnown: false
@@ -78,10 +80,12 @@ QtObject {
         effectiveIconSpacing = Qt.binding(function() { return DockSettings.iconSpacing })
         adaptiveOverflowLength = 0
         adaptiveSizingActive = false
+        overflowActive = false
+        visibleDockRowCount = 0
     }
 
     // Restores every property listed in _resettable to its declared value.
-    readonly property var _resettable: ["edge", "backgroundStyleType", "backgroundColor", "floatingPadding", "iconCacheVersion", "tooltipReserve", "screenGeometry", "pointerInside", "pointerFocusKnown", "pointerFocusWindow", "pointerSourceMode", "pointerSampleValid", "pointerSamplePosition", "pointerSampleSequence", "pointerSampleSurfaceId", "pointerSampleSurfaceGeneration", "pointerSampleFocusWindow", "mediaPopupTraceEnabled", "mediaHoverDebugEnabled", "mediaHoverEvents", "launcherTimingEnabled", "monotonicTimeMs", "launcherDiagnosticPage"]
+    readonly property var _resettable: ["edge", "backgroundStyleType", "backgroundColor", "floatingPadding", "iconCacheVersion", "tooltipReserve", "screenGeometry", "overflowActive", "visibleDockRowCount", "pointerInside", "pointerFocusKnown", "pointerFocusWindow", "pointerSourceMode", "pointerSampleValid", "pointerSamplePosition", "pointerSampleSequence", "pointerSampleSurfaceId", "pointerSampleSurfaceGeneration", "pointerSampleFocusWindow", "mediaPopupTraceEnabled", "mediaHoverDebugEnabled", "mediaHoverEvents", "launcherTimingEnabled", "monotonicTimeMs", "launcherDiagnosticPage"]
     property var _defaults: ({})
     Component.onCompleted: {
         for (const k of _resettable) _defaults[k] = this[k]

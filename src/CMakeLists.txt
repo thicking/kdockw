@@ -74,6 +74,8 @@ add_library(kdockw_lib STATIC
     models/dockentriesmodel.cpp
     models/dockpresentationmodel.h
     models/dockpresentationmodel.cpp
+    models/dockrowmodels.h
+    models/dockrowmodels.cpp
     models/folderstackmodel.h
     models/folderstackmodel.cpp
     models/dockactions.h

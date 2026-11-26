@@ -155,6 +155,56 @@ TEST_CASE("Adaptive vertical sizing includes both primary-axis insets", "[docksi
           <= constrained.availableContentLength + 1e-6);
 }
 
+TEST_CASE("Overflow stack activates only after the full row fails at the minimum", "[docksizing][overflow]")
+{
+    auto input = baseInput(8, 1920.0);
+    auto result = kdockw::computeDockOverflow(input, 24.0);
+    CHECK_FALSE(result.active);
+    CHECK(result.visibleCount == 8);
+
+    input = baseInput(80, 600.0);
+    result = kdockw::computeDockOverflow(input, 24.0);
+    CHECK(result.active);
+    CHECK(result.visibleCount > 0);
+    CHECK(result.visibleCount < 80);
+    CHECK(result.contentLength + result.magnificationReserve
+          <= result.availableContentLength + 1e-6);
+}
+
+TEST_CASE("Overflow stack reserves the ellipsis slot and its magnification growth", "[docksizing][overflow]")
+{
+    auto input = baseInput(40, 700.0);
+    input.maxZoomFactor = 1.8;
+    const auto withZoom = kdockw::computeDockOverflow(input, 24.0);
+
+    input.maxZoomFactor = 1.0;
+    const auto withoutZoom = kdockw::computeDockOverflow(input, 24.0);
+
+    CHECK(withZoom.active);
+    CHECK(withZoom.visibleCount < 40);
+    CHECK(withZoom.visibleCount <= withoutZoom.visibleCount);
+    CHECK(withZoom.magnificationReserve > 0.0);
+    CHECK(withZoom.contentLength + withZoom.magnificationReserve
+          <= withZoom.availableContentLength + 1e-6);
+}
+
+TEST_CASE("Overflow stack keeps a visible prefix and reports residual overflow", "[docksizing][overflow]")
+{
+    auto input = baseInput(100, 20.0);
+    input.leadingPadding = 8.0;
+    input.trailingPadding = 0.0;
+    input.boundaryIndex = 30;
+    input.hasBoundary = true;
+
+    const auto result = kdockw::computeDockOverflow(input, kdockw::kMinimumAdaptiveIconSize);
+    CHECK(result.active);
+    CHECK(result.visibleCount == 0);
+    CHECK(result.availableContentLength == 12.0);
+    CHECK(result.overflow > 0.0);
+    CHECK(result.contentLength + result.magnificationReserve
+          >= result.availableContentLength);
+}
+
 TEST_CASE("Adaptive dock sizing reports residual overflow at the minimum", "[docksizing]")
 {
     auto input = baseInput(100, 400.0);

@@ -24,10 +24,17 @@ namespace kdockw
  * TaskManager remains the source of all task/window data. This model only
  * adapts its root rows to the dock's mixed pinned sequence.
  */
+class DockVisibleRowsModel;
+class DockOverflowRowsModel;
+
 class DockPresentationModel : public QAbstractListModel
 {
     Q_OBJECT
     Q_PROPERTY(int pinnedEntryCount READ pinnedEntryCount NOTIFY pinnedEntryCountChanged)
+    Q_PROPERTY(QAbstractItemModel *visibleRows READ visibleRows CONSTANT)
+    Q_PROPERTY(QAbstractItemModel *overflowRows READ overflowRows CONSTANT)
+    Q_PROPERTY(int visibleRowCount READ visibleRowCount NOTIFY visibleLayoutChanged)
+    Q_PROPERTY(bool overflowActive READ overflowActive NOTIFY visibleLayoutChanged)
 
 public:
     enum Role {
@@ -53,6 +60,11 @@ public:
     [[nodiscard]] QVariant data(const QModelIndex &index, int role = Qt::DisplayRole) const override;
     [[nodiscard]] QHash<int, QByteArray> roleNames() const override;
     [[nodiscard]] int pinnedEntryCount() const;
+    [[nodiscard]] QAbstractItemModel *visibleRows() const;
+    [[nodiscard]] QAbstractItemModel *overflowRows() const;
+    [[nodiscard]] int visibleRowCount() const;
+    [[nodiscard]] bool overflowActive() const;
+    void setVisibleLayout(int visibleRows, bool overflowActive);
     void setSeparateLaunchers(bool separate);
     void setMediaPlayerAvailable(bool available);
     void setMediaPlayerDisplayMode(int mode);
@@ -64,9 +76,11 @@ public:
     Q_INVOKABLE QString entryIdForDockIndex(int dockIndex) const;
     Q_INVOKABLE bool isPinnedDockIndex(int dockIndex) const;
     Q_INVOKABLE QVariantList zoomLayoutSpecs(qreal iconSize) const;
+    [[nodiscard]] QVariantList allZoomLayoutSpecs(qreal iconSize) const;
 
 Q_SIGNALS:
     void pinnedEntryCountChanged();
+    void visibleLayoutChanged();
 
 private:
     struct Row {
@@ -104,6 +118,8 @@ private:
     int m_mediaPlayerExpandedWidth = 200;
     QList<Row> m_rows;
     QVector<int> m_taskToDock;
+    DockVisibleRowsModel *m_visibleRows = nullptr;
+    DockOverflowRowsModel *m_overflowRows = nullptr;
     int m_pinnedEntryCount = 0;
     bool m_rebuildScheduled = false;
 #ifdef KDOCKW_DIAGNOSTIC_BUILD

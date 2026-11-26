@@ -3,6 +3,8 @@
 
 #include "dockpresentationmodel.h"
 
+#include "dockrowmodels.h"
+
 #include <taskmanager/abstracttasksmodel.h>
 #include <taskmanager/tasktools.h>
 
@@ -121,6 +123,8 @@ DockPresentationModel::DockPresentationModel(QAbstractItemModel *tasksModel, Doc
 #endif
         rebuild();
     });
+    m_visibleRows = new DockVisibleRowsModel(this, this);
+    m_overflowRows = new DockOverflowRowsModel(this, this);
     connect(m_tasksModel, &QAbstractItemModel::dataChanged, this, [this](const QModelIndex &topLeft, const QModelIndex &bottomRight, const QList<int> &roles) {
 #ifdef KDOCKW_DIAGNOSTIC_BUILD
         QElapsedTimer timer;
@@ -252,6 +256,41 @@ int DockPresentationModel::pinnedEntryCount() const
     return m_pinnedEntryCount;
 }
 
+QAbstractItemModel *DockPresentationModel::visibleRows() const
+{
+    return m_visibleRows;
+}
+
+QAbstractItemModel *DockPresentationModel::overflowRows() const
+{
+    return m_overflowRows;
+}
+
+int DockPresentationModel::visibleRowCount() const
+{
+    return m_visibleRows ? m_visibleRows->visibleRowCount() : m_rows.size();
+}
+
+bool DockPresentationModel::overflowActive() const
+{
+    return m_visibleRows && m_visibleRows->overflowActive();
+}
+
+void DockPresentationModel::setVisibleLayout(int visibleRows, bool overflowActive)
+{
+    if (!m_visibleRows || !m_overflowRows) {
+        return;
+    }
+    const int previousVisible = m_visibleRows->visibleRowCount();
+    const bool previousOverflow = m_visibleRows->overflowActive();
+    const int clamped = std::clamp(visibleRows, 0, static_cast<int>(m_rows.size()));
+    m_visibleRows->setVisibleLayout(clamped, overflowActive);
+    m_overflowRows->setFirstRow(clamped);
+    if (previousVisible != clamped || previousOverflow != overflowActive) {
+        Q_EMIT visibleLayoutChanged();
+    }
+}
+
 void DockPresentationModel::setSeparateLaunchers(bool separate)
 {
     if (m_separateLaunchers == separate) {
@@ -286,7 +325,7 @@ void DockPresentationModel::setMediaPlayerExpandedWidth(int width)
 
 int DockPresentationModel::taskIndexForDockIndex(int dockIndex) const
 {
-    if (dockIndex < 0 || dockIndex >= m_rows.size()) {
+    if (dockIndex < 0 || dockIndex >= visibleRowCount() || dockIndex >= m_rows.size()) {
         return -1;
     }
     return m_rows.at(dockIndex).taskIndex;
@@ -315,7 +354,7 @@ int DockPresentationModel::dockIndexForEntryId(const QString &entryId) const
 
 QString DockPresentationModel::entryIdForDockIndex(int dockIndex) const
 {
-    if (dockIndex < 0 || dockIndex >= m_rows.size()) {
+    if (dockIndex < 0 || dockIndex >= visibleRowCount() || dockIndex >= m_rows.size()) {
         return {};
     }
     return m_rows.at(dockIndex).entryId;
@@ -323,10 +362,46 @@ QString DockPresentationModel::entryIdForDockIndex(int dockIndex) const
 
 bool DockPresentationModel::isPinnedDockIndex(int dockIndex) const
 {
-    return dockIndex >= 0 && dockIndex < m_rows.size() && m_rows.at(dockIndex).pinned;
+    return dockIndex >= 0 && dockIndex < visibleRowCount() && dockIndex < m_rows.size()
+        && m_rows.at(dockIndex).pinned;
 }
 
 QVariantList DockPresentationModel::zoomLayoutSpecs(qreal iconSize) const
+{
+    const int visible = std::clamp(m_visibleRows ? m_visibleRows->visibleRowCount()
+                                                 : static_cast<int>(m_rows.size()),
+                                   0, static_cast<int>(m_rows.size()));
+    QVariantList specs;
+    specs.reserve(visible + (overflowActive() ? 1 : 0));
+    for (int i = 0; i < visible; ++i) {
+        const Row &row = m_rows.at(i);
+        const bool widget = row.entryType == QLatin1String("builtInWidget");
+        const bool launcher = widget && row.widgetKind == QLatin1String("applicationLauncher");
+        const bool media = widget && row.widgetKind == QLatin1String("mediaPlayer");
+        const bool mediaExpanded = media && m_mediaPlayerDisplayMode == 2;
+        const bool mediaControls = media && m_mediaPlayerDisplayMode == 1;
+        const bool sizedWidget = widget && row.widgetSize > 0;
+        const bool usesIconExtent = !sizedWidget && !mediaExpanded && !mediaControls;
+        const double size = mediaExpanded ? m_mediaPlayerExpandedWidth
+            : mediaControls ? std::max(96.0, iconSize)
+            : sizedWidget ? std::max(4, row.widgetSize) : std::max(1.0, iconSize);
+        specs.append(QVariantMap{
+            {QStringLiteral("size"), size},
+            {QStringLiteral("scalesWithIcon"), usesIconExtent},
+            {QStringLiteral("canMagnify"), !widget || launcher || (media && m_mediaPlayerDisplayMode == 0)},
+        });
+    }
+    if (overflowActive()) {
+        specs.append(QVariantMap{
+            {QStringLiteral("size"), std::max(1.0, iconSize)},
+            {QStringLiteral("scalesWithIcon"), true},
+            {QStringLiteral("canMagnify"), true},
+        });
+    }
+    return specs;
+}
+
+QVariantList DockPresentationModel::allZoomLayoutSpecs(qreal iconSize) const
 {
     QVariantList specs;
     specs.reserve(m_rows.size());

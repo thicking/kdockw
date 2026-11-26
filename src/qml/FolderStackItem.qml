@@ -20,6 +20,9 @@ Item {
     property int dockEdge: 3
     property bool indicatorAfterIcon: true
     property real maxZoomFactor: 1.6
+    /// The Overflow Stack reuses this item as an anchor for a hidden Folder
+    /// Stack popup; the folder icon itself must not cover the ellipsis.
+    property bool suppressIcon: false
     readonly property string displayName: model.display || ""
     property string iconName: "folder"
     property url iconUrl: ""
@@ -116,6 +119,7 @@ Item {
     Image {
         id: folderIcon
         objectName: "folderStackIcon"
+        visible: !stackItem.suppressIcon
         x: stackItem.verticalDock
             ? (stackItem.indicatorAfterIcon ? 0 : parent.width - width)
             : (parent.width - width) / 2
@@ -125,7 +129,7 @@ Item {
         width: DockSettings.iconSize
         height: DockSettings.iconSize
         source: {
-            if (!stackItem.visible) return ""
+            if (!stackItem.visible || stackItem.suppressIcon) return ""
             if (stackItem.iconUrl.toString().length > 0) return stackItem.iconUrl
             return "image://icon/" + encodeURIComponent(stackItem.iconName || "folder")
                 + "?v=" + DockView.iconCacheVersion

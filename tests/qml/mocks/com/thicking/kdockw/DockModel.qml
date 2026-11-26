@@ -16,6 +16,8 @@ QtObject {
         mediaPlayerDisplayMode: DockSettings.mediaPlayerDisplayMode
     }
     readonly property var dockPresentationModel: tasksModel
+    readonly property var visibleDockRows: tasksModel
+    property var overflowDockRows: null
     readonly property QtObject applicationCatalog: QtObject {
         signal catalogChanged()
         property bool ready: false
@@ -276,6 +278,7 @@ QtObject {
 
     function reset() {
         tasksModel.reset()
+        overflowDockRows = null
         entries.clear()
         currentDesktop = 1
         virtualDesktopMode = 0

@@ -44,6 +44,9 @@ Item {
         if (!DockSettings.separateLaunchers || DockModel.pinnedDockEntryCount === 0)
             return -1
         for (let i = 0; i < dockRepeater.count; ++i) {
+            const candidate = dockRepeater.itemAt(i)
+            if (candidate && candidate.isOverflowStack)
+                continue
             if (!DockModel.dockPresentationModel.isPinnedDockIndex(i))
                 return i > 0 ? i : -1
         }
@@ -82,6 +85,41 @@ Item {
     readonly property real taskZoneGap: taskZoneBoundary >= 0
         ? DockView.effectiveIconSpacing + taskZoneSeparatorThickness : 0
     property string hoveredName: ""
+
+    // Badge shown on the overflow ellipsis. Hidden applications are not
+    // displayed elsewhere, so summing their unread state does not duplicate a
+    // visible counter. The notification lifecycle itself is unchanged.
+    readonly property int overflowBadgeCount: {
+        let _notifRevision = NotificationTracker.revision
+        let _launcherRevision = LauncherEntryTracker.revision
+        const rows = DockModel.overflowDockRows
+        if (!rows)
+            return 0
+        let _overflowRevision = rows.revision
+        let seen = ({})
+        let total = 0
+        for (let i = 0; i < rows.count; ++i) {
+            const row = typeof rows.rowData === "function" ? rows.rowData(i) : rows.get(i)
+            if (!row || row.entryType !== "task" || row.taskIndex < 0)
+                continue
+            const key = row.appId || row.entryId
+            if (!key || seen[key])
+                continue
+            seen[key] = true
+            if (row.launcherUrl && LauncherEntryTracker.countVisible(row.launcherUrl))
+                total += LauncherEntryTracker.count(row.launcherUrl)
+            else if (row.appId)
+                total += NotificationTracker.unreadCount(row.appId)
+        }
+        return total
+    }
+
+    function overflowAnchorItem() {
+        if (!DockView.overflowActive || dockRepeater.count <= 0)
+            return null
+        const item = dockRepeater.itemAt(dockRepeater.count - 1)
+        return item && item.isOverflowStack ? item : null
+    }
     // The ordinary item resolver retains a validated Compact identity only
     // while applying its in-motion maximum-zoom envelope.
     property int _compactMediaMagnificationIndex: -1
@@ -867,7 +905,9 @@ Item {
         case Qt.Key_Space:
             if (hoveredIndex >= 0) {
                 const item = dockRepeater.itemAt(hoveredIndex)
-                if (item && item.isApplicationLauncher)
+                if (item && item.isOverflowStack)
+                    overflowPopup.openFor(item)
+                else if (item && item.isApplicationLauncher)
                     appLauncherPopup.openFor(item)
                 else if (item && item.isFolderStack)
                     item.openFolderStack()
@@ -2054,7 +2094,7 @@ Item {
             }
             if (mouse.button === Qt.LeftButton && root.hoveredIndex >= 0) {
                 const item = dockRepeater.itemAt(root.hoveredIndex)
-                if (item) {
+                if (item && !item.isOverflowStack) {
                     root._dragStartX = mouse.x
                     root._dragStartY = mouse.y
                     root._dragStartEntryId = root.dockEntryIdAt(root.hoveredIndex)
@@ -2103,7 +2143,7 @@ Item {
             if (root._dragWasActive) return
             if (mouse.button === Qt.RightButton) {
                 const item = root.hoveredIndex >= 0 ? dockRepeater.itemAt(root.hoveredIndex) : null
-                if (!item || item.isBuiltInWidget) {
+                if (!item || item.isBuiltInWidget || item.isOverflowStack) {
                     DockContextMenu.showForDock()
                     return
                 }
@@ -2111,6 +2151,10 @@ Item {
             if (root.hoveredIndex < 0) return
             if (mouse.button === Qt.LeftButton) {
                 let item = dockRepeater.itemAt(root.hoveredIndex)
+                if (item && item.isOverflowStack) {
+                    overflowPopup.openFor(item)
+                    return
+                }
                 if (item && item.isApplicationLauncher) {
                     appLauncherPopup.openFor(item)
                     return
@@ -2164,7 +2208,9 @@ Item {
                 if (taskIndex >= 0) DockActions.newInstance(taskIndex)
             } else if (mouse.button === Qt.RightButton) {
                 let item = dockRepeater.itemAt(root.hoveredIndex)
-                if (item && item.isFolderStack)
+                if (item && item.isOverflowStack)
+                    DockContextMenu.showForDock()
+                else if (item && item.isFolderStack)
                     item.openFolderContextMenu()
                 else {
                     const taskIndex = root.taskIndexAtDockIndex(root.hoveredIndex)
@@ -2773,7 +2819,7 @@ Item {
 
             Repeater {
                 id: dockRepeater
-                model: DockModel.dockPresentationModel
+                model: DockModel.visibleDockRows
                 property int layoutRevision: 0
                 onCountChanged: root.scheduleDelegateGeometryRefresh()
                 onItemAdded: {
@@ -2835,6 +2881,7 @@ Item {
                     onPreviewAnchorGeometryChanged: root.refreshPreviewAnchorForItem(index, taskDelegate)
                     onDelegateGeometryChanged: root.scheduleDelegateGeometryRefresh()
                     onApplicationLauncherRequested: appLauncherPopup.openFor(taskDelegate)
+                    onOverflowStackRequested: overflowPopup.openFor(taskDelegate)
 
 
                     // Drag and drop visual feedback
@@ -3539,6 +3586,21 @@ Item {
     ApplicationLauncherPopup {
         id: appLauncherPopup
         dockRoot: root
+    }
+
+    OverflowStackPopup {
+        id: overflowPopup
+        dockRoot: root
+        onFolderStackRequested: function(row) {
+            const anchor = root.overflowAnchorItem()
+            if (anchor)
+                anchor.openOverflowFolder(row)
+        }
+        onApplicationLauncherRequested: {
+            const anchor = root.overflowAnchorItem()
+            if (anchor)
+                appLauncherPopup.openFor(anchor)
+        }
     }
 
     // Diagnostic-only, opt-in route for opening the real launcher popup on a

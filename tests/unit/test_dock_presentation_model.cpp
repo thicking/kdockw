@@ -2,6 +2,7 @@
 // SPDX-FileCopyrightText: 2026 KDockW Contributors
 
 #include "models/dockpresentationmodel.h"
+#include "models/dockrowmodels.h"
 
 #include <taskmanager/abstracttasksmodel.h>
 
@@ -290,6 +291,92 @@ TEST_CASE("Application Launcher and compact media participate in dock magnificat
     CHECK(model.zoomLayoutSpecs(48).at(3).toMap().value(QStringLiteral("size")).toDouble() == 275.0);
     model.setMediaPlayerExpandedWidth(500);
     CHECK(model.zoomLayoutSpecs(48).at(3).toMap().value(QStringLiteral("size")).toDouble() == 300.0);
+}
+
+TEST_CASE("Overflow layout exposes a virtual ellipsis and preserves hidden identities", "[dock-presentation][overflow]")
+{
+    QStandardItemModel tasks;
+    for (int i = 0; i < 5; ++i) {
+        appendTask(tasks, QStringLiteral("App %1").arg(i),
+                   QUrl(QStringLiteral("applications:org.example.App%1").arg(i)));
+    }
+    kdockw::DockEntriesModel entries;
+    kdockw::DockPresentationModel model(&tasks, &entries);
+    QTRY_COMPARE_WITH_TIMEOUT(model.rowCount(), 5, 2000);
+
+    auto *visible = model.visibleRows();
+    auto *overflow = model.overflowRows();
+    REQUIRE(visible);
+    REQUIRE(overflow);
+    CHECK(visible->rowCount() == 5);
+    CHECK(overflow->rowCount() == 0);
+
+    model.setVisibleLayout(3, true);
+    CHECK(model.visibleRowCount() == 3);
+    CHECK(model.overflowActive());
+    CHECK(visible->rowCount() == 4);
+    CHECK(overflow->rowCount() == 2);
+    CHECK(visible->data(visible->index(3, 0), kdockw::DockPresentationModel::EntryTypeRole).toString()
+          == QStringLiteral("overflowStack"));
+    CHECK(visible->data(visible->index(3, 0), kdockw::DockPresentationModel::TaskIndexRole).toInt() == -1);
+    CHECK(model.taskIndexForDockIndex(3) == -1);
+    CHECK(model.entryIdForDockIndex(3).isEmpty());
+    CHECK_FALSE(model.isPinnedDockIndex(3));
+    CHECK(model.zoomLayoutSpecs(24).size() == 4);
+    CHECK(model.allZoomLayoutSpecs(24).size() == 5);
+
+    auto *overflowModel = qobject_cast<kdockw::DockOverflowRowsModel *>(overflow);
+    REQUIRE(overflowModel);
+    const QVariantMap firstHidden = overflowModel->rowData(0);
+    CHECK(firstHidden.value(QStringLiteral("entryType")).toString() == QStringLiteral("task"));
+    CHECK(firstHidden.value(QStringLiteral("taskIndex")).toInt() > 0);
+
+    model.setVisibleLayout(4, true);
+    CHECK(visible->rowCount() == 5);
+    CHECK(visible->data(visible->index(3, 0), kdockw::DockPresentationModel::EntryTypeRole).toString()
+          == QStringLiteral("task"));
+    CHECK(visible->data(visible->index(4, 0), kdockw::DockPresentationModel::EntryTypeRole).toString()
+          == QStringLiteral("overflowStack"));
+
+    model.setVisibleLayout(5, false);
+    CHECK_FALSE(model.overflowActive());
+    CHECK(visible->rowCount() == 5);
+    CHECK(overflow->rowCount() == 0);
+    CHECK(visible->data(visible->index(4, 0), kdockw::DockPresentationModel::EntryTypeRole).toString()
+          == QStringLiteral("task"));
+}
+
+TEST_CASE("Overflow rows skip decoration and preserve mixed interactive entries", "[dock-presentation][overflow]")
+{
+    QStandardItemModel tasks;
+    for (int i = 0; i < 3; ++i) {
+        appendTask(tasks, QStringLiteral("App %1").arg(i),
+                   QUrl(QStringLiteral("applications:org.example.App%1").arg(i)));
+    }
+    kdockw::DockEntriesModel entries;
+    const auto separator = kdockw::DockEntry::separator(kdockw::DockWidgetSlot::Center);
+    const auto spacer = kdockw::DockEntry::spacer(kdockw::DockWidgetSlot::Center, 32);
+    const auto launcher = kdockw::DockEntry::applicationLauncher(kdockw::DockWidgetSlot::End);
+    const auto media = kdockw::DockEntry::mediaPlayer(kdockw::DockWidgetSlot::End);
+    entries.setEntries({separator, spacer, launcher, media});
+    kdockw::DockPresentationModel model(&tasks, &entries);
+    model.setMediaPlayerAvailable(true);
+    QTRY_VERIFY_WITH_TIMEOUT(model.rowCount() >= 7, 2000);
+
+    model.setVisibleLayout(0, true);
+    auto *overflow = qobject_cast<kdockw::DockOverflowRowsModel *>(model.overflowRows());
+    REQUIRE(overflow);
+    CHECK(overflow->rowCount() == 5); // 3 tasks + launcher + media
+    QSet<QString> kinds;
+    for (int row = 0; row < overflow->rowCount(); ++row) {
+        const QVariantMap data = overflow->rowData(row);
+        kinds.insert(data.value(QStringLiteral("entryType")).toString()
+                     + QLatin1Char('/') + data.value(QStringLiteral("widgetKind")).toString());
+    }
+    CHECK_FALSE(kinds.contains(QStringLiteral("builtInWidget/separator")));
+    CHECK_FALSE(kinds.contains(QStringLiteral("builtInWidget/spacer")));
+    CHECK(kinds.contains(QStringLiteral("builtInWidget/applicationLauncher")));
+    CHECK(kinds.contains(QStringLiteral("builtInWidget/mediaPlayer")));
 }
 
 TEST_CASE("Dock presentation follows TaskManager order when pinned and running zones are combined", "[dock-presentation][taskmanager-regression]")

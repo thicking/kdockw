@@ -2257,3 +2257,19 @@ msgstr "%1 — звук выключен"
 #: src/qml/MediaPlayerWidget.qml
 msgid "The system audio output is muted."
 msgstr "Системный звуковой выход выключен."
+
+#: src/qml/DockItem.qml src/qml/OverflowStackPopup.qml
+msgid "More items"
+msgstr "Дополнительные элементы"
+
+#: src/qml/DockItem.qml
+msgid "Hidden dock items"
+msgstr "Скрытые элементы дока"
+
+#: src/qml/OverflowStackPopup.qml
+msgid "Additional dock items"
+msgstr "Дополнительные элементы дока"
+
+#: src/qml/OverflowStackPopup.qml
+msgid "Running application"
+msgstr "Запущенное приложение"

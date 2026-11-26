@@ -1705,6 +1705,20 @@ Item {
                          0.5)
         }
 
+        function test_overflowBadgeAggregatesOnlyHiddenApplications() {
+            const hidden = Qt.createQmlObject(
+                'import QtQuick; ListModel {' +
+                ' ListElement { taskIndex: 1; entryType: "task"; entryId: "hidden-a"; appId: "hidden-a"; launcherUrl: ""; display: "Hidden A" }' +
+                ' ListElement { taskIndex: 2; entryType: "task"; entryId: "hidden-b"; appId: "hidden-b"; launcherUrl: ""; display: "Hidden B" }' +
+                ' ListElement { taskIndex: 2; entryType: "task"; entryId: "hidden-b-2"; appId: "hidden-b"; launcherUrl: ""; display: "Hidden B duplicate" }' +
+                '}', stage, "overflowBadgeTestModel")
+            DockModel.overflowDockRows = hidden
+            NotificationTracker.setUnread("hidden-a", 2)
+            NotificationTracker.setUnread("hidden-b", 3)
+            const dock = makeDock(0)
+            compare(dock.overflowBadgeCount, 5)
+        }
+
         function test_panelHugsContent() {
             addTasks(["A", "B", "C", "D", "E"])
             makeDock(5)

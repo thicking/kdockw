@@ -413,6 +413,16 @@ DockPresentationModel *DockModel::dockPresentationModel() const
     return m_dockPresentationModel.get();
 }
 
+QAbstractItemModel *DockModel::visibleDockRows() const
+{
+    return m_dockPresentationModel ? m_dockPresentationModel->visibleRows() : nullptr;
+}
+
+QAbstractItemModel *DockModel::overflowDockRows() const
+{
+    return m_dockPresentationModel ? m_dockPresentationModel->overflowRows() : nullptr;
+}
+
 ApplicationCatalog *DockModel::applicationCatalog() const
 {
     return m_applicationCatalog.get();

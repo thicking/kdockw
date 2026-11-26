@@ -28,12 +28,14 @@ Item {
     required property string display
 
     // Display name for tooltip (readable by parent)
-    readonly property string displayName: isBuiltInWidget
+    readonly property string displayName: isOverflowStack ? i18n("More items")
+        : isBuiltInWidget
         ? (model.widgetKind === "spacer" ? i18n("Dock spacer")
             : model.widgetKind === "applicationLauncher" ? i18n("Application Launcher")
             : model.widgetKind === "mediaPlayer" ? i18n("Media Player")
             : i18n("Separator")) : display || ""
     readonly property bool isFolderStack: model.entryType === "folderStack"
+    readonly property bool isOverflowStack: model.entryType === "overflowStack"
     readonly property bool isBuiltInWidget: model.entryType === "builtInWidget"
     readonly property bool isApplicationLauncher: isBuiltInWidget && model.widgetKind === "applicationLauncher"
     readonly property bool isMediaPlayer: isBuiltInWidget && model.widgetKind === "mediaPlayer"
@@ -48,7 +50,8 @@ Item {
     readonly property int taskIndex: model.taskIndex !== undefined ? model.taskIndex : index
     readonly property string dockEntryId: model.entryId || ""
     readonly property var mediaPlayerWidget: mediaPlayerWidgetLoader.item
-    readonly property string iconName: isFolderStack ? (model.iconName || "folder")
+    readonly property string iconName: isOverflowStack ? ""
+        : isFolderStack ? (model.iconName || "folder")
         : isApplicationLauncher ? (usesDefaultLauncherIcon ? defaultLauncherIconName : (model.iconName || defaultLauncherIconName))
         : isBuiltInWidget ? "" : DockModel.iconName(taskIndex)
     readonly property color launcherIconSurface: DockView.backgroundColor.a > 0
@@ -63,6 +66,24 @@ Item {
     }
 
     function openFolderContextMenu() {
+        folderStackDelegate.openContextMenu()
+    }
+
+    function openOverflowFolder(row) {
+        if (!row || row.entryType !== "folderStack")
+            return
+        folderStackDelegate.model = row
+        folderStackDelegate.iconName = row.iconName || "folder"
+        folderStackDelegate.iconUrl = row.iconUrl || ""
+        folderStackDelegate.openStack()
+    }
+
+    function openOverflowFolderContext(row) {
+        if (!row || row.entryType !== "folderStack")
+            return
+        folderStackDelegate.model = row
+        folderStackDelegate.iconName = row.iconName || "folder"
+        folderStackDelegate.iconUrl = row.iconUrl || ""
         folderStackDelegate.openContextMenu()
     }
 
@@ -82,6 +103,7 @@ Item {
     // Accessible description for screen readers (state summary)
     readonly property string accessibleDescription: {
         let parts = []
+        if (isOverflowStack) return i18n("Hidden dock items")
         if (isFolderStack) return i18n("Folder stack")
         if (isApplicationLauncher) return i18n("Open application launcher")
         if (isBuiltInWidget) return model.widgetKind === "spacer" ? i18n("Dock spacer") : i18n("Dock separator")
@@ -106,11 +128,13 @@ Item {
     Accessible.focusable: !isBuiltInWidget || isApplicationLauncher
     Accessible.focused: isKeyboardFocused
     Accessible.onPressAction: {
-        if (isFolderStack) openFolderStack()
+        if (isOverflowStack) overflowStackRequested()
+        else if (isFolderStack) openFolderStack()
         else if (isApplicationLauncher) applicationLauncherRequested()
         else if (!isBuiltInWidget) DockActions.activate(taskIndex)
     }
     signal applicationLauncherRequested()
+    signal overflowStackRequested()
 
     // Launcher URL of this item's app, the key for LauncherEntryTracker (Unity API)
     readonly property url _launcherUrl: model.LauncherUrlWithoutIcon ?? ""
@@ -140,7 +164,7 @@ Item {
     // Desktop entry name for notification lookup (e.g. "org.kde.dolphin", "slack")
     readonly property string _appId: {
         let _dep = model.display  // reactive dependency on model data
-        return isFolderStack || isBuiltInWidget ? "" : DockModel.appId(taskIndex)
+        return isFolderStack || isBuiltInWidget || isOverflowStack ? "" : DockModel.appId(taskIndex)
     }
 
     // === New notifications requiring attention ===
@@ -150,6 +174,8 @@ Item {
     // Unified badge count (priority: LauncherEntry > WatchedNotifications)
     readonly property int _badgeCount: {
         let _rev = NotificationTracker.revision  // reactive dependency
+        if (isOverflowStack)
+            return dockRoot ? dockRoot.overflowBadgeCount : 0
         // 1st: LauncherEntry (Unity API) — exact count from the app
         if (_launcherCountVisible)
             return _launcherCount
@@ -388,7 +414,8 @@ Item {
     // keep replaying it.
 
     readonly property bool _isWindow: model.IsWindow ?? false
-    readonly property bool _canPublishDelegateGeometry: !isFolderStack && !isBuiltInWidget && (model.IsWindow || model.IsGroupParent || false)
+    readonly property bool _canPublishDelegateGeometry: !isFolderStack && !isOverflowStack
+        && !isBuiltInWidget && (model.IsWindow || model.IsGroupParent || false)
     readonly property bool _isStartup: model.IsStartup ?? false
     readonly property bool _isActive: model.IsActive ?? false
     readonly property int _childCount: model.ChildCount || 0
@@ -396,7 +423,7 @@ Item {
     // DockModel.currentDesktop is a reactive dependency — triggers re-evaluation on desktop switch
     readonly property bool _isOnCurrentDesktop: {
         let _dep = DockModel.currentDesktop
-        return isFolderStack || isBuiltInWidget || DockModel.isOnCurrentDesktop(taskIndex)
+        return isFolderStack || isBuiltInWidget || isOverflowStack || DockModel.isOnCurrentDesktop(taskIndex)
 
     }
     opacity: (DockModel.virtualDesktopMode === 1 && !_isOnCurrentDesktop) ? DockSettings.otherDesktopOpacity : 1.0
@@ -888,10 +915,11 @@ Item {
         // Anchors set via states below (iconAnchorStates)
         width: iconSize
         height: iconSize
-        visible: !dockItem.isFolderStack && (!dockItem.isBuiltInWidget || dockItem.isApplicationLauncher)
+        visible: !dockItem.isFolderStack && !dockItem.isOverflowStack
+            && (!dockItem.isBuiltInWidget || dockItem.isApplicationLauncher)
             && !dockItem.usesDefaultLauncherIcon
         source: {
-            if (dockItem.isFolderStack) return ""
+            if (dockItem.isFolderStack || dockItem.isOverflowStack) return ""
             if (dockItem.isApplicationLauncher)
                 return "image://icon/" + encodeURIComponent(dockItem.iconName || dockItem.defaultLauncherIconName)
                     + "?v=" + DockView.iconCacheVersion
@@ -1046,6 +1074,36 @@ Item {
         ]
     }
 
+    Item {
+        id: overflowEllipsis
+        objectName: "overflowStackEllipsis"
+        visible: dockItem.isOverflowStack
+        x: DockView.isVertical
+            ? (dockItem._indicatorAfterIcon ? 0 : parent.width - width)
+            : (parent.width - width) / 2
+        y: DockView.isVertical
+            ? (parent.height - height) / 2
+            : (dockItem._indicatorAfterIcon ? 0 : parent.height - height)
+        width: dockItem.iconSize
+        height: dockItem.iconSize
+        opacity: DockSettings.iconOpacity
+        Accessible.ignored: true
+
+        Row {
+            anchors.centerIn: parent
+            spacing: Math.max(1, Math.round(dockItem.iconSize * 0.09))
+            Repeater {
+                model: 3
+                Rectangle {
+                    width: Math.max(2, Math.round(dockItem.iconSize * 0.13))
+                    height: width
+                    radius: width / 2
+                    color: dockItem.launcherIconForeground
+                }
+            }
+        }
+    }
+
     Kirigami.Icon {
         id: styleLauncherIcon
         objectName: "applicationLauncherStyleIcon"
@@ -1069,11 +1127,12 @@ Item {
     FolderStackItem {
         id: folderStackDelegate
         anchors.fill: parent
-        visible: dockItem.isFolderStack
+        visible: dockItem.isFolderStack || dockItem.isOverflowStack
+        suppressIcon: dockItem.isOverflowStack
         index: dockItem.index
         model: dockItem.model
-        iconName: dockItem.iconName
-        iconUrl: model.iconUrl || ""
+        iconName: dockItem.isOverflowStack ? "" : dockItem.iconName
+        iconUrl: dockItem.isOverflowStack ? "" : (model.iconUrl || "")
         rootItem: dockItem.dockRoot
         verticalDock: DockView.isVertical
         dockEdge: DockView.edge

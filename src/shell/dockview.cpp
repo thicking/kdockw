@@ -943,6 +943,16 @@ bool DockView::adaptiveSizingActive() const
     return m_adaptiveSizingActive;
 }
 
+bool DockView::overflowActive() const
+{
+    return m_overflowActive;
+}
+
+int DockView::visibleDockRowCount() const
+{
+    return m_visibleDockRowCount;
+}
+
 void DockView::scheduleAdaptiveSizingUpdate()
 {
     if (m_adaptiveSizingUpdateScheduled || !m_presentationModel) {
@@ -984,7 +994,7 @@ void DockView::recomputeAdaptiveSizing()
     }
 
     if (m_presentationModel && input.availableLength > 0.0) {
-        const QVariantList specs = m_presentationModel->zoomLayoutSpecs(configured);
+        const QVariantList specs = m_presentationModel->allZoomLayoutSpecs(configured);
         input.items.reserve(static_cast<std::size_t>(specs.size()));
         for (const QVariant &spec : specs) {
             const QVariantMap map = spec.toMap();
@@ -998,27 +1008,54 @@ void DockView::recomputeAdaptiveSizing()
         int boundary = -1;
         if (m_settings->separateLaunchers()) {
             for (int row = 0; row < rows; ++row) {
-                if (!m_presentationModel->isPinnedDockIndex(row)) {
+                const bool pinned = m_presentationModel
+                    ->data(m_presentationModel->index(row, 0),
+                           DockPresentationModel::IsPinnedRole)
+                    .toBool();
+                if (!pinned) {
                     boundary = row;
                     break;
                 }
             }
         }
+        input.boundaryIndex = boundary;
         input.hasBoundary = boundary > 0 && boundary < rows;
     }
 
     const kdockw::DockSizingResult result = kdockw::computeAdaptiveDockSizing(input);
-    const qreal effective = result.iconSize > 0.0 ? result.iconSize : configured;
-    const qreal spacing = result.iconSize > 0.0 ? result.spacing : configuredSpacing;
+    qreal effective = result.iconSize > 0.0 ? result.iconSize : configured;
+    qreal spacing = result.iconSize > 0.0 ? result.spacing : configuredSpacing;
+    qreal residualOverflow = result.overflow;
+    int visibleRows = input.items.size();
+    bool overflowActive = false;
+
+    if (!result.fits && !input.items.empty()) {
+        const kdockw::DockOverflowResult overflow = kdockw::computeDockOverflow(input, effective);
+        if (overflow.active) {
+            overflowActive = true;
+            visibleRows = overflow.visibleCount;
+            effective = result.iconSize;
+            spacing = overflow.spacing;
+            residualOverflow = overflow.overflow;
+        }
+    }
+
     const bool sizeChanged = std::abs(m_effectiveIconSize - effective) > 1e-6;
     const bool spacingChanged = std::abs(m_effectiveIconSpacing - spacing) > 1e-6;
-    const bool overflowChanged = std::abs(m_adaptiveOverflowLength - result.overflow) > 1e-6;
-    const bool activeChanged = m_adaptiveSizingActive != result.adapted;
+    const bool overflowLengthChanged = std::abs(m_adaptiveOverflowLength - residualOverflow) > 1e-6;
+    const bool activeChanged = m_adaptiveSizingActive != (result.adapted || overflowActive);
+    const bool overflowStateChanged = m_overflowActive != overflowActive
+        || m_visibleDockRowCount != visibleRows;
 
     m_effectiveIconSize = effective;
     m_effectiveIconSpacing = spacing;
-    m_adaptiveOverflowLength = result.overflow;
-    m_adaptiveSizingActive = result.adapted;
+    m_adaptiveOverflowLength = residualOverflow;
+    m_adaptiveSizingActive = result.adapted || overflowActive;
+    m_overflowActive = overflowActive;
+    m_visibleDockRowCount = visibleRows;
+    if (m_presentationModel) {
+        m_presentationModel->setVisibleLayout(visibleRows, overflowActive);
+    }
 
     if (sizeChanged) {
         Q_EMIT effectiveIconSizeChanged();
@@ -1026,10 +1063,14 @@ void DockView::recomputeAdaptiveSizing()
     if (spacingChanged) {
         Q_EMIT effectiveIconSpacingChanged();
     }
-    if (overflowChanged || activeChanged) {
+    if (overflowLengthChanged || activeChanged) {
         Q_EMIT adaptiveSizingChanged();
     }
-    if ((sizeChanged || spacingChanged || overflowChanged || activeChanged) && m_geometryTraceEnabled) {
+    if (overflowStateChanged) {
+        Q_EMIT overflowChanged();
+    }
+    if ((sizeChanged || spacingChanged || overflowLengthChanged || activeChanged || overflowStateChanged)
+        && m_geometryTraceEnabled) {
         qCInfo(lcDockView).noquote()
             << "[KDOCKW_ADAPTIVE_SIZING]"
             << "configured=" << configured
@@ -1039,7 +1080,9 @@ void DockView::recomputeAdaptiveSizing()
             << "available=" << result.availableContentLength
             << "content=" << result.contentLength
             << "reserve=" << result.magnificationReserve
-            << "overflow=" << result.overflow
+            << "overflow=" << residualOverflow
+            << "overflowStack=" << overflowActive
+            << "visibleRows=" << visibleRows
             << "rows=" << input.items.size()
             << "vertical=" << isVertical();
     }

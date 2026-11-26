@@ -43,6 +43,9 @@ struct DockSizingInput {
     double trailingPadding = 0.0;
     /// True when a pinned/running separator gap is present.
     bool hasBoundary = false;
+    /// Index of the first running row when it is known. Used to decide whether
+    /// a visible prefix still contains the pinned/running boundary.
+    int boundaryIndex = -1;
     /// Separator line thickness in logical pixels (normally 1 px).
     double boundaryThickness = 1.0;
     /// Maximum parabolic/in-place magnification factor.
@@ -67,6 +70,24 @@ struct DockSizingResult {
     double scale = 1.0;
     bool adapted = false;
     bool fits = true;
+};
+
+struct DockOverflowResult {
+    /// True when the full row does not fit even at the minimum icon size.
+    bool active = false;
+    /// Number of real rows kept visible before the virtual ellipsis row.
+    int visibleCount = 0;
+    /// Effective spacing at the supplied icon size.
+    double spacing = 0.0;
+    /// Rest content length of the visible rows plus the ellipsis, without the
+    /// magnification reserve.
+    double contentLength = 0.0;
+    /// Available content length after primary-axis padding.
+    double availableContentLength = 0.0;
+    /// Additional length reserved for a magnified edge icon.
+    double magnificationReserve = 0.0;
+    /// Length still exceeding the available content length at iconSize.
+    double overflow = 0.0;
 };
 
 namespace detail
@@ -166,6 +187,71 @@ inline double adaptiveRequiredLength(const DockSizingInput &input, double iconSi
     result.scale = iconSize / configured;
     result.adapted = iconSize < configured - 1e-9;
     result.fits = result.overflow <= 1e-6;
+    return result;
+}
+
+/// Decide how many real rows remain visible before a virtual ellipsis row.
+///
+/// The caller supplies the effective icon size (normally the 24 px minimum when
+/// the full row does not fit). The ellipsis is modelled as one additional row
+/// that follows the icon size, so its spacing, padding and magnification
+/// reserve are included in the fit.
+[[nodiscard]] inline DockOverflowResult computeDockOverflow(const DockSizingInput &input, double iconSize)
+{
+    DockOverflowResult result;
+    const double available = std::isfinite(input.availableLength)
+        ? std::max(0.0, input.availableLength)
+        : 0.0;
+    const double leading = std::isfinite(input.leadingPadding) ? std::max(0.0, input.leadingPadding) : 0.0;
+    const double trailing = std::isfinite(input.trailingPadding) ? std::max(0.0, input.trailingPadding) : 0.0;
+    result.availableContentLength = std::max(0.0, available - leading - trailing);
+    result.spacing = detail::adaptiveSpacing(input, iconSize);
+    result.visibleCount = static_cast<int>(input.items.size());
+
+    if (input.items.empty()) {
+        return result;
+    }
+
+    const double reserve = iconSize * std::max(0.0, input.maxZoomFactor - 1.0);
+    result.magnificationReserve = reserve;
+    result.contentLength = detail::adaptiveContentLength(input, iconSize);
+    if (result.contentLength + reserve <= result.availableContentLength + 1e-9) {
+        return result;
+    }
+
+    result.active = true;
+
+    const auto requiredFor = [&input, iconSize, reserve](int visibleCount) {
+        DockSizingInput prefix = input;
+        prefix.items.clear();
+        prefix.items.reserve(static_cast<std::size_t>(visibleCount) + 1);
+        for (int i = 0; i < visibleCount; ++i) {
+            prefix.items.push_back(input.items.at(static_cast<std::size_t>(i)));
+        }
+        // The virtual ellipsis scales with the effective icon size.
+        prefix.items.push_back(DockSizingItem{0.0, true});
+        prefix.hasBoundary = input.boundaryIndex > 0 && input.boundaryIndex < visibleCount;
+        return detail::adaptiveContentLength(prefix, iconSize) + reserve;
+    };
+
+    int best = 0;
+    for (int visible = 0; visible <= static_cast<int>(input.items.size()); ++visible) {
+        if (requiredFor(visible) > result.availableContentLength + 1e-9) {
+            break;
+        }
+        best = visible;
+    }
+    result.visibleCount = best;
+
+    DockSizingInput visibleInput = input;
+    visibleInput.items.clear();
+    for (int i = 0; i < best; ++i) {
+        visibleInput.items.push_back(input.items.at(static_cast<std::size_t>(i)));
+    }
+    visibleInput.items.push_back(DockSizingItem{0.0, true});
+    visibleInput.hasBoundary = input.boundaryIndex > 0 && input.boundaryIndex < best;
+    result.contentLength = detail::adaptiveContentLength(visibleInput, iconSize);
+    result.overflow = std::max(0.0, result.contentLength + reserve - result.availableContentLength);
     return result;
 }
 

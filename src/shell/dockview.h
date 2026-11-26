@@ -69,6 +69,8 @@ class DockView : public QQuickView
     /// Residual primary-axis overflow at the minimum effective icon size.
     Q_PROPERTY(qreal adaptiveOverflowLength READ adaptiveOverflowLength NOTIFY adaptiveSizingChanged)
     Q_PROPERTY(bool adaptiveSizingActive READ adaptiveSizingActive NOTIFY adaptiveSizingChanged)
+    Q_PROPERTY(bool overflowActive READ overflowActive NOTIFY overflowChanged)
+    Q_PROPERTY(int visibleDockRowCount READ visibleDockRowCount NOTIFY overflowChanged)
     /// Whether the compositor's pointer focus is on the dock surface. Unlike
     /// Qt's hover state this ignores the leave QtWayland fakes for a popup
     /// grab (see PointerFocusTracker). False without a Wayland pointer.
@@ -141,6 +143,8 @@ public:
     [[nodiscard]] qreal effectiveIconSpacing() const;
     [[nodiscard]] qreal adaptiveOverflowLength() const;
     [[nodiscard]] bool adaptiveSizingActive() const;
+    [[nodiscard]] bool overflowActive() const;
+    [[nodiscard]] int visibleDockRowCount() const;
 
     // --- Platform access ---
     [[nodiscard]] DockPlatform *platform() const;
@@ -232,6 +236,7 @@ Q_SIGNALS:
     void effectiveIconSizeChanged();
     void effectiveIconSpacingChanged();
     void adaptiveSizingChanged();
+    void overflowChanged();
     void mediaHoverMarkerReceived(const QString &label);
 
 protected:
@@ -272,6 +277,8 @@ private:
     qreal m_effectiveIconSpacing = -1.0;
     qreal m_adaptiveOverflowLength = 0.0;
     bool m_adaptiveSizingActive = false;
+    bool m_overflowActive = false;
+    int m_visibleDockRowCount = 0;
     bool m_adaptiveSizingUpdateScheduled = false;
     int m_lastAdaptiveSurfaceLength = -1;
     DockVisibilityController *m_visibilityController = nullptr;
