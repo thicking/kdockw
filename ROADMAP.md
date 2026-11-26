@@ -658,7 +658,7 @@ acceptance was 36/36. The source archive, both DEBs, Fedora RPM, and
   pending. See
   [`v0.8.0-adaptive-dock-sizing-2026-11-26.md`](docs/qa/v080-adaptive-dock-sizing-2026-11-26.md).
   Residual overflow is calculated but not implemented.
-- [ ] **Dock Overflow Protection (`08f9576485df21a7`, TODO; depends on Adaptive
+- [ ] **Dock Overflow Protection (`08f9576485df21a7`, High / TODO; depends on Adaptive
   Dock Sizing):** protect the dock when it still overflows at the minimum icon
   size. Research scrolling and overflow-container options; no concrete UX design
   is approved yet.

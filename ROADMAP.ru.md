@@ -537,7 +537,7 @@ Build & Tests [44988904252](https://github.com/thicking/kdockw/actions/runs/4498
   Plasma/Wayland ещё ожидается. См.
   [`v0.8.0-adaptive-dock-sizing-2026-11-26.md`](docs/qa/v080-adaptive-dock-sizing-2026-11-26.md).
   Остаточное переполнение рассчитывается, но не реализуется.
-- [ ] **Dock Overflow Protection (`08f9576485df21a7`, TODO; зависит от Adaptive
+- [ ] **Dock Overflow Protection (`08f9576485df21a7`, High / TODO; зависит от Adaptive
   Dock Sizing):** защищать док, если переполнение сохраняется при минимальном
   размере значков. Исследовать прокрутку и overflow-контейнер; конкретное
   UX-решение пока не утверждено.
