@@ -654,8 +654,10 @@ acceptance was 36/36. The source archive, both DEBs, Fedora RPM, and
   keep their extents; spacing scales with icons; the magnification allowance and
   all four edges are included. The automatic floor is 24 logical pixels.
   Implemented in the existing DockView geometry path with a diagnostic candidate
-  and full local test coverage; owner acceptance in real Plasma/Wayland remains
-  pending. See
+  and full local test coverage. The first owner pass accepted horizontal sizing
+  and found a vertical bottom-spacing/clipping defect; the fixes keep vertical
+  center-aligned content symmetrical and fit the real constrained layer-surface
+  length, and await owner re-acceptance in real Plasma/Wayland. See
   [`v0.8.0-adaptive-dock-sizing-2026-11-26.md`](docs/qa/v080-adaptive-dock-sizing-2026-11-26.md).
   Residual overflow is calculated but not implemented.
 - [ ] **Dock Overflow Protection (`08f9576485df21a7`, High / TODO; depends on Adaptive

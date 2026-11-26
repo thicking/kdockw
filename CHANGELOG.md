@@ -12,6 +12,10 @@ carried forward from the Krema-based development period.
 
 - Added automatic dock sizing: a dock that no longer fits the screen now reduces its icons and spacing to fit, and restores the size chosen in Settings when space becomes available again.
 
+### Fixed
+
+- Kept the vertical dock's top and bottom spacing symmetrical after automatic sizing and prevented the last icon from being clipped when the available screen area is shorter than the full display.
+
 ## [0.7.2] - 2026-11-25
 
 KDockW 0.7.2 improves file drops on auto-hidden docks and notification badge updates.

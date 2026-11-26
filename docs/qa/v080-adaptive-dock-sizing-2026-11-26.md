@@ -71,6 +71,69 @@ the same value avoids introducing a second, lower usability limit. At that size
 icons, badges, running indicators and preview anchors remain distinguishable.
 Below it the three-dot indicator and badge geometry dominate the icon.
 
+## Vertical acceptance follow-up — 2026-11-26
+
+The first owner acceptance pass found horizontal sizing correct, but a vertical
+defect: the top inset looked normal while the bottom of the dock sat too close
+to the screen edge, and the last icon was partly clipped in some cases.
+
+Three causes were found:
+
+1. **Wrong primary-axis length.** Adaptive sizing used the full output height
+   (`1080 px`) for a vertical dock. The double-anchored layer surface is placed
+   below the top panel, so KWin sized it to `1048 px`. The fit therefore allowed
+   a `1057 px` panel inside a `1048 px` surface, clipping the bottom icon. The
+   same mismatch did not appear horizontally because the dock spans the full
+   output width.
+2. **Asymmetric center alignment.** `dockPanel.alignedContentStart()` centered
+   content inside the asymmetrically padded area. The configured defaults are
+   `ContentPaddingTop=8` and `ContentPaddingBottom=0`, so a vertical centered
+   dock placed its content 8 px lower than the panel center. The panel itself
+   was centered, but the icons were not. The same code applied to horizontal
+   docks, where the default left/right values are both 8 px and the defect was
+   not visible.
+3. **Content animation outliving the panel animation.** Adaptive sizing disables
+   the panel width/height Behaviors so the surface follows the effective size
+   immediately. `dockRow.animatedContentWidth/Height` remained animated,
+   however, so a live `Flow` could grow beyond the panel during an add/remove
+   or size change and clip its trailing icon until the animation finished.
+
+Checks performed:
+
+- **Available height:** the output is 1080 px, but the vertical layer surface is
+  1048 px below the top panel. The old fit used 1080 px with top/bottom padding
+  8/0, allowing 1072 px of content. The corrected fit uses the real 1048 px
+  surface and 1040 px of content.
+- **Minimum size:** the vertical acceptance logs reported effective sizes of
+  26.7–32.7 px. The 24 px floor was not reached, and residual overflow was
+  ~`1e-9` px, so this was not the known minimum-size overflow.
+- **Magnification reserve:** one maximum icon growth is reserved, and the zoom
+  layout's edge clamp keeps the grown row inside the available bounds. No
+  reserve change was required.
+- **Layer-shell geometry:** the compositor sizes the stretched vertical axis to
+  the available 1048 px, not the full 1080 px output. Adaptive sizing now reads
+  the actual QWindow surface length and re-fits when the compositor resizes it;
+  the full output geometry is only a pre-show fallback.
+
+The fix:
+
+- Adaptive sizing now uses the actual stretched layer-surface length (`height()`
+  for a vertical dock, `width()` for a horizontal dock), with the output
+  geometry only as a pre-show fallback. A `resizeEvent()` re-fits when the
+  compositor constrains the surface to an exclusive zone.
+- A vertical centered dock now centers content in the full panel, using only
+  the configured total padding (`top + bottom`) and never adding a spacer. Start
+  and End alignment keep their directional padding, and horizontal alignment is
+  unchanged.
+- `dockRow.animatedContentWidth` and `animatedContentHeight` now snap together
+  with the panel while `DockView.adaptiveSizingActive` is true, preventing the
+  Flow from outgrowing the panel during adaptive transitions.
+- Regression coverage checks both vertical edges for equal panel/content
+  insets, no clipped first/last item, an adaptive 28 px layout near the stage
+  limit, and immediate content-extent tracking during adaptive changes. Unit
+  tests verify the 1048 px constrained surface, both primary-axis insets, an
+  effective size above 24 px, and a fit with the magnification reserve.
+
 ## Overflow analysis for Dock Overflow Protection
 
 No residual-overflow mechanism is implemented in this task. Candidate designs:
@@ -96,14 +159,24 @@ owner after adaptive sizing acceptance. Do not implement either now.
 
 ## Automated verification
 
+Initial implementation:
+
 - Production Release build + full CTest: **255/255 passed**.
 - Diagnostic Release build + full CTest: **259/259 passed**.
-- New unit coverage: fits without change, proportional shrink, restore after
-  removal, orientation/geometry changes, fixed widget extents, magnification
-  reserve, minimum-size residual overflow, deterministic repeated calculations,
-  empty/invalid geometry and configuration preservation.
+
+Vertical geometry follow-up (`9c88f80`, `a977209`):
+
+- Production Release build + full CTest: **256/256 passed**.
+- Diagnostic Release build + full CTest: **260/260 passed**.
+- New unit coverage: vertical asymmetric top/bottom insets, effective size above
+  the 24 px floor, fit with magnification reserve, plus the original fit,
+  proportional shrink, restore, orientation, fixed-widget, minimum-overflow,
+  determinism and configuration-preservation cases.
 - New QML coverage drives all four edges, checks effective item size/spacing and
-  panel shrink, then verifies restoration of the configured layout.
+  panel shrink, then verifies restoration of the configured layout. Vertical
+  regression cases check left/right panel and content symmetry, no clipped
+  first/last item at configured and adaptive 28 px sizes, and immediate content
+  extent tracking while adaptive sizing is active.
 - Existing QML/KWin integration coverage for hit testing, DnD, previews,
   Launcher, media widget, badges, indicators and all edges passed unchanged.
 - `git diff --check` and docs SEO checks passed.
@@ -113,12 +186,13 @@ owner after adaptive sizing acceptance. Do not implement either now.
 ## Diagnostic candidate
 
 - Implementation commit: `ab3d650` (`feat(dock): fit long docks with adaptive icon sizing`).
+- Vertical follow-up commits: `9c88f80` (`fix(dock): center vertical content and prevent adaptive clipping`) and `a977209` (`fix(dock): fit adaptive sizing to the real layer surface`).
 - Diagnostic launcher commit: `3b1a0ad` (`test(tools): add v0.8.0 adaptive sizing diagnostic launcher`).
 - Build: `build/v080-diagnostic-release`, Release, `KDOCKW_DIAGNOSTIC_BUILD=ON`.
 - Stage: `build/v080-diagnostic-release/stage/bin/kdockw`.
 - Version: `0.8.0-dev`.
-- GNU Build ID: `f9001e3e8028a8c1acd0cf2f383459928d91b00c`.
-- Source/stage Build ID match verified by launcher preflight.
+- GNU Build ID: `e0018e3b2648d4e032b252aed87dddff15c96e63`.
+- Source/stage Build ID match verified after the follow-up install.
 - Russian source/stage catalog hashes match;
   `build/v080-diagnostic-release/src/locale/ru/LC_MESSAGES/kdockw.mo` and the
   staged catalog are byte-identical.
@@ -145,6 +219,11 @@ is active, or if the stage identity/catalog checks fail. The restore script
 stops only the recorded candidate and starts the installed stable version.
 
 ## Manual acceptance checklist
+
+First owner pass: horizontal adaptation passed; vertical bottom spacing and
+trailing-icon clipping failed. The follow-up fix is installed in the updated
+candidate; the checklist below must be repeated in real Plasma/Wayland before
+the task leaves `review`.
 
 Use a dense dock with enough task icons, a Folder Stack, Launcher, media widget,
 separator/spacer and at least one unpinned running application.
@@ -176,7 +255,10 @@ separator/spacer and at least one unpinned running application.
 
 ## Known limitations
 
-- Owner manual acceptance on real Plasma/Wayland is **NOT VERIFIED**.
+- The first owner pass verified horizontal adaptation but found the vertical
+  defect described above. The fix has automated coverage and a left/right
+  visual check, but final owner re-acceptance on real Plasma/Wayland is
+  **NOT VERIFIED**.
 - The overflow solution and its UX are **NOT IMPLEMENTED**; only residual
   overflow is calculated and exposed.
 - Fixed-width widgets do not shrink, so a dock made mostly of large fixed
