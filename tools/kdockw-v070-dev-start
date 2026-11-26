@@ -219,6 +219,7 @@ fi
 cmake -S "$repo_root" -B "$build_dir" \
     -DCMAKE_INSTALL_PREFIX="${build_dir}/stage" \
     -DKDE_INSTALL_AUTOSTARTDIR=share/autostart \
+    -DKDOCKW_DIAGNOSTIC_VERSION="${candidate_numeric_version}" \
     || fail "could not configure the isolated diagnostic install paths"
 cmake --build "$build_dir" --target install --parallel \
     || fail "could not refresh the isolated diagnostic install tree"
