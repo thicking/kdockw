@@ -11,6 +11,7 @@ carried forward from the Krema-based development period.
 ### Added
 
 - Added automatic dock sizing: a dock that no longer fits the screen now reduces its icons and spacing to fit, and restores the size chosen in Settings when space becomes available again.
+- Added an Overflow Stack: when a dock still does not fit at the smallest icon size, extra items move behind a More items (…) button and return automatically when space becomes available. Hidden apps keep their badges, running indicators, launch/activation and context menus.
 
 ### Fixed
 
