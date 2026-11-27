@@ -150,8 +150,10 @@ TEST_CASE("Downloads Stack settings use the existing widget configuration", "[se
     CHECK(settings.downloadsStackCompletionAnimation());
     CHECK_FALSE(settings.downloadsStackWidgetConfigured());
 
-    settings.setDownloadsStackMode(2);
-    settings.setDownloadsStackIconStyle(0);
+    settings.setDownloadsStackMode(3);
+    settings.setDownloadsStackIconStyle(2);
+    settings.setDownloadsStackCustomIconName(QStringLiteral("folder-download"));
+    settings.setDownloadsStackCustomIconPath(QStringLiteral("file:///tmp/custom-downloads-icon.png"));
     settings.setDownloadsStackSortMode(3);
     settings.setDownloadsStackShowProgress(false);
     settings.setDownloadsStackCompletionAnimation(false);
@@ -161,8 +163,10 @@ TEST_CASE("Downloads Stack settings use the existing widget configuration", "[se
     KDockWSettings restarted;
     restarted.setSharedConfig(KSharedConfig::openConfig(configPath, KConfig::SimpleConfig));
     restarted.load();
-    CHECK(restarted.downloadsStackMode() == 2);
-    CHECK(restarted.downloadsStackIconStyle() == 0);
+    CHECK(restarted.downloadsStackMode() == 3);
+    CHECK(restarted.downloadsStackIconStyle() == 2);
+    CHECK(restarted.downloadsStackCustomIconName() == QStringLiteral("folder-download"));
+    CHECK(restarted.downloadsStackCustomIconPath() == QStringLiteral("file:///tmp/custom-downloads-icon.png"));
     CHECK(restarted.downloadsStackSortMode() == 3);
     CHECK_FALSE(restarted.downloadsStackShowProgress());
     CHECK_FALSE(restarted.downloadsStackCompletionAnimation());

@@ -894,6 +894,34 @@ bool DockModel::resetFolderStackIcon(const QString &entryId)
     return m_dockEntriesModel->setFolderStackIcon(entryId, {}, {});
 }
 
+QString DockModel::chooseDownloadsStackThemeIcon(QObject *transientParent)
+{
+    KIconDialog dialog(QApplication::activeWindow());
+    dialog.setup(KIconLoader::Panel, KIconLoader::Place, false, KIconLoader::SizeLarge);
+    dialog.setWindowTitle(i18nc("@title:window", "Choose Downloads icon"));
+    dialog.setWindowModality(Qt::ApplicationModal);
+    if (auto *hostWindow = qobject_cast<QWindow *>(transientParent)) {
+        dialog.winId();
+        if (QWindow *dialogWindow = dialog.windowHandle()) {
+            dialogWindow->setTransientParent(hostWindow);
+        }
+    }
+    return dialog.openDialog();
+}
+
+QUrl DockModel::chooseDownloadsStackImage(QObject *transientParent)
+{
+    Q_UNUSED(transientParent)
+    const QUrl selected = QFileDialog::getOpenFileUrl(nullptr, i18nc("@title:window", "Choose Downloads icon"),
+                                                       QUrl::fromLocalFile(QDir::homePath()),
+                                                       i18nc("file filter", "Images (*.png *.jpg *.jpeg *.webp *.svg)"));
+    if (selected.isEmpty() || !selected.isLocalFile()) {
+        return {};
+    }
+    QImageReader reader(selected.toLocalFile());
+    return reader.canRead() ? selected : QUrl{};
+}
+
 QUrl DockModel::launcherUrl(int index) const
 {
     const QModelIndex idx = m_tasksModel->index(index, 0);

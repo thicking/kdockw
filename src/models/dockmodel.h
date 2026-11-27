@@ -111,6 +111,12 @@ public:
     Q_INVOKABLE bool chooseFolderStackImage(const QString &entryId);
     Q_INVOKABLE bool resetFolderStackIcon(const QString &entryId);
 
+    /// Pick a theme icon or a local image for the Downloads Stack setting.
+    /// The caller stores the result in the existing DownloadsStack KConfig
+    /// group; these methods never mutate a dock entry.
+    Q_INVOKABLE QString chooseDownloadsStackThemeIcon(QObject *transientParent = nullptr);
+    Q_INVOKABLE QUrl chooseDownloadsStackImage(QObject *transientParent = nullptr);
+
     /// Return the launcher URL for the task at @p index.
     Q_INVOKABLE QUrl launcherUrl(int index) const;
 

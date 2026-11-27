@@ -2,6 +2,9 @@
 // SPDX-FileCopyrightText: 2026 KDockW Contributors
 
 import QtQuick
+import QtQuick.Controls as QQC2
+import QtQuick.Layouts
+import org.kde.kirigami as Kirigami
 import org.kde.kirigamiaddons.formcard as FormCard
 import com.thicking.kdockw 1.0
 
@@ -9,7 +12,31 @@ SettingsPage {
     id: page
 
     title: i18n("Downloads Stack")
-    subtitle: i18n("Show the XDG Downloads folder as a Fan or a file grid")
+    subtitle: i18n("Show the XDG Downloads folder as a curved stack, Fan, or file grid")
+
+    readonly property string customIconSummary: {
+        if (DockSettings.downloadsStackCustomIconPath.length > 0)
+            return DockSettings.downloadsStackCustomIconPath
+        if (DockSettings.downloadsStackCustomIconName.length > 0)
+            return DockSettings.downloadsStackCustomIconName
+        return i18n("No custom icon selected; the theme Folder icon is used")
+    }
+
+    function chooseThemeIcon() {
+        const name = DockModel.chooseDownloadsStackThemeIcon(Window.window)
+        if (name.length > 0) {
+            DockSettings.downloadsStackCustomIconName = name
+            DockSettings.downloadsStackCustomIconPath = ""
+        }
+    }
+
+    function chooseImageIcon() {
+        const url = DockModel.chooseDownloadsStackImage(Window.window)
+        if (url.toString().length > 0) {
+            DockSettings.downloadsStackCustomIconPath = url.toString()
+            DockSettings.downloadsStackCustomIconName = ""
+        }
+    }
 
     FormCard.FormHeader {
         title: i18n("Appearance")
@@ -18,9 +45,9 @@ SettingsPage {
         FormCard.FormComboBoxDelegate {
             objectName: "downloadsStackMode"
             text: i18n("Display mode")
-            description: i18n("Automatic uses Fan only when all files fit comfortably; otherwise it uses the scrollable Grid.")
+            description: i18n("Curved arranges files as a compact curved column. Automatic uses Fan only when all files fit comfortably; otherwise it uses the scrollable Grid.")
             displayMode: FormCard.FormComboBoxDelegate.ComboBox
-            model: [i18n("Automatic"), i18n("Fan"), i18n("Grid")]
+            model: [i18n("Automatic"), i18n("Fan"), i18n("Grid"), i18n("Curved")]
             currentIndex: DockSettings.downloadsStackMode
             onActivated: index => DockSettings.downloadsStackMode = index
         }
@@ -28,11 +55,76 @@ SettingsPage {
         FormCard.FormComboBoxDelegate {
             objectName: "downloadsStackIconStyle"
             text: i18n("Dock icon appearance")
-            description: i18n("Stack shows real thumbnails or file type icons with the newest file in front.")
+            description: i18n("Stack shows real thumbnails or file type icons with the newest file in front. Custom uses your own theme icon or image.")
             displayMode: FormCard.FormComboBoxDelegate.ComboBox
-            model: [i18n("Folder"), i18n("Stack")]
+            model: [i18n("Folder"), i18n("Stack"), i18n("Custom")]
             currentIndex: DockSettings.downloadsStackIconStyle
             onActivated: index => DockSettings.downloadsStackIconStyle = index
+        }
+        FormCard.FormDelegateSeparator { visible: DockSettings.downloadsStackIconStyle === 2 }
+        FormCard.AbstractFormDelegate {
+            objectName: "downloadsStackCustomIconControls"
+            visible: DockSettings.downloadsStackIconStyle === 2
+            text: i18n("Custom icon")
+            contentItem: RowLayout {
+                spacing: Kirigami.Units.smallSpacing
+
+                ColumnLayout {
+                    Layout.fillWidth: true
+                    spacing: 0
+                    QQC2.Label {
+                        text: i18n("Custom icon")
+                        font.weight: Font.DemiBold
+                    }
+                    QQC2.Label {
+                        Layout.fillWidth: true
+                        text: page.customIconSummary
+                        color: Kirigami.Theme.disabledTextColor
+                        elide: Text.ElideMiddle
+                        font.pixelSize: Math.max(10, Math.round(Kirigami.Units.gridUnit * 0.6))
+                    }
+                }
+
+                Item {
+                    Layout.preferredWidth: 32
+                    Layout.preferredHeight: 32
+                    Image {
+                        anchors.fill: parent
+                        visible: DockSettings.downloadsStackCustomIconPath.length > 0
+                        source: DockSettings.downloadsStackCustomIconPath
+                        fillMode: Image.PreserveAspectFit
+                        asynchronous: true
+                    }
+                    Kirigami.Icon {
+                        anchors.fill: parent
+                        visible: DockSettings.downloadsStackCustomIconPath.length === 0
+                        source: DockSettings.downloadsStackCustomIconName.length > 0
+                            ? DockSettings.downloadsStackCustomIconName : "folder-download"
+                        fallback: "folder"
+                    }
+                }
+                Item { Layout.fillWidth: true }
+                QQC2.Button {
+                    objectName: "downloadsStackChooseThemeIcon"
+                    text: i18n("Theme icon…")
+                    onClicked: page.chooseThemeIcon()
+                }
+                QQC2.Button {
+                    objectName: "downloadsStackChooseImageIcon"
+                    text: i18n("Image…")
+                    onClicked: page.chooseImageIcon()
+                }
+                QQC2.Button {
+                    objectName: "downloadsStackResetCustomIcon"
+                    text: i18n("Reset")
+                    enabled: DockSettings.downloadsStackCustomIconName.length > 0
+                        || DockSettings.downloadsStackCustomIconPath.length > 0
+                    onClicked: {
+                        DockSettings.downloadsStackCustomIconName = ""
+                        DockSettings.downloadsStackCustomIconPath = ""
+                    }
+                }
+            }
         }
         FormCard.FormDelegateSeparator {}
         FormCard.FormComboBoxDelegate {

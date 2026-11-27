@@ -25,11 +25,28 @@ Item {
     property bool indicatorAfterIcon: true
     property string entryId: ""
 
-    readonly property bool stackStyle: DockSettings.downloadsStackIconStyle === 1
+    readonly property int iconStyle: DockSettings.downloadsStackIconStyle
+    readonly property bool folderStyle: iconStyle === 0
+    readonly property bool stackStyle: iconStyle === 1
+    readonly property bool customStyle: iconStyle === 2
+    readonly property string customIconName: DockSettings.downloadsStackCustomIconName
+    readonly property string customIconPath: DockSettings.downloadsStackCustomIconPath
+    readonly property bool hasCustomImage: customStyle && customIconPath.length > 0
+    readonly property string resolvedThemeIconName: customStyle && customIconName.length > 0
+        ? customIconName : "folder-download"
     readonly property var stackItems: DownloadsStack.stackItems
     readonly property bool hasStackContent: stackStyle && stackItems.length > 0
+    readonly property string themeIconSource: "image://icon/"
+        + encodeURIComponent(downloadsItem.resolvedThemeIconName)
+        + "?v=" + DockView.iconCacheVersion
+    readonly property string customImageSource: hasCustomImage ? customIconPath : ""
     readonly property bool progressVisible: DockSettings.downloadsStackShowProgress
         && DownloadsStack.activeDownload
+    readonly property string progressBadgeText: DownloadsStack.progressKnown
+        ? Math.round(Math.max(0, Math.min(1, DownloadsStack.progress)) * 100) + "%"
+        : "…"
+    readonly property bool progressRingVisible: progressVisible
+    readonly property bool progressBadgeVisible: progressVisible
     readonly property bool completionAnimationRunning: completionBounce.running
 
     readonly property real iconX: verticalDock
@@ -54,12 +71,46 @@ Item {
             id: completionTranslate
         }
 
-        Kirigami.Icon {
+        Image {
             id: folderIcon
             objectName: "downloadsStackFolderIcon"
             anchors.fill: parent
+            visible: !downloadsItem.hasStackContent && !downloadsItem.hasCustomImage
+            source: downloadsItem.themeIconSource
+            sourceSize: Qt.size(
+                Math.ceil(downloadsItem.iconSize * downloadsItem.maxZoomFactor * Screen.devicePixelRatio),
+                Math.ceil(downloadsItem.iconSize * downloadsItem.maxZoomFactor * Screen.devicePixelRatio))
+            fillMode: Image.PreserveAspectFit
+            smooth: true
+            asynchronous: true
+            cache: true
+            Accessible.ignored: true
+        }
+
+        Image {
+            id: customIcon
+            objectName: "downloadsStackCustomIcon"
+            anchors.fill: parent
+            visible: !downloadsItem.hasStackContent && downloadsItem.hasCustomImage
+            source: downloadsItem.customImageSource
+            sourceSize: Qt.size(
+                Math.ceil(downloadsItem.iconSize * downloadsItem.maxZoomFactor * Screen.devicePixelRatio),
+                Math.ceil(downloadsItem.iconSize * downloadsItem.maxZoomFactor * Screen.devicePixelRatio))
+            fillMode: Image.PreserveAspectFit
+            smooth: true
+            asynchronous: true
+            cache: true
+            Accessible.ignored: true
+        }
+
+        Kirigami.Icon {
+            id: folderIconFallback
+            objectName: "downloadsStackFolderFallback"
+            anchors.fill: parent
             visible: !downloadsItem.hasStackContent
-            source: "folder-download"
+                && ((downloadsItem.hasCustomImage && customIcon.status === Image.Error)
+                    || (!downloadsItem.hasCustomImage && folderIcon.status === Image.Error))
+            source: downloadsItem.resolvedThemeIconName || "folder"
             fallback: "folder"
             Accessible.ignored: true
         }
@@ -126,9 +177,9 @@ Item {
                         width: parent.width * 0.52
                         height: width
                         visible: stackThumbnail.status !== Image.Ready
-                        source: stackCard.modelData.isDirectory
-                            ? "folder" : (stackCard.modelData.iconName || "application-octet-stream")
-                        fallback: "application-octet-stream"
+                        source: stackCard.modelData.iconName
+                            || (stackCard.modelData.isDirectory ? "inode-directory" : "application-octet-stream")
+                        fallback: stackCard.modelData.isDirectory ? "folder" : "application-octet-stream"
                         Accessible.ignored: true
                     }
 
@@ -146,60 +197,99 @@ Item {
             }
         }
 
-        // Vertical download indicator at the outer side of the icon.
-        Item {
-            id: progressIndicator
-            objectName: "downloadsStackProgress"
-            visible: downloadsItem.progressVisible
-            x: downloadsItem.iconSize - width - Math.max(1, downloadsItem.iconSize * 0.02)
-            y: downloadsItem.iconSize * 0.12
-            width: Math.max(3, downloadsItem.iconSize * 0.06)
-            height: downloadsItem.iconSize * 0.76
+        // A ring keeps progress legible even when the icon is small or the
+        // thin vertical edge bar is easy to miss.
+        Canvas {
+            id: progressRing
+            objectName: "downloadsStackProgressRing"
+            anchors.centerIn: parent
+            width: downloadsItem.iconSize + Math.max(3, downloadsItem.iconSize * 0.08)
+            height: width
+            visible: downloadsItem.progressRingVisible
+            property real indeterminateAngle: 0
+            property color trackColor: Qt.alpha(Kirigami.Theme.textColor, 0.32)
+            property color fillColor: Kirigami.Theme.highlightColor
             Accessible.ignored: true
 
-            Rectangle {
-                anchors.fill: parent
-                radius: width / 2
-                color: Qt.alpha(Qt.black, 0.35)
+            onIndeterminateAngleChanged: requestPaint()
+            onVisibleChanged: if (visible) requestPaint()
+            onWidthChanged: requestPaint()
+            onHeightChanged: requestPaint()
+            onTrackColorChanged: requestPaint()
+            onFillColorChanged: requestPaint()
+
+            NumberAnimation on indeterminateAngle {
+                running: downloadsItem.progressVisible && !DownloadsStack.progressKnown
+                loops: Animation.Infinite
+                from: 0
+                to: 360
+                duration: 1350
             }
 
-            Rectangle {
-                id: knownProgressFill
-                visible: DownloadsStack.progressKnown
-                anchors.left: parent.left
-                anchors.right: parent.right
-                anchors.bottom: parent.bottom
-                height: parent.height * Math.max(0, Math.min(1, DownloadsStack.progress))
-                radius: parent.width / 2
-                color: Kirigami.Theme.highlightColor
-            }
-
-            Rectangle {
-                id: unknownProgressFill
-                visible: !DownloadsStack.progressKnown
-                anchors.left: parent.left
-                anchors.right: parent.right
-                width: parent.width
-                height: parent.height * 0.28
-                radius: parent.width / 2
-                color: Kirigami.Theme.highlightColor
-
-                SequentialAnimation on y {
-                    running: unknownProgressFill.visible && downloadsItem.progressVisible
-                    loops: Animation.Infinite
-                    NumberAnimation {
-                        from: 0
-                        to: unknownProgressFill.parent.height - unknownProgressFill.height
-                        duration: 1100
-                        easing.type: Easing.InOutSine
-                    }
-                    NumberAnimation {
-                        from: unknownProgressFill.parent.height - unknownProgressFill.height
-                        to: 0
-                        duration: 1100
-                        easing.type: Easing.InOutSine
-                    }
+            Connections {
+                target: DownloadsStack
+                function onDownloadStateChanged() {
+                    progressRing.requestPaint()
                 }
+            }
+
+            onPaint: {
+                const ctx = getContext("2d")
+                ctx.clearRect(0, 0, width, height)
+                if (!downloadsItem.progressVisible)
+                    return
+                const lineWidth = Math.max(2, downloadsItem.iconSize * 0.055)
+                const radius = (width - lineWidth) / 2
+                const cx = width / 2
+                const cy = height / 2
+                ctx.lineWidth = lineWidth
+                ctx.lineCap = "round"
+                ctx.strokeStyle = progressRing.trackColor
+                ctx.beginPath()
+                ctx.arc(cx, cy, radius, 0, Math.PI * 2)
+                ctx.stroke()
+                ctx.strokeStyle = progressRing.fillColor
+                if (DownloadsStack.progressKnown) {
+                    const fraction = Math.max(0, Math.min(1, DownloadsStack.progress))
+                    if (fraction <= 0.001)
+                        return
+                    ctx.beginPath()
+                    ctx.arc(cx, cy, radius, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * fraction)
+                    ctx.stroke()
+                } else {
+                    const start = progressRing.indeterminateAngle * Math.PI / 180
+                    ctx.beginPath()
+                    ctx.arc(cx, cy, radius, start, start + Math.PI * 0.42)
+                    ctx.stroke()
+                }
+            }
+        }
+
+        // A compact percentage is the clearest signal at normal dock sizes.
+        Rectangle {
+            id: progressBadge
+            objectName: "downloadsStackProgressBadge"
+            visible: downloadsItem.progressBadgeVisible
+            x: 0
+            y: parent.height - height + 1
+            width: Math.max(15, progressBadgeLabel.implicitWidth + 6)
+            height: Math.max(12, downloadsItem.iconSize * 0.29)
+            radius: height / 2
+            color: DownloadsStack.progressKnown
+                ? Kirigami.Theme.highlightColor : Qt.rgba(0, 0, 0, 0.72)
+            border.width: 1
+            border.color: Qt.alpha(Qt.white, 0.35)
+            Accessible.ignored: true
+
+            QQC2.Label {
+                id: progressBadgeLabel
+                anchors.centerIn: parent
+                text: downloadsItem.progressBadgeText
+                color: DownloadsStack.progressKnown
+                    ? Kirigami.Theme.highlightedTextColor : "white"
+                font.pixelSize: Math.max(8, Math.round(downloadsItem.iconSize * 0.27))
+                font.weight: Font.DemiBold
+                horizontalAlignment: Text.AlignHCenter
             }
         }
     }

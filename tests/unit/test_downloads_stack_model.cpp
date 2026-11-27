@@ -4,6 +4,8 @@
 #include "models/downloadprogresssource.h"
 #include "models/downloadsstackmodel.h"
 
+#include <KIO/Global>
+
 #include <QDateTime>
 #include <QDir>
 #include <QFile>
@@ -80,6 +82,8 @@ TEST_CASE("Downloads stack lists existing files, empty folders, and live directo
     const int folderRow = modelNames(model).indexOf(QStringLiteral("Folder"));
     REQUIRE(folderRow >= 0);
     CHECK(model.data(model.index(folderRow, 0), kdockw::DownloadsStackModel::IsDirectoryRole).toBool());
+    CHECK(model.data(model.index(folderRow, 0), kdockw::DownloadsStackModel::IconNameRole).toString()
+          == KIO::iconNameForUrl(QUrl::fromLocalFile(directory.filePath(QStringLiteral("Folder")))));
 
     writeFile(directory.filePath(QStringLiteral("new.txt")));
     QTRY_COMPARE_WITH_TIMEOUT(model.count(), 4, 5000);

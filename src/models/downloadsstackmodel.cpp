@@ -6,6 +6,7 @@
 #include "config/applicationconfig.h"
 #include "downloadprogresssource.h"
 
+#include <KIO/Global>
 #include <KIO/OpenFileManagerWindowJob>
 #include <KIO/OpenUrlJob>
 #include <KIO/PreviewJob>
@@ -549,9 +550,15 @@ void DownloadsStackModel::processScanBatch()
                     ? QMimeType()
                     : m_mimeDatabase.mimeTypeForFile(info, QMimeDatabase::MatchExtension);
                 item.mimeType = info.isDir() ? QStringLiteral("inode/directory") : mime.name();
-                item.iconName = !mime.isValid() || mime.genericIconName().isEmpty()
-                    ? (item.isDirectory ? QStringLiteral("folder") : QStringLiteral("application-octet-stream"))
-                    : mime.genericIconName();
+                if (item.isDirectory) {
+                    item.iconName = KIO::iconNameForUrl(item.url);
+                    if (item.iconName.isEmpty()) {
+                        item.iconName = QStringLiteral("inode-directory");
+                    }
+                } else {
+                    item.iconName = !mime.isValid() || mime.genericIconName().isEmpty()
+                        ? QStringLiteral("application-octet-stream") : mime.genericIconName();
+                }
                 item.isImage = !item.isDirectory && item.mimeType.startsWith(QLatin1String("image/"));
                 item.modifiedTime = info.lastModified();
                 item.size = info.size();

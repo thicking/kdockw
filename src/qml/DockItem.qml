@@ -131,7 +131,11 @@ Item {
             let parts = [i18n("Downloads")]
             if (DownloadsStack.loading) parts.push(i18n("Loading"))
             else parts.push(i18np("1 item", "%1 items", DownloadsStack.count))
-            if (DownloadsStack.activeDownload) parts.push(i18n("Download in progress"))
+            if (DownloadsStack.activeDownload) {
+                parts.push(DownloadsStack.progressKnown
+                    ? i18n("Downloading %1%", Math.round(DownloadsStack.progress * 100))
+                    : i18n("Download in progress"))
+            }
             return parts.join(", ")
         }
         if (isApplicationLauncher) return i18n("Open application launcher")

@@ -33,6 +33,8 @@ QQC2.Popup {
     property bool browsingFolder: false
     property var fanResult: null
     property var fanSlots: []
+    property var curvedResult: null
+    property var curvedSlots: []
     property var anchorScreenRect: ({ x: 0, y: 0, width: 0, height: 0 })
     property real requestedScreenX: 0
     property real requestedScreenY: 0
@@ -84,7 +86,8 @@ QQC2.Popup {
     property int gridVisibleRows: 1
     property real rootSurfaceX: 0
     property real rootSurfaceY: 0
-    readonly property real popupPadding: currentMode === "fan" ? 0 : cardPadding + shadowMargin
+    readonly property real popupPadding:
+        (currentMode === "fan" || currentMode === "curved") ? 0 : cardPadding + shadowMargin
     readonly property int currentItemCount: browsingFolder ? folderBrowser.count : DownloadsStack.count
     readonly property string currentTitle: {
         if (!browsingFolder)
@@ -220,7 +223,8 @@ QQC2.Popup {
         const screen = screenRect()
         const requestedMode = browsingFolder ? "grid"
             : modeOverride.length > 0 ? modeOverride
-            : (DockSettings.downloadsStackMode === 2 ? "grid"
+            : (DockSettings.downloadsStackMode === 3 ? "curved"
+                : DockSettings.downloadsStackMode === 2 ? "grid"
                 : DockSettings.downloadsStackMode === 1 ? "fan"
                 : StackLayout.resolveMode(0, anchorScreenRect, screen, fanOptions()))
         currentMode = requestedMode
@@ -232,6 +236,22 @@ QQC2.Popup {
             } else {
                 fanResult = layout
                 fanSlots = buildFanSlots(layout)
+                curvedResult = null
+                curvedSlots = []
+                applyFanGeometry(layout.windowRect)
+                return
+            }
+        }
+
+        if (currentMode === "curved") {
+            const layout = StackLayout.curvedLayout(anchorScreenRect, screen, curvedOptions())
+            if (!layout || !layout.valid) {
+                currentMode = "grid"
+            } else {
+                curvedResult = layout
+                curvedSlots = buildCurvedSlots(layout)
+                fanResult = null
+                fanSlots = []
                 applyFanGeometry(layout.windowRect)
                 return
             }
@@ -239,7 +259,44 @@ QQC2.Popup {
 
         fanResult = null
         fanSlots = []
+        curvedResult = null
+        curvedSlots = []
         layoutGrid()
+    }
+
+    function curvedOptions() {
+        return ({
+            dockEdge: dockEdge,
+            count: DownloadsStack.count,
+            itemWidth: 224,
+            itemHeight: 52,
+            gap: 6,
+            inset: screenInset,
+            maxItems: 9,
+            maxCurve: 38
+        })
+    }
+
+    function buildCurvedSlots(layout) {
+        const slots = []
+        for (let row = 0; row < layout.visibleCount; ++row) {
+            const data = DownloadsStack.itemData(row)
+            if (!data || data.display === undefined)
+                continue
+            slots.push(Object.assign({}, data, { row: row, more: false }))
+        }
+        if (layout.hiddenCount > 0) {
+            slots.push({
+                more: true,
+                row: -1,
+                hiddenCount: layout.hiddenCount,
+                display: i18np("1 more item", "%1 more items", layout.hiddenCount),
+                iconName: "view-grid",
+                isDirectory: false,
+                thumbnailUrl: ""
+            })
+        }
+        return slots
     }
 
     function applyFanGeometry(rect) {
@@ -332,6 +389,8 @@ QQC2.Popup {
                 modeOverride = ""
                 browsingFolder = false
                 folderBrowser.close()
+                curvedResult = null
+                curvedSlots = []
                 refreshLayout()
             }
             return
@@ -344,6 +403,8 @@ QQC2.Popup {
         modeOverride = ""
         browsingFolder = false
         folderBrowser.close()
+        curvedResult = null
+        curvedSlots = []
         contextRow = -1
         pendingOpen = true
         updateAnchor()
@@ -437,6 +498,17 @@ QQC2.Popup {
     }
 
     function activateFanSlot(slot) {
+        if (!slot)
+            return
+        if (slot.more) {
+            modeOverride = "grid"
+            refreshLayout()
+            return
+        }
+        activateRow(slot.row)
+    }
+
+    function activateCurvedSlot(slot) {
         if (!slot)
             return
         if (slot.more) {
@@ -573,6 +645,8 @@ QQC2.Popup {
         folderBrowser.close()
         fanResult = null
         fanSlots = []
+        curvedResult = null
+        curvedSlots = []
         contextRow = -1
         contextBrowser = false
         sawActivePopupWindow = false
@@ -769,9 +843,9 @@ QQC2.Popup {
                         height: 44
                         visible: fanThumbnail.status !== Image.Ready
                         source: fanCard.moreSlot ? "view-grid"
-                            : fanCard.modelData.isDirectory ? "folder"
-                            : (fanCard.modelData.iconName || "application-octet-stream")
-                        fallback: "application-octet-stream"
+                            : (fanCard.modelData.iconName
+                                || (fanCard.modelData.isDirectory ? "inode-directory" : "application-octet-stream"))
+                        fallback: fanCard.modelData.isDirectory ? "folder" : "application-octet-stream"
                         color: downloadsPopup.foregroundColor
                         Accessible.ignored: true
                     }
@@ -844,6 +918,182 @@ QQC2.Popup {
             }
         }
 
+        Item {
+            id: curvedLayer
+            objectName: "downloadsStackCurvedLayer"
+            anchors.fill: parent
+            visible: downloadsPopup.currentMode === "curved"
+
+            Repeater {
+                model: downloadsPopup.curvedSlots
+
+                delegate: Item {
+                    id: curvedRow
+                    required property var modelData
+                    required property int index
+
+                    readonly property bool moreSlot: !!modelData.more
+                    readonly property bool hovered: curvedMouse.containsMouse
+                    readonly property point targetPosition:
+                        downloadsPopup.curvedResult && downloadsPopup.curvedResult.positions[index]
+                            ? downloadsPopup.curvedResult.positions[index] : Qt.point(0, 0)
+
+                    width: 224
+                    height: 52
+                    x: targetPosition.x
+                    y: targetPosition.y
+                    z: hovered ? 20 : 1
+                    opacity: revealProgress
+                    Accessible.role: Accessible.Button
+                    Accessible.name: modelData.display || ""
+                    Accessible.description: moreSlot ? i18n("Show all downloads in a grid")
+                        : modelData.isDirectory ? i18n("Folder") : i18n("File")
+                    Accessible.focusable: true
+                    Accessible.onPressAction: downloadsPopup.activateCurvedSlot(modelData)
+
+                    property real revealProgress: 0
+
+                    transform: Translate {
+                        x: downloadsPopup.curvedResult
+                            ? (downloadsPopup.curvedResult.anchor.x - (curvedRow.x + curvedRow.width / 2))
+                                * (1 - curvedRow.revealProgress) : 0
+                        y: downloadsPopup.curvedResult
+                            ? (downloadsPopup.curvedResult.anchor.y - (curvedRow.y + curvedRow.height / 2))
+                                * (1 - curvedRow.revealProgress) : 0
+                    }
+
+                    SequentialAnimation {
+                        id: curvedRevealAnimation
+                        PauseAnimation { duration: curvedRow.index * 24 }
+                        NumberAnimation {
+                            target: curvedRow
+                            property: "revealProgress"
+                            from: 0
+                            to: 1
+                            duration: 210
+                            easing.type: Easing.OutCubic
+                        }
+                    }
+
+                    Connections {
+                        target: downloadsPopup
+                        function onOpened() {
+                            if (downloadsPopup.currentMode === "curved")
+                                curvedRevealAnimation.restart()
+                        }
+                    }
+                    Component.onCompleted: if (downloadsPopup.visible) curvedRevealAnimation.start()
+
+                    Item {
+                        id: curvedDragProxy
+                        width: 1
+                        height: 1
+                        Drag.active: curvedMouse.drag.active
+                        Drag.dragType: Drag.Automatic
+                        Drag.supportedActions: Qt.CopyAction
+                        Drag.mimeData: curvedRow.moreSlot ? ({}) : ({
+                            "text/uri-list": String(curvedRow.modelData.fileUrl || ""),
+                            "text/plain": String(curvedRow.modelData.fileUrl || "")
+                        })
+                        Drag.imageSource: curvedRow.moreSlot ? ""
+                            : (curvedRow.modelData.thumbnailUrl
+                                || ("image://icon/" + encodeURIComponent(curvedRow.modelData.iconName
+                                    || "application-octet-stream")))
+                        Drag.hotSpot: Qt.point(32, 26)
+                    }
+
+                    Kirigami.ShadowedRectangle {
+                        anchors.fill: parent
+                        radius: 12
+                        color: curvedRow.hovered ? downloadsPopup.hoverSurfaceColor
+                            : downloadsPopup.surfaceColor
+                        border.width: 1
+                        border.color: curvedRow.hovered ? downloadsPopup.selectedBorderColor
+                            : downloadsPopup.outlineColor
+                        shadow.size: curvedRow.hovered ? 12 : 6
+                        shadow.color: Qt.alpha(Qt.black, 0.25)
+                        shadow.yOffset: 2
+                    }
+
+                    Item {
+                        id: curvedThumbFrame
+                        anchors.left: parent.left
+                        anchors.leftMargin: 8
+                        anchors.verticalCenter: parent.verticalCenter
+                        width: 36
+                        height: 36
+
+                        Image {
+                            id: curvedThumbnail
+                            anchors.fill: parent
+                            source: curvedRow.modelData.thumbnailUrl || ""
+                            sourceSize: Qt.size(Math.ceil(width * Screen.devicePixelRatio),
+                                                Math.ceil(height * Screen.devicePixelRatio))
+                            fillMode: Image.PreserveAspectCrop
+                            asynchronous: true
+                            cache: true
+                            smooth: true
+                            visible: status === Image.Ready
+                        }
+
+                        Kirigami.Icon {
+                            anchors.centerIn: parent
+                            width: 28
+                            height: 28
+                            visible: curvedThumbnail.status !== Image.Ready
+                            source: curvedRow.moreSlot ? "view-grid"
+                                : (curvedRow.modelData.iconName
+                                    || (curvedRow.modelData.isDirectory ? "inode-directory" : "application-octet-stream"))
+                            fallback: curvedRow.modelData.isDirectory ? "folder" : "application-octet-stream"
+                            color: downloadsPopup.foregroundColor
+                            Accessible.ignored: true
+                        }
+                    }
+
+                    QQC2.Label {
+                        anchors.left: curvedThumbFrame.right
+                        anchors.leftMargin: 8
+                        anchors.right: parent.right
+                        anchors.rightMargin: 10
+                        anchors.verticalCenter: parent.verticalCenter
+                        text: curvedRow.modelData.display || ""
+                        color: curvedRow.hovered ? downloadsPopup.hoverForegroundColor
+                            : downloadsPopup.foregroundColor
+                        font.pixelSize: Math.max(10, Math.round(Kirigami.Units.gridUnit * 0.64))
+                        font.weight: Font.DemiBold
+                        elide: Text.ElideRight
+                        wrapMode: Text.NoWrap
+                    }
+
+                    QQC2.ToolTip {
+                        visible: curvedMouse.containsMouse && !curvedRow.moreSlot
+                            && (curvedRow.modelData.display || "").length > 0
+                        text: curvedRow.modelData.display || ""
+                        delay: 600
+                    }
+
+                    MouseArea {
+                        id: curvedMouse
+                        anchors.fill: parent
+                        hoverEnabled: true
+                        acceptedButtons: Qt.LeftButton | Qt.RightButton
+                        drag.target: curvedDragProxy
+                        drag.threshold: 8
+                        onClicked: function(mouse) {
+                            if (mouse.button === Qt.RightButton && !curvedRow.moreSlot)
+                                downloadsPopup.openContextMenuForRow(curvedRow.modelData.row)
+                            else
+                                downloadsPopup.activateCurvedSlot(curvedRow.modelData)
+                        }
+                        onReleased: {
+                            curvedDragProxy.x = 0
+                            curvedDragProxy.y = 0
+                        }
+                    }
+                }
+            }
+        }
+
         TextEdit {
             id: clipboardHelper
             visible: false
@@ -892,7 +1142,7 @@ QQC2.Popup {
                             Layout.preferredWidth: 28
                             Layout.preferredHeight: 28
                             Layout.alignment: Qt.AlignVCenter
-                            source: downloadsPopup.browsingFolder ? "folder" : "folder-download"
+                            source: downloadsPopup.browsingFolder ? "inode-directory" : "folder-download"
                             fallback: "folder"
                             color: downloadsPopup.foregroundColor
                             Accessible.ignored: true
@@ -1169,9 +1419,9 @@ QQC2.Popup {
                                 width: 44
                                 height: 44
                                 visible: gridThumbnail.status !== Image.Ready
-                                source: gridTile.isDirectory ? "folder"
-                                    : (gridTile.iconName || "application-octet-stream")
-                                fallback: "application-octet-stream"
+                                source: gridTile.iconName
+                                    || (gridTile.isDirectory ? "inode-directory" : "application-octet-stream")
+                                fallback: gridTile.isDirectory ? "folder" : "application-octet-stream"
                                 color: downloadsPopup.foregroundColor
                                 Accessible.ignored: true
                             }
@@ -1372,9 +1622,9 @@ QQC2.Popup {
                                 anchors.centerIn: folderTileSurface
                                 width: 54
                                 height: 54
-                                source: folderTile.isDirectory ? "folder"
-                                    : (folderTile.iconName || "application-octet-stream")
-                                fallback: "application-octet-stream"
+                                source: folderTile.iconName
+                                    || (folderTile.isDirectory ? "inode-directory" : "application-octet-stream")
+                                fallback: folderTile.isDirectory ? "folder" : "application-octet-stream"
                                 color: downloadsPopup.foregroundColor
                                 Accessible.ignored: true
                             }

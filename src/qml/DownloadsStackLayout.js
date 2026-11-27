@@ -316,6 +316,150 @@ function fanLayout(anchorRect, screenRect, options) {
 }
 
 /**
+ * Curved is a compact curved column of horizontal rows. It is deliberately
+ * different from the radial Fan: the rows advance along one primary axis and
+ * bow gently toward the screen centre.
+ *
+ * options: {
+ *   anchorRect, screenRect, dockEdge, count,
+ *   itemWidth, itemHeight, gap, inset, maxItems, maxCurve
+ * }
+ */
+function curvedLayout(anchorRect, screenRect, options) {
+    options = options || {}
+    const edge = options.dockEdge !== undefined ? options.dockEdge : 1
+    const count = Math.max(0, options.count || 0)
+    const itemWidth = options.itemWidth || 224
+    const itemHeight = options.itemHeight || 52
+    const gap = options.gap !== undefined ? options.gap : 6
+    const inset = options.inset !== undefined ? options.inset : 10
+    const maxItems = options.maxItems !== undefined ? options.maxItems : 9
+    const maxCurve = options.maxCurve !== undefined ? options.maxCurve : 38
+    const center = anchorCenter(anchorRect)
+    const screenRight = rectRight(screenRect)
+    const screenBottom = rectBottom(screenRect)
+    const step = itemHeight + gap
+
+    if (count <= 0) {
+        return {
+            valid: false, visibleCount: 0, hiddenCount: 0,
+            positions: [], windowRect: { x: 0, y: 0, width: 1, height: 1 },
+            anchor: { x: 0, y: 0 }
+        }
+    }
+
+    // Curved is a column of compact horizontal rows on every dock edge.
+    const available = edge === 0
+        ? screenBottom - rectBottom(anchorRect) - gap - inset
+        : edge === 1
+            ? anchorRect.y - screenRect.y - gap - inset
+            : screenRect.height - inset * 2
+    const maxSlots = Math.max(0, Math.min(maxItems, Math.floor((available + gap) / step)))
+    if (maxSlots < 1) {
+        return {
+            valid: false, visibleCount: 0, hiddenCount: count,
+            positions: [], windowRect: { x: 0, y: 0, width: 1, height: 1 },
+            anchor: { x: 0, y: 0 }
+        }
+    }
+
+    let visible = Math.min(count, maxSlots)
+    let hidden = count - visible
+    if (hidden > 0) {
+        visible = Math.max(0, visible - 1)
+        hidden = count - visible
+    }
+    if (visible < 1) {
+        return {
+            valid: false, visibleCount: 0, hiddenCount: count,
+            positions: [], windowRect: { x: 0, y: 0, width: 1, height: 1 },
+            anchor: { x: 0, y: 0 }
+        }
+    }
+
+    const slots = visible + (hidden > 0 ? 1 : 0)
+    const columnHeight = slots * itemHeight + (slots - 1) * gap
+    let columnTop
+    if (edge === 0) {
+        columnTop = rectBottom(anchorRect) + gap
+    } else if (edge === 1) {
+        columnTop = anchorRect.y - gap - columnHeight
+    } else {
+        columnTop = center.y - columnHeight / 2
+    }
+    columnTop = clamp(columnTop, screenRect.y + inset,
+        Math.max(screenRect.y + inset, screenBottom - inset - columnHeight))
+
+    let baseX
+    if (edge === 2) {
+        baseX = rectRight(anchorRect) + gap
+    } else if (edge === 3) {
+        baseX = anchorRect.x - gap - itemWidth
+    } else {
+        baseX = center.x - itemWidth / 2
+    }
+
+    let curveDirection = 0
+    if (baseX + itemWidth + maxCurve <= screenRight - inset)
+        curveDirection = 1
+    else if (baseX - maxCurve >= screenRect.x + inset)
+        curveDirection = -1
+
+    const rects = []
+    for (let i = 0; i < slots; ++i) {
+        const t = slots > 1 ? i / (slots - 1) : 0
+        const curve = curveDirection * maxCurve * Math.sin(Math.PI * t)
+        rects.push({
+            x: baseX + curve,
+            y: columnTop + i * step,
+            width: itemWidth,
+            height: itemHeight
+        })
+    }
+
+    let minX = Infinity
+    let minY = Infinity
+    let maxX = -Infinity
+    let maxY = -Infinity
+    for (const rect of rects) {
+        minX = Math.min(minX, rect.x)
+        minY = Math.min(minY, rect.y)
+        maxX = Math.max(maxX, rectRight(rect))
+        maxY = Math.max(maxY, rectBottom(rect))
+    }
+    const margin = Math.max(4, inset)
+    const bbox = {
+        x: minX - margin,
+        y: minY - margin,
+        width: maxX - minX + margin * 2,
+        height: maxY - minY + margin * 2
+    }
+    const windowX = clamp(bbox.x, screenRect.x + 2,
+        Math.max(screenRect.x + 2, screenRight - bbox.width - 2))
+    const windowY = clamp(bbox.y, screenRect.y + 2,
+        Math.max(screenRect.y + 2, screenBottom - bbox.height - 2))
+    const windowWidth = Math.min(bbox.width, screenRect.width - 4)
+    const windowHeight = Math.min(bbox.height, screenRect.height - 4)
+    const positions = rects.map(rect => ({
+        x: rect.x - windowX,
+        y: rect.y - windowY
+    }))
+    const valid = windowWidth > 0 && windowHeight > 0
+        && positions.every(position => position.x >= -0.5 && position.y >= -0.5
+            && position.x + itemWidth <= windowWidth + 0.5
+            && position.y + itemHeight <= windowHeight + 0.5)
+    return {
+        valid: valid,
+        visibleCount: visible,
+        hiddenCount: hidden,
+        positions: positions,
+        windowRect: { x: windowX, y: windowY,
+                      width: Math.max(1, windowWidth), height: Math.max(1, windowHeight) },
+        anchor: { x: center.x - windowX, y: center.y - windowY }
+    }
+}
+
+/**
  * Automatic keeps a Fan for a small number of files only when every visible
  * card fits without overlap and without leaving the screen. Otherwise it
  * selects the scrollable Grid.
@@ -323,6 +467,9 @@ function fanLayout(anchorRect, screenRect, options) {
 function resolveMode(settingMode, anchorRect, screenRect, fanOptions) {
     if (settingMode === 2) {
         return "grid"
+    }
+    if (settingMode === 3) {
+        return "curved"
     }
     const layout = fanLayout(anchorRect, screenRect, fanOptions)
     if (settingMode === 1) {

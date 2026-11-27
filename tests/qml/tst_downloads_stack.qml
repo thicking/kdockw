@@ -127,6 +127,69 @@ Item {
             verify(layout.positions.length === layout.visibleCount + 1)
         }
 
+        function test_curvedGeometryStaysOnScreenOnAllEdges() {
+            const screen = Qt.rect(0, 0, 800, 600)
+            const anchors = [
+                Qt.rect(380, 20, 40, 40),
+                Qt.rect(380, 540, 40, 40),
+                Qt.rect(20, 280, 40, 40),
+                Qt.rect(740, 280, 40, 40)
+            ]
+            for (let edge = 0; edge < 4; ++edge) {
+                const layout = StackLayout.curvedLayout(anchors[edge], screen, {
+                    dockEdge: edge, count: 20, itemWidth: 224, itemHeight: 52,
+                    gap: 6, inset: 12, maxItems: 9, maxCurve: 24
+                })
+                verify(layout)
+                verify(layout.valid)
+                verify(layout.visibleCount > 0)
+                verify(layout.visibleCount <= 9)
+                verify(layout.windowRect.x >= 0)
+                verify(layout.windowRect.y >= 0)
+                verify(layout.windowRect.x + layout.windowRect.width <= screen.width + 0.5)
+                verify(layout.windowRect.y + layout.windowRect.height <= screen.height + 0.5)
+                compare(layout.positions.length, layout.visibleCount + (layout.hiddenCount > 0 ? 1 : 0))
+                for (const position of layout.positions) {
+                    verify(position.x >= 0)
+                    verify(position.y >= 0)
+                    verify(position.x + 224 <= layout.windowRect.width + 0.5)
+                    verify(position.y + 52 <= layout.windowRect.height + 0.5)
+                }
+            }
+        }
+
+        function test_curvedCapsItemsAndRemainsDistinctFromFan() {
+            const screen = Qt.rect(0, 0, 800, 600)
+            const layout = StackLayout.curvedLayout(Qt.rect(380, 540, 40, 40), screen, {
+                dockEdge: 1, count: 20, itemWidth: 224, itemHeight: 52,
+                gap: 6, inset: 12, maxItems: 9, maxCurve: 24
+            })
+            verify(layout.visibleCount < 20)
+            verify(layout.hiddenCount > 0)
+            const first = layout.positions[0]
+            const second = layout.positions[1]
+            verify(Math.abs(first.x - second.x) >= 1 || Math.abs(first.y - second.y) >= 52)
+        }
+
+        function test_curvedColumnFollowsVerticalDocks() {
+            const screen = Qt.rect(0, 0, 800, 600)
+            for (const edge of [2, 3]) {
+                const anchor = edge === 2 ? Qt.rect(20, 280, 40, 40)
+                                          : Qt.rect(740, 280, 40, 40)
+                const layout = StackLayout.curvedLayout(anchor, screen, {
+                    dockEdge: edge, count: 20, itemWidth: 224, itemHeight: 52,
+                    gap: 6, inset: 12, maxItems: 9, maxCurve: 24
+                })
+                verify(layout)
+                verify(layout.valid)
+                const first = layout.positions[0]
+                const second = layout.positions[1]
+                // Rows form a column even when the dock itself is vertical.
+                verify(second.y - first.y >= 52)
+                verify(Math.abs(second.x - first.x) < 30)
+            }
+        }
+
         function test_gridGeometryStaysOnScreenOnAllEdges() {
             const screen = Qt.rect(0, 0, 800, 600)
             const anchors = [
@@ -182,6 +245,18 @@ Item {
             compare(popup.currentMode, "grid")
             verify(popup.gridColumns >= 3)
             verify(popup.gridVisibleRows >= 1)
+            verify(popup.x >= 0)
+            verify(popup.y >= 0)
+            verify(popup.x + popup.width <= stage.width + 0.5)
+            verify(popup.y + popup.height <= stage.height + 0.5)
+            popup.close()
+            tryCompare(popup, "visible", false)
+
+            DockSettings.downloadsStackMode = 3
+            popup.openFor(anchor)
+            tryCompare(popup, "visible", true)
+            compare(popup.currentMode, "curved")
+            verify(popup.curvedSlots.length > 0)
             verify(popup.x >= 0)
             verify(popup.y >= 0)
             verify(popup.x + popup.width <= stage.width + 0.5)
@@ -266,8 +341,22 @@ Item {
             DownloadsStack.progressKnown = true
             DownloadsStack.progress = 0.5
             verify(item.progressVisible)
+            verify(item.progressRingVisible)
+            verify(item.progressBadgeVisible)
+            compare(item.progressBadgeText, "50%")
+            DownloadsStack.progressKnown = false
+            compare(item.progressBadgeText, "…")
             DownloadsStack.activeDownload = false
             verify(!item.progressVisible)
+
+            DockSettings.downloadsStackIconStyle = 2
+            DockSettings.downloadsStackCustomIconName = "folder-download"
+            verify(item.customStyle)
+            compare(item.resolvedThemeIconName, "folder-download")
+            verify(item.themeIconSource.indexOf("folder-download") >= 0)
+            DockSettings.downloadsStackCustomIconPath = Qt.resolvedUrl("fixtures/icon-alpha.png").toString()
+            verify(item.hasCustomImage)
+            verify(item.customImageSource.length > 0)
 
             const completed = []
             DownloadsStack.downloadCompleted.connect(function(fileName) {

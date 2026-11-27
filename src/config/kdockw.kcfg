@@ -723,16 +723,24 @@
       <default>false</default>
     </entry>
     <entry name="DownloadsStackMode" type="Int">
-      <label>Downloads Stack display mode (0=Automatic, 1=Fan, 2=Grid)</label>
+      <label>Downloads Stack display mode (0=Automatic, 1=Fan, 2=Grid, 3=Curved)</label>
       <default>0</default>
+      <min>0</min>
+      <max>3</max>
+    </entry>
+    <entry name="DownloadsStackIconStyle" type="Int">
+      <label>Downloads Stack icon appearance (0=Folder, 1=Stack, 2=Custom)</label>
+      <default>1</default>
       <min>0</min>
       <max>2</max>
     </entry>
-    <entry name="DownloadsStackIconStyle" type="Int">
-      <label>Downloads Stack icon appearance (0=Folder, 1=Stack)</label>
-      <default>1</default>
-      <min>0</min>
-      <max>1</max>
+    <entry name="DownloadsStackCustomIconName" type="String">
+      <label>Downloads Stack custom theme icon name</label>
+      <default></default>
+    </entry>
+    <entry name="DownloadsStackCustomIconPath" type="String">
+      <label>Downloads Stack custom image file path</label>
+      <default></default>
     </entry>
     <entry name="DownloadsStackSortMode" type="Int">
       <label>Downloads Stack sort order (0=Added, 1=Name, 2=Modified, 3=Type)</label>

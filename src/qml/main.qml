@@ -3782,7 +3782,7 @@ Item {
                     Layout.fillWidth: true
                     wrapMode: Text.Wrap
                     visible: widgetManager.hasDownloadsStack
-                    text: i18n("One Downloads Stack follows the XDG Downloads folder. Configure Fan or Grid mode in Settings → Downloads Stack.")
+                    text: i18n("One Downloads Stack follows the XDG Downloads folder. Configure Curved, Fan, or Grid mode in Settings → Downloads Stack.")
                 }
 
                 ColumnLayout {
