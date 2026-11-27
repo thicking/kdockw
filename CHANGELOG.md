@@ -13,10 +13,14 @@ carried forward from the Krema-based development period.
 - Added automatic dock sizing: a dock that no longer fits the screen now reduces its icons and spacing to fit, and restores the size chosen in Settings when space becomes available again.
 - Added an Overflow Stack: when a dock still does not fit at the smallest icon size, extra items move behind a More items (…) button and return automatically when space becomes available. Hidden apps keep their badges, running indicators, launch/activation and context menus.
 - Added an optional libunity runtime recommendation so Yandex Browser can show download progress on its dock icon after a full browser restart. KDE Discover and Dolphin progress already works without it, and KDockW does not require or link against libunity.
-- Added a Downloads Stack widget for the XDG Downloads folder. It offers a macOS-style Fan, a scrollable Grid, and a compact Curved column, real thumbnails or MIME icons, newest-first sorting options, full-name tooltips, file opening, drag-out, context menus, and reveal-in-file-manager actions.
+- Added a Downloads Stack widget for the XDG Downloads folder. It offers a macOS-style Fan, a scrollable Grid, and a compact Curved stack, real thumbnails or MIME icons, newest-first sorting options, full-name tooltips, file opening, drag-out, context menus, and reveal-in-file-manager actions.
 - Added Folder, thumbnail-Stack, and Custom icon appearances, Automatic/Fan/Grid/Curved display modes, and individual Downloads Stack settings under Settings → Downloads Stack. A Custom icon can use a system theme icon or a local image.
-- Added two Curved appearances: Cards keeps the compact card layout, while Classic shows large file icons with variable-width name labels in a macOS-style curved column. Added Automatic, Left, Straight, and Right bend directions, with the newest downloads nearest the dock icon and the remaining-items action at the far end.
+- Added two Curved appearances: Cards keeps the compact card layout, while Classic shows large file icons with variable-width name labels on a macOS-style radial arc. Added Automatic, Left, Straight, and Right bend directions, with the newest downloads nearest the dock icon and the remaining-items action at the far end.
 - Added an honest, visible download indicator: temporary browser files show a progress ring and percentage badge on the dock icon, and a percentage appears only when a known browser reports aggregate progress. Discover updates and ordinary file copies are never counted as downloads. A short bounce marks a reliably detected completion and does not repeat for the same file.
+
+### Improved
+
+- Curved Downloads Stack now places complete icon-and-label entries on one smooth radial arc. Icons and labels rotate progressively together around the icon center; Straight is perfectly level, Cards keeps a gentler orientation, and the whole composition is fitted to the available screen. Rotated names use high-quality Qt text rendering for crisp English and Russian labels.
 
 ### Fixed
 

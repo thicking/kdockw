@@ -64,7 +64,7 @@ Curved now has two shared-style appearances:
 - **Classic** shows a large standalone icon (52 px at the default dock size,
   clamped 44–64 px), a square thumbnail or theme icon, and a compact
   variable-width name pill measured from the text. Long names elide at 240 px
-  and remain available in the tooltip. Rows receive at most a 3° rotation.
+  and remain available in the tooltip. That round used a small per-row rotation; the fourth round below replaces it with the radial model.
 
 The shared layout places the newest row nearest the dock icon and the “more
 items” row at the far end. The bend is monotonic from the anchor, not a
@@ -76,6 +76,76 @@ to the dock, with icons toward the dock and labels into the free area.
 The real-progress screenshot is
 `v080-downloads-real-progress-2026-11-27.png`; the classic/cards captures are
 listed below. Owner visual acceptance is still pending.
+
+## Fourth review round — radial geometry and sharp rotated labels
+
+The owner accepted the real Yandex Browser download progress, its hidden
+temporary-file handling, the progress ring and the percentage badge. Those
+parts are frozen; this round changes only Curved geometry and label
+rendering.
+
+The previous offset-column Curved implementation was rejected visually: it
+still read as a list with horizontal shifts, and its per-row rotation was
+derived from the **variable-width row origin**. That made labels tilt in
+inconsistent directions, including in Straight, where the unit origin still
+moved with the label width. The new model removes that class of error.
+
+### Radial model
+
+Complete icon+label entries are placed on one circular arc. For an upward
+stack:
+
+```
+thetaMaxDeg = 24
+thetaMax    = thetaMaxDeg * PI / 180
+step        = entry height + gap
+radius      = step * (rows - 1) / thetaMax
+theta_i     = i * thetaMax / (rows - 1)
+x_i         = x0 + direction * radius * (1 - cos(theta_i))
+y_i         = y0 - directionY * radius * sin(theta_i)
+rotation_i  = direction * theta_i * 180 / PI
+```
+
+A separate direction sign mirrors Left/Right; top docks flip the vertical
+direction and rotation sign. Straight is the zero-angle case: constant
+cross-axis coordinate, equal longitudinal spacing, rotation exactly zero.
+The virtual radius is derived from the current slot count and entry size, so
+the 24° maximum angle stays visually meaningful instead of a fixed 38 px
+offset. The complete rotated visual bounds (icon, label, border, margin) are
+fitted to the screen; if needed the visible count is reduced or the angle is
+limited. The saved direction is never rewritten.
+
+Classic entries use an explicit pivot at the **icon center**, not the
+variable-width row center. The label keeps a constant local offset from its
+icon, and different name lengths cannot move the icon off the arc. Cards use
+the same arc centers with a 0.45 rotation factor for readability. The QML
+reveal animates the complete unit from the dock anchor to its final arc
+position while its rotation grows from 0 to the final tangent angle.
+
+### Rotated text quality
+
+A controlled QML prototype compared the same font, weight, background and
+angles 0°, 5°, 10°, 15°, 20°, 25° and 30° across QtRendering normal,
+QtRendering High, QtRendering VeryHigh, CurveRendering and NativeRendering.
+NativeRendering produced visibly torn, subpixel-fringed glyphs under
+rotation. A `layer.enabled` variant pre-rasterized the rotated unit and
+blurred it. QtRendering VeryHigh produced the cleanest consistent result;
+CurveRendering was close but slightly heavier. The app's default was
+verified as QtRendering (render type 0) with default quality (-1), not Native.
+The production Classic and Cards labels now set locally:
+
+```
+renderType: Text.QtRendering
+renderTypeQuality: Text.VeryHighRenderTypeQuality
+```
+
+No label is inside a layer, ShaderEffectSource or grabToImage; the
+`MultiEffect` shadow belongs only to the icon and does not rasterize the
+text. The change is local to Downloads Stack labels, not global KDockW text
+rendering. The screenshots include English and Russian names. The candidate screen is
+DPR 1.0; the same prototype was also rendered with `QT_SCALE_FACTOR=1.25`
+and inspected at 1:1, where VeryHigh stayed crisp at 0–30°. Live fractional
+scaling of the full dock remains a manual check.
 
 ## Scope
 
@@ -182,12 +252,13 @@ All new user-visible strings added by this task have Russian translations in
 ### Diagnostic Release
 
 - Build: `build/v080-diagnostic-release`, Release, `KDOCKW_DIAGNOSTIC_BUILD=ON`.
-- Full CTest: **276/277 passed** on 2026-11-27. The one failure was
-  `kdockw_update_checker_launcher_tests` with a process-environment mismatch
-  (`KDOCKW_DIAGNOSTIC_CONFIG`, `KDOCKW_DIAGNOSTIC_RELEASE_MOCK`,
-  `XDG_DATA_DIRS`, `XDG_RUNTIME_DIR`). It is unrelated to Downloads Stack;
-  the isolated rerun passed 15/15. This known launcher-test instability is
-  recorded rather than hidden.
+- Full CTest: **277/277 passed** on 2026-11-27 on the radial and text source
+  revision. An earlier full run in this review round hit the known
+  `kdockw_update_checker_launcher_tests` process-environment race; its
+  isolated retry passed 15/15, and the final full run passed all 277. The
+  stage was afterwards reinstalled from the same source, which produced the
+  final Build ID below; the three Downloads Stack tests passed again on that
+  stage.
 - Diagnostic-only downloads directory override:
   `KDOCKW_DIAGNOSTIC_DOWNLOADS_DIR` (ignored by production builds). It is
   consumed and cached before child processes are launched.
@@ -196,8 +267,9 @@ All new user-visible strings added by this task have Russian translations in
 
 - Distro E2E is not required for this development candidate; it remains a
   release gate.
-- Multi-monitor hot-plug, fractional scaling, manual owner acceptance, and
-  the Settings icon-picker dialogs remain manual checks. A real Yandex
+- Multi-monitor hot-plug, live fractional scaling of the full dock, manual
+  owner acceptance, and the Settings icon-picker dialogs remain manual
+  checks. A real Yandex
   Browser download was verified in the owner's normal browser profile; the
   owner still has to accept the visible result and exercise the normal
   profile checklist below.
@@ -205,21 +277,26 @@ All new user-visible strings added by this task have Russian translations in
 ## Diagnostic candidate
 
 - Implementation commits: `9d6ef5b` (`feat(dock): add Downloads Stack widget`),
-  `48f7ab7` (`feat(dock): complete Downloads Stack modes and icons`), and
+  `48f7ab7` (`feat(dock): complete Downloads Stack modes and icons`),
   `facb003` (`feat(dock): add classic Downloads Stack and fix browser
-  progress`).
+  progress`), `1d6ab48` (`feat(dock): draw Downloads Stack on a radial arc`),
+  and `8d1a2c9` (`fix(dock): sharpen rotated Downloads Stack labels`).
 - Stage: `build/v080-diagnostic-release/stage/bin/kdockw`.
 - Version: `0.8.0-dev`.
-- GNU Build ID: `1304b315aced565e58820e227b968bc41caf4d64`.
+- GNU Build ID: `6fba428c5d5516d994d0a9b420ae89fdac1bcfed`.
 - The launcher verified source/stage Build ID equality and the staged Russian
   catalog against the current build before starting the candidate.
 - Profile: `downloads-stack-review`.
-- Settings: Curved mode, Classic style, Automatic direction, Custom icon
-  style with the theme `folder-download` icon, newest-first sorting, progress
-  and completion animation enabled; the widget is placed in the center slot.
+- Settings: Curved mode, Classic style, Right direction, newest-first
+  sorting, progress and completion animation enabled. The visual fixture used
+  a bright custom image so the widget could be located reliably in the dark
+  and light screenshots; the final acceptance profile uses the saved
+  `folder-download` theme icon.
 - Screenshot fixture: `/tmp/opencode/downloads-stack-demo` (created only for
   automated visual review; the owner's real Downloads directory was not
-  modified except for removable test downloads).
+  modified except for removable test downloads). It contains images, a PDF
+  icon, text files, a ZIP, SVG, a folder, short and long English/Russian
+  names, and enough items for the “more items” row.
 - A real Yandex Browser download used the normal browser profile and the real
   XDG Downloads directory. The ring showed `59%` while D-Bus progress was
   `0.59375`, later `72%` on the final build; completion logged
@@ -301,6 +378,32 @@ task card and `Projects/KDockW/attachments/` in the owner's vault:
   proving the vertical-side behavior.
 - `v080-downloads-real-progress-2026-11-27.png` — real Yandex Browser
   download ring and `72%` badge on the final diagnostic build.
+- `v080-downloads-radial-classic-right-2026-11-27.png` — final radial
+  Classic stack on the bottom dock, dark background.
+- `v080-downloads-radial-classic-right-light-2026-11-27.png` — the same
+  stack on a light background.
+- `v080-downloads-radial-classic-left-2026-11-27.png`,
+  `v080-downloads-radial-classic-straight-2026-11-27.png`, and
+  `v080-downloads-radial-classic-auto-2026-11-27.png` — Left, Straight, and
+  Automatic on the bottom dock.
+- `v080-downloads-radial-cards-left-2026-11-27.png`,
+  `v080-downloads-radial-cards-straight-2026-11-27.png`, and
+  `v080-downloads-radial-cards-right-2026-11-27.png` — the Cards style with
+  the same radial trajectory and its gentler card rotation.
+- `v080-downloads-radial-classic-vertical-left-2026-11-27.png`,
+  `v080-downloads-radial-classic-vertical-left-toward-2026-11-27.png`, and
+  `v080-downloads-radial-classic-vertical-right-2026-11-27.png` — Classic on
+  the left/right docks. The toward-dock bend is intentionally reduced so it
+  cannot cross the dock.
+- `v080-downloads-radial-classic-top-2026-11-27.png` — Classic on the top
+  dock.
+- `v080-text-render-comparison-2026-11-27.png` — the controlled 0–30° text
+  comparison for QtRendering normal/High/VeryHigh and CurveRendering.
+- `v080-text-render-dpr125-2026-11-27.png` — the same comparison rendered at
+  `QT_SCALE_FACTOR=1.25`.
+- `v080-downloads-radial-final-candidate-2026-11-27.png` — the running final
+  diagnostic candidate with the real XDG Downloads directory, the saved
+  `folder-download` theme icon, Classic style, and Right direction.
 - A left-edge corner Fan was also inspected live; its arc shifted into the
   available quadrant and stayed on screen.
 
@@ -318,8 +421,14 @@ task card and `Projects/KDockW/attachments/` in the owner's vault:
       and Right directions on all four edges; confirm the column starts beside
       the dock icon, the newest item is nearest, the more-items action is at
       the far end, and the saved direction is unchanged when space is tight.
-- [ ] Verify Classic with long names, hover, context menu, drag-out, and hit
-      testing on a rotated row; open a nested folder from Classic.
+- [ ] Verify Classic with long Russian and English names, hover, context
+      menu, drag-out, and hit testing on a rotated row; open a nested folder
+      from Classic.
+- [ ] Confirm the icon centers form one smooth arc, each label keeps a
+      constant offset from its icon, and labels do not jump when their text
+      length changes. Straight must have zero tilt.
+- [ ] Inspect the rotated labels at normal and fractional scaling for torn
+      glyphs, blur, color fringing, or a pre-rasterized look.
 - [ ] Verify Curved with 1, 5, 9, and many files: the column stays readable,
       screen-bounded, and its final row opens Grid.
 - [ ] Verify Fan with 1, 5, 10, and many files: names, hover, “more items” to
@@ -348,8 +457,16 @@ task card and `Projects/KDockW/attachments/` in the owner's vault:
 - A Custom image keeps its aspect ratio inside the square dock slot, so a
   very wide or tall image leaves empty space rather than being cropped.
 - Classic caps names at 240 px and elides longer text; the tooltip exposes the
-  full name. Its small rotation is visual only; QML hit testing follows the
-  rotated item.
+  full name. The whole entry rotates around the icon center, so QML hit
+  testing follows the visible rotated shape.
+- The radial maximum angle is 24° in the tested implementation. Raw
+  CurveRendering and NativeRendering were not selected: VeryHigh QtRendering
+  was the cleanest consistent result at 12–14 px labels.
+- A bend toward a vertical dock is globally limited so the entry cannot cross
+  the dock; the saved Left/Right setting remains unchanged. On a left dock,
+  Left is therefore much flatter than Right.
+- Cards deliberately use 0.45 × the Classic rotation; the arc centers are
+  shared, but wide cards remain more horizontal for readability.
 - Hidden/opaque temporary activity older than one hour is treated as stale.
   This prevents old interrupted downloads from pinning the ring, but a
   genuinely stalled download older than an hour also stops counting as

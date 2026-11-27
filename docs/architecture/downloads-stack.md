@@ -58,51 +58,78 @@ Widget preferences are stored in the existing KConfig file under
 Automatic uses Fan only for a small item count when the whole arc fits on
 screen without overlap; otherwise it uses Grid. Explicit Fan still reduces
 the visible count when the screen is tight, and falls back to Grid only when
-no readable Fan can be placed. Curved is explicit: it arranges a column of
-file rows next to the dock, limits itself to the available screen space, and
-offers the remaining items through its final “more items” row.
+no readable Fan can be placed. Curved is explicit: it places complete
+entries on a radial arc beside the dock, fits the rotated composition to the
+screen, and offers the remaining items through its final “more items” row.
 
-## Curved column
+## Curved radial column
 
-Curved is one layout engine with two visual styles. It is not a separate copy
-of the popup:
+Curved is one radial layout engine with two visual styles. It is not a
+separate copy of the popup:
 
 - **Cards** keeps the accepted card design: a 224×52 rounded card with a
-  36 px thumbnail/MIME icon and the file name inside it.
+  36 px thumbnail/MIME icon and the file name inside it. Cards follow the same
+  arc centers but use a gentler orientation (`0.45 ×` the Classic angle) so
+  wide text remains readable.
 - **Classic** is close to the macOS Downloads Stack: a large standalone icon
   (1.45× the dock icon, clamped to 44–64 px), real thumbnails cropped to a
   square, and a compact name pill whose width follows the measured text
   width. The pill is capped at 240 px and elides long names; the full name is
-  available as a tooltip. Classic rows receive a small rotation (up to 3°)
-  along the curve.
+  available as a tooltip.
 
-The column is vertical on every dock edge. Row 0 is nearest the dock icon:
-newest first for the default Added sort, then older items, with the final
-“more items” row at the far end. It opens upward for a bottom dock, downward
-for a top dock, and up or down for a side dock depending on the larger free
-space. For side docks the column sits beside the dock, with the icon column
-next to the dock and the labels extending into the free area.
-
-Direction is a monotonic offset from the anchor row:
+Entries are complete icon+label units placed on a circular arc. The virtual
+center is beside the anchor for a bottom/top dock and the entry centers are
+calculated from one radius and one angular step. For an upward stack:
 
 ```
-offset(i) = sign * curve * (i / (rows - 1))^1.35
+thetaMaxDeg = 24 (configurable constant, 15–30 tested)
+thetaMax    = thetaMaxDeg * PI / 180
+step        = icon/card height + gap
+radius      = step * (rows - 1) / thetaMax
+theta_i     = i * thetaMax / (rows - 1)
+x_i         = x0 + direction * radius * (1 - cos(theta_i))
+y_i         = y0 - directionY * radius * sin(theta_i)
+rotation_i  = direction * theta_i * 180 / PI
 ```
 
-`Left` and `Right` choose the sign; `Straight` uses zero. Automatic chooses
-the side with more room for the base row and labels. The saved direction is
-never rewritten; when space is tight the effective curve is reduced, or the
-visible row count is reduced, rather than changing the user's setting. The
-layout never uses the old symmetric sine bulge that returned the last row to
-the starting coordinate.
+`Straight` is the zero-angle case: constant cross-axis coordinate, equal
+longitudinal step, rotation exactly 0. Top docks mirror the vertical
+direction and flip the rotation sign. Side docks keep a vertical column:
+the first entry is beside the dock icon, the icon column is nearest the dock,
+and the labels extend into the free area. A bend toward a vertical dock is
+limited globally so the entry visuals never cross the dock; the saved
+direction is never changed.
 
-The layout computes each row's width from the actual label measurement, so
-Classic rows have different widths. It includes the widest row plus a margin
-in the popup window, clamps the window to the screen, and returns per-row
-rotation. Hit testing follows the rotated QML item, so hover, opening,
-context menus, and drag-out match the visible position. Both styles share the
-same model, open/context/drag actions, and sequential reveal from the dock
-anchor.
+The radius is derived from the actual number of slots, so the 24° maximum
+angle stays expressive for different item counts and sizes instead of using
+a fixed pixel offset. The layout builds only complete entries for the chosen
+direction, computes their rotated visual bounds (icon, label, border and
+rotation margin), and fits the whole composition to the screen. If needed it
+shrinks the visible count or the effective angle; it does not clamp rows
+individually. Row 0 is nearest the dock icon (newest first for Added sort),
+and the “more items” entry is at the far end.
+
+Classic rotates the whole entry around an explicit pivot at the **icon
+center**, not the center of the variable-width row. The label therefore
+keeps a constant local offset from its icon and different label lengths do
+not move the icons. QML applies a `Rotation` transform with that origin and a
+matching `Translate` during the reveal, so the icon center moves from the
+dock anchor to the arc and the whole unit rotates together.
+
+Classic and Cards labels use `Text.QtRendering` with
+`Text.VeryHighRenderTypeQuality` locally. Qt warns that `NativeRendering`
+gives poor, sometimes pixelated results when text is transformed; the app
+default is Qt text rendering (verified as render type 0, quality -1), not
+Native. The labels are not inside a layer, `ShaderEffectSource`, or
+`grabToImage`; the icon-shadow `MultiEffect` is a separate sibling. A
+controlled prototype showed Native text tearing at 0–30° and a pre-rasterized
+layer blurring, while VeryHigh QtRendering remained crisp; CurveRendering was
+close but slightly heavier. The local setting fixes rotated labels without
+changing global KDockW text rendering.
+
+Hit testing follows the rotated QML item, so hover, opening, context menus,
+and drag-out match the visible position. Both styles share the same model,
+open/context/drag actions, and sequential reveal from the dock anchor.
 
 ## Directory model
 
