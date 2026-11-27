@@ -501,6 +501,11 @@ Item {
             compare(rows[0].finalRotation, 0)
             verify(rows[rows.length - 1].finalRotation < -5)
             compare(rows[0].pivotX, rows[0].width - popup.classicIconSize / 2)
+            const classicLabel = T.findFirst(popup.contentItem,
+                o => o.objectName === "downloadsStackCurvedClassicLabel")
+            verify(classicLabel)
+            compare(classicLabel.renderType, Text.QtRendering)
+            compare(classicLabel.renderTypeQuality, Text.VeryHighRenderTypeQuality)
             DockSettings.downloadsStackCurvedDirection = 2
             popup.refreshLayout()
             rows = T.findAll(popup.contentItem, o => o.objectName === "downloadsStackCurvedRow")
@@ -514,6 +519,11 @@ Item {
             compare(popup.curvedResult.style, "cards")
             compare(popup.curvedResult.direction, 1)
             verify(popup.curvedSlots[0].labelWidth === 0)
+            const cardsLabel = T.findFirst(popup.contentItem,
+                o => o.objectName === "downloadsStackCurvedCardsLabel")
+            verify(cardsLabel)
+            compare(cardsLabel.renderType, Text.QtRendering)
+            compare(cardsLabel.renderTypeQuality, Text.VeryHighRenderTypeQuality)
             const moreSlot = popup.curvedSlots[popup.curvedSlots.length - 1]
             verify(moreSlot.more)
             popup.activateCurvedSlot(moreSlot)

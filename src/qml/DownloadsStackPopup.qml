@@ -1176,6 +1176,7 @@ QQC2.Popup {
                         }
 
                         QQC2.Label {
+                            objectName: "downloadsStackCurvedCardsLabel"
                             anchors.left: curvedThumbFrame.right
                             anchors.leftMargin: 8
                             anchors.right: parent.right
@@ -1188,6 +1189,8 @@ QQC2.Popup {
                             font.weight: Font.DemiBold
                             elide: Text.ElideRight
                             wrapMode: Text.NoWrap
+                            renderType: Text.QtRendering
+                            renderTypeQuality: Text.VeryHighRenderTypeQuality
                         }
                     }
 
@@ -1281,6 +1284,7 @@ QQC2.Popup {
                             shadow.yOffset: 1
 
                             QQC2.Label {
+                                objectName: "downloadsStackCurvedClassicLabel"
                                 anchors.fill: parent
                                 anchors.leftMargin: downloadsPopup.classicLabelPadding
                                 anchors.rightMargin: downloadsPopup.classicLabelPadding
@@ -1293,6 +1297,8 @@ QQC2.Popup {
                                 verticalAlignment: Text.AlignVCenter
                                 elide: Text.ElideRight
                                 wrapMode: Text.NoWrap
+                                renderType: Text.QtRendering
+                                renderTypeQuality: Text.VeryHighRenderTypeQuality
                             }
                         }
                     }
