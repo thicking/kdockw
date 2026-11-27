@@ -646,45 +646,30 @@ acceptance was 36/36. The source archive, both DEBs, Fedora RPM, and
 
 - [ ] Investigate the intermittent badge that can remain after reading or dismissing a notification. The root cause is unknown. This issue is separate from the completed v0.7.2 release and remains non-blocking.
 
-## v0.8.0 — Adaptive Dock Sizing, Overflow Protection, Downloads Stack & Update Checker Scheduling (in progress) ⬅️ Current approved milestone
+## v0.8.0 — Adaptive Dock, Downloads, Trash, Launcher Improvements & Community Fixes (in progress) ⬅️ Current approved milestone
 
-- [x] **Adaptive Dock Sizing (`9e388f987f05ee44`, High / done):** automatically
-  reduce effective icon size and spacing to fit the selected output and dock
-  edge, restoring the user's configured size when space returns. Fixed widgets
-  keep their extents; spacing scales with icons; the magnification allowance and
-  all four edges are included. The automatic floor is 24 logical pixels.
-  Implemented in the existing DockView geometry path with full local test
-  coverage. The owner accepted the implementation on 2026-11-26 after the
-  vertical centering and real layer-surface fixes; the diagnostic candidate
-  remains running for v0.8.0 development. See
-  [`v0.8.0-adaptive-dock-sizing-2026-11-26.md`](docs/qa/v080-adaptive-dock-sizing-2026-11-26.md).
-  Residual overflow is handled by Dock Overflow Protection.
-- [x] **Dock Overflow Protection (`08f9576485df21a7`, High / done):** when the
-  full row still does not fit at the 24 px minimum, keep the largest fitting
-  prefix and move the rest into an approved Overflow Stack. The ellipsis remains
-  inside the dock and opens a Folder Stack-style popup with real identity,
-  badges, indicators, context menus and activation. Items return automatically
-  when space becomes available. The owner accepted the implementation on
-  2026-11-26; documented limitations remain. See
-  [`v0.8.0-dock-overflow-protection-2026-11-26.md`](docs/qa/v080-dock-overflow-protection-2026-11-26.md).
-- [ ] **Downloads Stack (`a75ec7a3ccd54b4e`, High / review):** the XDG Downloads
-  folder is available as a built-in widget with Folder and thumbnail-Stack icon
-  styles, Automatic/Fan/Grid modes, sorting, full-name tooltips, scrolling,
-  opening, reveal-in-file-manager, file drag-out, context menus, and a vertical
-  progress indicator. Temporary browser files provide activity state; a
-  percentage is shown only for a known browser's aggregate Unity LauncherEntry
-  progress while such activity exists. Completion is detected when a temporary
-  file becomes a changed final file, with cancellation and duplicate-event
-  guards. Fan geometry is screen-bounded on all four edges and reduces the
-  visible count when necessary. Implemented and awaiting owner acceptance; see
-  [`v0.8.0-downloads-stack-2026-11-27.md`](docs/qa/v080-downloads-stack-2026-11-27.md).
-- [ ] **Update Checker Scheduling (`ed91719d1a48071d`, Normal / TODO):** replace
-  the 24-hour automatic update interval with 3 hours measured from the last
-  successful check. Check after startup and system wake when the interval has
-  elapsed; retry a network failure after 15 minutes while respecting GitHub
-  `Retry-After` and rate-limit limits. Do not repeat notifications for the same
-  version; keep the existing automatic/notification settings and manual checks.
-  Planned as a separate task; it also owns the flaky update-checker launcher test investigation.
+The approved scope below stays in v0.8.0; no dates or v0.9.0 deferrals are implied. Shipped work remains closed, while review and blocked work stays open.
+
+- [x] **Adaptive Dock Sizing (`9e388f987f05ee44`, High / done):** owner-accepted automatic sizing, minimum 24 logical px, saved user size preserved, all four edges and magnification allowance covered.
+- [x] **Dock Overflow Protection (`08f9576485df21a7`, High / done):** owner-accepted Overflow Stack for items beyond the minimum; documented limitations remain.
+- [ ] **Downloads Stack & Progress Indicator (`a75ec7a3ccd54b4e`, High / review; depends on `35353e13722e4769`, `9e388f987f05ee44`, and `08f9576485df21a7`):** preserve Folder/Stack icons and Fan/Grid/Automatic modes. Complete real Yandex Browser progress for determinate and indeterminate transfers; add Custom Icon using system-theme or file selection through KDockW's existing picker; fix themed folder icons and Folder icon sizing; add Curved Column while retaining existing modes; verify integration with adaptive sizing and Overflow Stack; repeat owner acceptance. Current implementation is under review; do not mark done before acceptance.
+- [ ] **Update Checker Scheduling (`ed91719d1a48071d`, Normal / todo):** 3 hours from last successful check, startup and wake checks, 15-minute network retry subject to GitHub backoff, notification deduplication, and existing settings/manual checks preserved. Investigate `kdockw_update_checker_launcher_tests` without weakening assertions.
+- [ ] **Trash Widget (`6dd0a4ba3acb844b`, Normal / todo; Issue [#6](https://github.com/thicking/kdockw/issues/6)):** dedicated built-in widget with empty/full system icons, automatic state, file/folder drop, open Trash, and confirmed Empty Trash action via KDE KIO; support magnification, localization, Adaptive Sizing and Overflow Stack. Do not add it automatically to existing profiles. `svan71` offered an implementation; wait for their PR, review and preserve attribution. No PR is linked to the issue as of 2026-11-27.
+- [ ] **Stale Icon After Folder Unpin (`c173194b8a17e501`, High / todo):** reproduce the owner's report that unpinning a Folder Stack temporarily shows its icon on a neighboring unpinned running app; identify the cause and test related row removals. Do not hide it with a forced full refresh.
+- [ ] **Issue #3 — Background Rendering & Preview Geometry (`a5bdc6b85b0bb041`, High / todo):** investigate the startup background artifact that grows when Window Preview opens. The reporter's Wayland log records a 1600×900 Radeon/radeonsi session, Auto capture with DMA-BUF and `ready=true`, a transient region at y=907, and cropped preview source geometry larger than its viewport. Screenshots show the visual artifact. These observations do not establish a cause; compare KDockW, KWin and graphics-stack evidence. [Issue #3](https://github.com/thicking/kdockw/issues/3).
+- [ ] **Issue #4 — Panel Inherit Theme Compatibility (`a2b70b7821818d3f`, Normal / todo):** investigate why a custom Plasma theme using near-transparent `panel-background.svg` appears as Acrylic in Panel Inherit on Debian 13 and Debian 14; verify theme/resource selection, transparency, fallback and theme changes without changing other styles. [Issue #4](https://github.com/thicking/kdockw/issues/4).
+- [ ] **Issue #5 — Always Visible Partial Screen Reservation (`54db386ccc22d681`, High / todo):** investigate the reported left vertical dock shifting a non-overlapping floating top panel under Debian 13 / Plasma 6.3; the reporter says they do not see it on Debian 14 / Plasma 6.7. Study Layer Shell/KWin limits and stock panels, preserve maximized-window behavior, and do not promise partial edge reservation before protocol support is established. [Issue #5](https://github.com/thicking/kdockw/issues/5).
+- [ ] **Application Launcher Improvements (`bcfe972d672fe54d`, Normal / todo; parent for Issue [#7](https://github.com/thicking/kdockw/issues/7), based on the shipped Launcher `5c079ef1a7384398`):**
+  - [ ] Smart popup positioning around screen bounds, panels and docks on all edges, monitors and fractional scaling (`3c21a910b1bbe086`, Normal / todo).
+  - [ ] Configurable close button: retain the current labelled button by default and offer the compact circular style (`8804f62515ff1060`, Normal / todo).
+  - [ ] Missing application icons: diagnose desktop-file paths, theme names, fallback and cache refresh; blocked on the reporter's requested concrete app examples (`aa11d55e770c0bff`, Normal / blocked).
+  - [ ] Resizable launcher with saved dimensions and correct grid/page recalculation, constrained to screen geometry; investigate per-style sizing without changing defaults (`b2e0f164fe91aed1`, Normal / todo).
+  - [ ] Configurable background transparency/theme with readable content and the current appearance retained by default (`b3aaac5eec624e0c`, Normal / todo).
+  - [ ] Optional “Show page number” setting for macOS Launchpad; preserve clickable dots and current default (`6b8175be92c9f7d7`, Normal / todo).
+  - [ ] Mouse-wheel request clarification (`44b741968df82847`, Normal / blocked): page switching with animation already exists. Keep it unchanged until the reporter says whether they mean a defect or continuous vertical scrolling.
+- [ ] **v0.8.0 Integration Acceptance & Release Readiness (`988117de8db48fbd`):** after feature work, run regression and independent review, RU/EN localization, Production/Diagnostic CTest, required Distro E2E, DEB/RPM install and upgrade, Update Checker and optional `libunity` checks; prepare release notes, README/site/KDE Store materials, respond to issue reporters and close issues only after verified fixes and the release. Preserve `svan71` authorship and thank them in release notes. Release only after separate owner approval.
+
+Recommended order: finish Downloads corrections and owner acceptance; investigate the stale folder icon; implement Update Checker Scheduling; address Issues #3–#5; complete agreed Launcher items as external answers arrive; review/integrate the Trash contribution; then perform integration acceptance and release readiness. The cancelled Follow Active external-drag task remains excluded.
 
 Follow Active external drag (`9a617a384d89dd4b`) is cancelled and is not part of
 v0.8.0: the owner declined further development of automatic dock movement that
