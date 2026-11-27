@@ -88,6 +88,32 @@ progress are excluded. Multiple browsers make the percentage indeterminate.
 `libunity` remains an optional runtime aid for the browser; KDockW does not
 link to it.
 
+### Real Yandex Browser payload and temporary files
+
+Verified on 2026-11-27 with the installed Yandex Browser and a local HTTP
+download. The real signal was:
+
+```
+sender: :1.1492
+path: /com/canonical/unity/launcherentry/2204912499
+interface: com.canonical.Unity.LauncherEntry
+member: Update
+application://yandex-browser.desktop
+progress: double 0.59375
+progress-visible: true
+```
+
+Updates arrived every ~500 ms; progress was a 0–1 fraction. Yandex wrote
+`.ru.yandex.desktop.browser.ShxvJE` (or another six-character suffix) in the
+Downloads directory and renamed it to the final name at completion. A second
+Chromium form, `Не подтверждено <id>.~` / `Unconfirmed <id>.~`, appeared for a
+dangerous `.bin` download. The suffix list alone recognized neither form, so
+the model never set the activity flag and never read the otherwise working
+tracker. The fix recognizes both forms, ignores hidden temporary activity
+older than one hour, and treats a newly appeared stable file as the
+completion when an opaque temporary disappears. The dotted desktop identity
+`ru.yandex.desktop.browser.desktop` is also accepted as a Yandex browser ID.
+
 ## JobViewServer research
 
 The session bus exposes `org.kde.JobViewServer.requestView` and
@@ -104,7 +130,12 @@ separate, explicitly scoped file-operation indicator.
 
 The model recognises common incomplete-download suffixes:
 `.crdownload`, `.part`, `.partial`, `.download`, `.opdownload`, `.aria2`,
-and `.!ut`. These markers only prove activity. A completion is reported when
-a previously observed marker disappears and the matching final file exists
-and changed, unless that final name was already announced. A missing marker
-without a changed final file is treated as a cancellation/failure.
+`.~`, and `.!ut`. Hidden names of the form
+`.<browser-desktop-base>.<six alphanumeric characters>` are also recognised
+when the base matches a known browser (for example
+`.ru.yandex.desktop.browser.iVfz0z`). These markers only prove activity. A
+completion is reported when a previously observed marker disappears and the
+matching final file exists and changed, unless that final name was already
+announced. For opaque names that do not contain the final filename, a newly
+appeared stable file in the same scan is used. A missing marker without a
+changed final file is treated as a cancellation/failure.

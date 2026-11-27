@@ -47,6 +47,8 @@ Widget preferences are stored in the existing KConfig file under
 | --- | --- |
 | `DownloadsStackMode` | 0 Automatic, 1 Fan, 2 Grid, 3 Curved |
 | `DownloadsStackIconStyle` | 0 Folder, 1 Stack, 2 Custom |
+| `DownloadsStackCurvedStyle` | 0 Cards, 1 Classic |
+| `DownloadsStackCurvedDirection` | 0 Automatic, 1 Left, 2 Straight, 3 Right |
 | `DownloadsStackCustomIconName` | Theme icon name for Custom style |
 | `DownloadsStackCustomIconPath` | Local image URL for Custom style |
 | `DownloadsStackSortMode` | 0 added, 1 name, 2 modified, 3 type |
@@ -56,10 +58,51 @@ Widget preferences are stored in the existing KConfig file under
 Automatic uses Fan only for a small item count when the whole arc fits on
 screen without overlap; otherwise it uses Grid. Explicit Fan still reduces
 the visible count when the screen is tight, and falls back to Grid only when
-no readable Fan can be placed. Curved is explicit: it arranges compact
-horizontal file rows along a gently bent column next to the dock, limits
-itself to the available screen space, and offers the remaining items through
-its final “more items” row.
+no readable Fan can be placed. Curved is explicit: it arranges a column of
+file rows next to the dock, limits itself to the available screen space, and
+offers the remaining items through its final “more items” row.
+
+## Curved column
+
+Curved is one layout engine with two visual styles. It is not a separate copy
+of the popup:
+
+- **Cards** keeps the accepted card design: a 224×52 rounded card with a
+  36 px thumbnail/MIME icon and the file name inside it.
+- **Classic** is close to the macOS Downloads Stack: a large standalone icon
+  (1.45× the dock icon, clamped to 44–64 px), real thumbnails cropped to a
+  square, and a compact name pill whose width follows the measured text
+  width. The pill is capped at 240 px and elides long names; the full name is
+  available as a tooltip. Classic rows receive a small rotation (up to 3°)
+  along the curve.
+
+The column is vertical on every dock edge. Row 0 is nearest the dock icon:
+newest first for the default Added sort, then older items, with the final
+“more items” row at the far end. It opens upward for a bottom dock, downward
+for a top dock, and up or down for a side dock depending on the larger free
+space. For side docks the column sits beside the dock, with the icon column
+next to the dock and the labels extending into the free area.
+
+Direction is a monotonic offset from the anchor row:
+
+```
+offset(i) = sign * curve * (i / (rows - 1))^1.35
+```
+
+`Left` and `Right` choose the sign; `Straight` uses zero. Automatic chooses
+the side with more room for the base row and labels. The saved direction is
+never rewritten; when space is tight the effective curve is reduced, or the
+visible row count is reduced, rather than changing the user's setting. The
+layout never uses the old symmetric sine bulge that returned the last row to
+the starting coordinate.
+
+The layout computes each row's width from the actual label measurement, so
+Classic rows have different widths. It includes the widest row plus a margin
+in the popup window, clamps the window to the screen, and returns per-row
+rotation. Hit testing follows the rotated QML item, so hover, opening,
+context menus, and drag-out match the visible position. Both styles share the
+same model, open/context/drag actions, and sequential reveal from the dock
+anchor.
 
 ## Directory model
 
@@ -73,10 +116,14 @@ its final “more items” row.
   items are exposed, with at most 20,000 entries inspected per pass, so a
   pathological directory cannot stall the dock. `truncated` tells the UI to
   send users to the file manager for the rest.
-- Hidden non-temporary files are ignored. Common partial-download suffixes
+- Hidden non-temporary files are ignored. Recognized partial-download forms
   (`.crdownload`, `.part`, `.partial`, `.download`, `.opdownload`, `.aria2`,
-  `.!ut`) only contribute activity state and completion matching; they are
-  never shown as completed files.
+  `.!ut`, Chromium's opaque `.~`) only contribute activity state and
+  completion matching; they are never shown as completed files. Chromium and
+  Yandex also use hidden names such as
+  `.ru.yandex.desktop.browser.iVfz0z`; those are treated as active only while
+  their modification time is recent, so an interrupted file from months ago
+  cannot leave the progress ring active forever.
 - Sorting is stable. The default is newest first. A file that appears while
   the model is running is marked with the observation time (or its
   trustworthy filesystem creation time); existing files without a reliable
@@ -95,6 +142,13 @@ without a final file is a cancellation. Announced final names are deduplicated
 and cleared when the file disappears again. The initial scan never emits a
 completion, so starting KDockW does not animate existing files.
 
+Opaque browser temporaries (Yandex's hidden name and Chromium's `.~`) do not
+encode the final filename. When one disappears and a newly appeared stable
+file is present in the same scan, that new file is treated as the completed
+download. A disappearance without a new file remains a cancellation. An
+overwrite of an existing final file is not claimed as a completion because
+the opaque name cannot prove which file was replaced.
+
 ## Progress
 
 The icon shows a ring around the file or folder artwork while a temporary
@@ -105,6 +159,15 @@ visible Unity LauncherEntry progress while a temporary download marker exists.
 It is labelled as aggregate browser progress, never as the progress of one
 file. Discover updates, Dolphin copies, and other application progress are
 excluded. Multiple active browsers make the state indeterminate.
+
+The temporary-file requirement was the cause of the reported Yandex Browser
+gap. Yandex writes `.ru.yandex.desktop.browser.<id>` in the Downloads
+directory and renames it on completion; that name has no recognized suffix,
+so the model previously treated it as a stable hidden file and never queried
+the tracker. Recognizing the hidden form (and Chromium's `.~`) restores the
+existing tracker data flow without a second D-Bus tracker. The real signal
+uses `application://yandex-browser.desktop`, a `double` progress fraction in
+the range 0–1 and a separate `progress-visible` boolean.
 
 `org.kde.JobViewServer` was reviewed as an alternative. It exposes a
 percentage and a destination URL, but no operation class that distinguishes an
@@ -124,9 +187,11 @@ percentage. See `docs/kde/downloads-stack.md`.
 - Fan supports a staggered curved reveal, screen-bounded arcs on all four
   dock edges, two-line name pills, a “more items” card that switches to Grid,
   and the same open/context/drag actions.
-- Curved uses one row per file with a thumbnail and a single-line name. The
-  rows follow a shallow arc, stay inside the screen on all four dock edges,
-  and end with a “more items” row that opens the scrollable Grid.
+- Curved uses one column of rows with a monotonic bend. Cards keeps the
+  compact card; Classic uses a large icon and a variable-width name pill. The
+  newest row is nearest the dock, the “more items” row is at the far end, and
+  the reveal runs from the dock outward. Both styles share the screen-bounded
+  layout, hit testing, open/context/drag actions, and the Grid switch.
 - Opening uses `KIO::OpenUrlJob` with executable launching disabled.
   Revealing uses `KIO::highlightInFileManager`. No downloaded executable is
   run automatically and no shell interpolation is used.
@@ -145,6 +210,13 @@ percentage. See `docs/kde/downloads-stack.md`.
   manager.
 - Curved is a quick-access view: it shows at most nine rows and sends any
   remaining files to the scrollable Grid through its final row.
+- Classic caps the name pill at 240 px and elides longer names; the tooltip
+  still exposes the full name. Very wide screens do not make the pill wider
+  than that cap.
+- Opaque temporary names can prove activity but not which existing final file
+  was overwritten; that overwrite case does not trigger a completion bounce.
+- Hidden temporary activity older than one hour is ignored so interrupted
+  downloads do not leave the ring active.
 - Nested folders are browsed inside the shared Grid with a back button, using
   the existing `FolderStackModel`; the header button opens the current folder
   in the user's file manager. The dock icon always represents the XDG

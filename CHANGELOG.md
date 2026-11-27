@@ -15,10 +15,12 @@ carried forward from the Krema-based development period.
 - Added an optional libunity runtime recommendation so Yandex Browser can show download progress on its dock icon after a full browser restart. KDE Discover and Dolphin progress already works without it, and KDockW does not require or link against libunity.
 - Added a Downloads Stack widget for the XDG Downloads folder. It offers a macOS-style Fan, a scrollable Grid, and a compact Curved column, real thumbnails or MIME icons, newest-first sorting options, full-name tooltips, file opening, drag-out, context menus, and reveal-in-file-manager actions.
 - Added Folder, thumbnail-Stack, and Custom icon appearances, Automatic/Fan/Grid/Curved display modes, and individual Downloads Stack settings under Settings → Downloads Stack. A Custom icon can use a system theme icon or a local image.
+- Added two Curved appearances: Cards keeps the compact card layout, while Classic shows large file icons with variable-width name labels in a macOS-style curved column. Added Automatic, Left, Straight, and Right bend directions, with the newest downloads nearest the dock icon and the remaining-items action at the far end.
 - Added an honest, visible download indicator: temporary browser files show a progress ring and percentage badge on the dock icon, and a percentage appears only when a known browser reports aggregate progress. Discover updates and ordinary file copies are never counted as downloads. A short bounce marks a reliably detected completion and does not repeat for the same file.
 
 ### Fixed
 
+- Downloads Stack now shows real Yandex Browser download progress. Yandex hides its temporary file behind a name such as `.ru.yandex.desktop.browser.iVfz0z` instead of `.crdownload`; the widget now recognizes that form, Chromium's opaque `.~` file, and ignores stale interrupted files so the indicator cannot remain active forever.
 - Kept the vertical dock's top and bottom spacing symmetrical after automatic sizing and prevented the last icon from being clipped when the available screen area is shorter than the full display.
 - Downloads Stack folder icons now follow the active system icon theme, and the Folder and Custom icon styles match the size of other dock icons on every dock edge, with automatic sizing, and during magnification.
 
