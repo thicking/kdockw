@@ -254,6 +254,8 @@ void Application::connectSettingsAutoSave(KDockWSettings *settings, QObject *con
     connect(settings, &KDockWSettings::DownloadsStackWidgetConfiguredChanged, context, saveSettings);
     connect(settings, &KDockWSettings::DownloadsStackModeChanged, context, saveSettings);
     connect(settings, &KDockWSettings::DownloadsStackIconStyleChanged, context, saveSettings);
+    connect(settings, &KDockWSettings::DownloadsStackCurvedStyleChanged, context, saveSettings);
+    connect(settings, &KDockWSettings::DownloadsStackCurvedDirectionChanged, context, saveSettings);
     connect(settings, &KDockWSettings::DownloadsStackCustomIconNameChanged, context, saveSettings);
     connect(settings, &KDockWSettings::DownloadsStackCustomIconPathChanged, context, saveSettings);
     connect(settings, &KDockWSettings::DownloadsStackSortModeChanged, context, saveSettings);

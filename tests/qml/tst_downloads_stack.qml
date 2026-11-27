@@ -185,8 +185,93 @@ Item {
                 const first = layout.positions[0]
                 const second = layout.positions[1]
                 // Rows form a column even when the dock itself is vertical.
-                verify(second.y - first.y >= 52)
+                verify(Math.abs(second.y - first.y) >= 52)
                 verify(Math.abs(second.x - first.x) < 30)
+            }
+        }
+
+        function test_curvedClassicUsesLargeIconsAndVariableLabels() {
+            const screen = Qt.rect(0, 0, 1200, 800)
+            const anchor = Qt.rect(980, 740, 40, 40)
+            const rowWidths = [180, 260, 140, 220, 200, 160, 240, 120, 210]
+            const layout = StackLayout.curvedLayout(anchor, screen, {
+                dockEdge: 1, count: 20, style: "classic", direction: 3,
+                iconSize: 52, labelSide: "left", rowWidths: rowWidths,
+                moreWidth: 200, gap: 7, inset: 12, maxItems: 9, maxCurve: 38
+            })
+            verify(layout)
+            verify(layout.valid)
+            compare(layout.style, "classic")
+            compare(layout.positions.length, layout.visibleCount + 1)
+            compare(layout.positions[0].height, 52)
+            compare(layout.positions[0].width, rowWidths[0])
+            compare(layout.positions[1].width, rowWidths[1])
+            compare(layout.positions[layout.visibleCount].width, 200)
+            // Newest is nearest the bottom dock; the more row is at the top.
+            verify(layout.positions[0].y > layout.positions[1].y)
+            verify(layout.positions[0].y > layout.positions[layout.positions.length - 1].y)
+            // Right bends monotonically; no symmetric return to the origin.
+            const iconCenter = p => p.x + p.width - 26
+            for (let i = 1; i < layout.positions.length; ++i)
+                verify(iconCenter(layout.positions[i]) >= iconCenter(layout.positions[i - 1]) - 0.5)
+            verify(iconCenter(layout.positions[layout.positions.length - 1])
+                > iconCenter(layout.positions[0]) + 1)
+            for (const p of layout.positions) {
+                verify(Math.abs(p.rotation) <= 3.0)
+                verify(p.x >= -0.5)
+                verify(p.y >= -0.5)
+                verify(p.x + p.width <= layout.windowRect.width + 0.5)
+                verify(p.y + p.height <= layout.windowRect.height + 0.5)
+            }
+        }
+
+        function test_curvedDirectionSettingsAndAutomaticRoom() {
+            const screen = Qt.rect(0, 0, 1200, 800)
+            const anchor = Qt.rect(600, 740, 40, 40)
+            const base = {
+                dockEdge: 1, count: 8, style: "cards", iconSize: 52,
+                gap: 6, inset: 12, maxItems: 9, maxCurve: 38
+            }
+            const left = StackLayout.curvedLayout(anchor, screen,
+                Object.assign({}, base, { direction: 1 }))
+            const right = StackLayout.curvedLayout(anchor, screen,
+                Object.assign({}, base, { direction: 3 }))
+            const straight = StackLayout.curvedLayout(anchor, screen,
+                Object.assign({}, base, { direction: 2 }))
+            verify(left.valid && right.valid && straight.valid)
+            verify(left.positions[left.positions.length - 1].x < left.positions[0].x)
+            verify(right.positions[right.positions.length - 1].x > right.positions[0].x)
+            for (const p of straight.positions)
+                verify(Math.abs(p.x - straight.positions[0].x) < 0.5)
+
+            const nearLeft = StackLayout.curvedLayout(Qt.rect(80, 740, 40, 40), screen, base)
+            const nearRight = StackLayout.curvedLayout(Qt.rect(1080, 740, 40, 40), screen, base)
+            compare(nearLeft.direction, 1)
+            compare(nearRight.direction, -1)
+        }
+
+        function test_curvedAnchorOrderOnEveryEdge() {
+            const screen = Qt.rect(0, 0, 1200, 800)
+            const bottom = StackLayout.curvedLayout(Qt.rect(580, 740, 40, 40), screen, {
+                dockEdge: 1, count: 8, style: "cards", gap: 6, inset: 12,
+                maxItems: 9, maxCurve: 38, direction: 3
+            })
+            const top = StackLayout.curvedLayout(Qt.rect(580, 20, 40, 40), screen, {
+                dockEdge: 0, count: 8, style: "cards", gap: 6, inset: 12,
+                maxItems: 9, maxCurve: 38, direction: 3
+            })
+            verify(bottom.valid && top.valid)
+            verify(bottom.positions[0].y > bottom.positions[bottom.positions.length - 1].y)
+            verify(top.positions[0].y < top.positions[top.positions.length - 1].y)
+
+            for (const edge of [2, 3]) {
+                const anchor = edge === 2 ? Qt.rect(20, 380, 40, 40) : Qt.rect(1140, 380, 40, 40)
+                const layout = StackLayout.curvedLayout(anchor, screen, {
+                    dockEdge: edge, count: 8, style: "cards", gap: 6, inset: 12,
+                    maxItems: 9, maxCurve: 38, direction: 0
+                })
+                verify(layout.valid)
+                verify(Math.abs(layout.positions[0].y + 26 - layout.anchor.y) < 1)
             }
         }
 
@@ -261,6 +346,29 @@ Item {
             verify(popup.y >= 0)
             verify(popup.x + popup.width <= stage.width + 0.5)
             verify(popup.y + popup.height <= stage.height + 0.5)
+
+            DockSettings.downloadsStackCurvedStyle = 1
+            DockSettings.downloadsStackCurvedDirection = 1
+            popup.refreshLayout()
+            compare(popup.curvedStyle, "classic")
+            compare(popup.curvedResult.style, "classic")
+            compare(popup.curvedResult.direction, -1)
+            verify(popup.curvedSlots.length > 0)
+            verify(popup.curvedSlots[0].more === false)
+            verify(popup.curvedSlots[0].labelWidth > 0)
+
+            DockSettings.downloadsStackCurvedStyle = 0
+            DockSettings.downloadsStackCurvedDirection = 3
+            popup.refreshLayout()
+            compare(popup.curvedStyle, "cards")
+            compare(popup.curvedResult.style, "cards")
+            compare(popup.curvedResult.direction, 1)
+            verify(popup.curvedSlots[0].labelWidth === 0)
+            const moreSlot = popup.curvedSlots[popup.curvedSlots.length - 1]
+            verify(moreSlot.more)
+            popup.activateCurvedSlot(moreSlot)
+            compare(popup.currentMode, "grid")
+
             popup.close()
             tryCompare(popup, "visible", false)
             anchor.destroy()

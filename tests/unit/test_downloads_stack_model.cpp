@@ -297,6 +297,89 @@ TEST_CASE("Downloads stack accepts only browser aggregate progress while tempora
     CHECK_FALSE(model.progressKnown());
 }
 
+TEST_CASE("Downloads stack recognizes Yandex hidden temporary files and their completion", "[downloads-stack]")
+{
+    QTemporaryDir directory;
+    REQUIRE(directory.isValid());
+
+    FakeProgressSource progress;
+    kdockw::DownloadsStackModel model(&progress);
+    QSignalSpy loadingSpy(&model, &kdockw::DownloadsStackModel::loadingChanged);
+    QSignalSpy completionSpy(&model, &kdockw::DownloadsStackModel::downloadCompleted);
+    model.setDirectoryPath(directory.path());
+    waitForInitialScan(model, loadingSpy);
+
+    const QString stale = directory.filePath(QStringLiteral(".ru.yandex.desktop.browser.aBcD12"));
+    writeFile(stale, QByteArrayLiteral("stale"));
+    {
+        QFile staleFile(stale);
+        REQUIRE(staleFile.open(QIODevice::ReadWrite));
+        CHECK(staleFile.setFileTime(QDateTime::currentDateTimeUtc().addDays(-2),
+                                    QFileDevice::FileModificationTime));
+    }
+    QTest::qWait(800);
+    CHECK_FALSE(model.activeDownload());
+
+    const QString temporary = directory.filePath(QStringLiteral(".ru.yandex.desktop.browser.iVfz0z"));
+    const QString finalFile = directory.filePath(QStringLiteral("kdockw-yandex-test.bin"));
+    writeFile(temporary, QByteArrayLiteral("partial"));
+
+    QTRY_VERIFY_WITH_TIMEOUT(model.activeDownload(), 5000);
+    CHECK(model.count() == 0);
+    CHECK(model.activeDownloadCount() == 1);
+    CHECK_FALSE(model.progressKnown());
+
+    progress.entries = {
+        QVariantMap{
+            {QStringLiteral("appId"), QStringLiteral("yandex-browser.desktop")},
+            {QStringLiteral("name"), QStringLiteral("Yandex Browser")},
+            {QStringLiteral("progress"), 64},
+        },
+    };
+    model.refresh();
+    QTRY_VERIFY_WITH_TIMEOUT(model.progressKnown(), 5000);
+    CHECK(model.progress() == Catch::Approx(0.64));
+    CHECK(model.progressSource() == QStringLiteral("Yandex Browser"));
+
+    // The dotted desktop file is also a valid Yandex identity.
+    progress.entries = {
+        QVariantMap{
+            {QStringLiteral("appId"), QStringLiteral("ru.yandex.desktop.browser.desktop")},
+            {QStringLiteral("name"), QStringLiteral("Yandex Browser")},
+            {QStringLiteral("progress"), 55},
+        },
+    };
+    model.refresh();
+    QTRY_VERIFY_WITH_TIMEOUT(model.progressKnown(), 5000);
+    QTRY_COMPARE_WITH_TIMEOUT(model.progress(), 0.55, 5000);
+
+    REQUIRE(QFile::rename(temporary, finalFile));
+    QTRY_COMPARE_WITH_TIMEOUT(model.count(), 1, 5000);
+    QTRY_COMPARE_WITH_TIMEOUT(completionSpy.count(), 1, 5000);
+    CHECK(modelNames(model).constFirst() == QStringLiteral("kdockw-yandex-test.bin"));
+    CHECK_FALSE(model.activeDownload());
+    CHECK_FALSE(model.progressKnown());
+
+    // A hidden temporary file that disappears without a final file is a
+    // cancellation and must not produce a completion animation.
+    const QString cancelled = directory.filePath(QStringLiteral(".ru.yandex.desktop.browser.a1B2c3"));
+    writeFile(cancelled, QByteArrayLiteral("partial"));
+    QTRY_VERIFY_WITH_TIMEOUT(model.activeDownload(), 5000);
+    REQUIRE(QFile::remove(cancelled));
+    QTRY_VERIFY_WITH_TIMEOUT(!model.activeDownload(), 5000);
+    QTest::qWait(400);
+    CHECK(completionSpy.count() == 1);
+
+    // Chromium's localized "Unconfirmed <id>.~" is also opaque.
+    const QString unconfirmed = directory.filePath(QStringLiteral("Unconfirmed 123456.~"));
+    writeFile(unconfirmed, QByteArrayLiteral("partial"));
+    QTRY_VERIFY_WITH_TIMEOUT(model.activeDownload(), 5000);
+    REQUIRE(QFile::rename(unconfirmed, directory.filePath(QStringLiteral("confirmed.zip"))));
+    QTRY_COMPARE_WITH_TIMEOUT(completionSpy.count(), 2, 5000);
+    CHECK(modelNames(model).contains(QStringLiteral("confirmed.zip")));
+    CHECK_FALSE(model.activeDownload());
+}
+
 TEST_CASE("Downloads stack follows a missing and recreated XDG directory", "[downloads-stack]")
 {
     QTemporaryDir parent;

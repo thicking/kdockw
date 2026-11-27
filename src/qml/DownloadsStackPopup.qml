@@ -4,6 +4,7 @@
 import QtQuick
 import QtQuick.Controls as QQC2
 import QtQuick.Layouts
+import QtQuick.Effects
 import org.kde.kirigami as Kirigami
 import com.thicking.kdockw 1.0
 import "BadgeTextColor.js" as BadgeTextColor
@@ -49,6 +50,18 @@ QQC2.Popup {
     property bool verticalDock: DockView.isVertical
     property int dockEdge: DockView.edge
     property real iconSize: DockView.effectiveIconSize
+    readonly property string curvedStyle:
+        DockSettings.downloadsStackCurvedStyle === 1 ? "classic" : "cards"
+    readonly property int curvedDirection: DockSettings.downloadsStackCurvedDirection
+    readonly property real classicIconSize:
+        Math.max(44, Math.min(64, Math.round(iconSize * 1.45)))
+    readonly property real classicLabelFontSize:
+        Math.max(11, Math.min(15, Math.round(classicIconSize * 0.24)))
+    readonly property real classicLabelHeight:
+        Math.max(22, Math.round(classicIconSize * 0.44))
+    readonly property real classicLabelGap:
+        Math.max(6, Math.round(classicIconSize * 0.14))
+    readonly property real classicLabelPadding: 10
 
     width: requestedPopupWidth
     height: requestedPopupHeight
@@ -139,6 +152,12 @@ QQC2.Popup {
 
     FolderStackModel {
         id: folderBrowser
+    }
+
+    TextMetrics {
+        id: classicLabelMetrics
+        font.pixelSize: downloadsPopup.classicLabelFontSize
+        font.weight: Font.DemiBold
     }
 
     function clamp(value, low, high) {
@@ -244,12 +263,30 @@ QQC2.Popup {
         }
 
         if (currentMode === "curved") {
-            const layout = StackLayout.curvedLayout(anchorScreenRect, screen, curvedOptions())
+            const slots = curvedCandidateSlots()
+            let layout = StackLayout.curvedLayout(anchorScreenRect, screen, curvedOptions(slots))
             if (!layout || !layout.valid) {
                 currentMode = "grid"
             } else {
+                let finalSlots = finalCurvedSlots(slots, layout)
+                if (layout.hiddenCount > 0) {
+                    const actualDisplay = i18np("1 more item", "%1 more items", layout.hiddenCount)
+                    const actualMore = makeCurvedMoreSlot(layout.hiddenCount,
+                        curvedStyle === "classic" ? classicLabelWidth(actualDisplay) : 0)
+                    const placeholder = slots[slots.length - 1]
+                    if (actualMore.labelWidth !== placeholder.labelWidth) {
+                        const adjusted = slots.slice()
+                        adjusted[adjusted.length - 1] = actualMore
+                        const adjustedLayout = StackLayout.curvedLayout(
+                            anchorScreenRect, screen, curvedOptions(adjusted))
+                        if (adjustedLayout && adjustedLayout.valid) {
+                            layout = adjustedLayout
+                            finalSlots = finalCurvedSlots(adjusted, layout)
+                        }
+                    }
+                }
                 curvedResult = layout
-                curvedSlots = buildCurvedSlots(layout)
+                curvedSlots = finalSlots
                 fanResult = null
                 fanSlots = []
                 applyFanGeometry(layout.windowRect)
@@ -264,37 +301,93 @@ QQC2.Popup {
         layoutGrid()
     }
 
-    function curvedOptions() {
+    function classicMaxLabelWidth() {
+        const screen = screenRect()
+        return Math.min(240, Math.max(120, screen.width * 0.18))
+    }
+
+    function classicLabelWidth(text) {
+        classicLabelMetrics.text = text || ""
+        return Math.max(44, Math.min(classicMaxLabelWidth(),
+            Math.ceil(classicLabelMetrics.advanceWidth) + classicLabelPadding * 2))
+    }
+
+    function classicLabelSideForLayout() {
+        if (dockEdge === 2)
+            return "right"
+        if (dockEdge === 3)
+            return "left"
+        const screen = screenRect()
+        const center = anchorScreenRect.x + anchorScreenRect.width / 2
+        return (center - screen.x) >= (screen.x + screen.width - center) ? "left" : "right"
+    }
+
+    function makeCurvedMoreSlot(hiddenCount, labelWidth) {
+        return {
+            more: true,
+            row: -1,
+            hiddenCount: hiddenCount,
+            display: i18np("1 more item", "%1 more items", hiddenCount),
+            iconName: "view-grid",
+            isDirectory: false,
+            thumbnailUrl: "",
+            labelWidth: labelWidth
+        }
+    }
+
+    function curvedCandidateSlots() {
+        const classic = curvedStyle === "classic"
+        const limit = Math.min(DownloadsStack.count, 9)
+        const slots = []
+        for (let row = 0; row < limit; ++row) {
+            const data = DownloadsStack.itemData(row)
+            if (!data || data.display === undefined)
+                continue
+            slots.push(Object.assign({}, data, {
+                row: row,
+                more: false,
+                labelWidth: classic ? classicLabelWidth(data.display) : 0
+            }))
+        }
+        // Width upper bound: the actual hidden count is known only after the
+        // vertical fit. A wider placeholder never clips the final row.
+        const placeholder = Math.max(1, DownloadsStack.count - 1)
+        slots.push(makeCurvedMoreSlot(placeholder,
+            classic ? classicLabelWidth(i18np("1 more item", "%1 more items", placeholder)) : 0))
+        return slots
+    }
+
+    function curvedOptions(slots) {
+        const classic = curvedStyle === "classic"
+        const rowWidths = slots.map(slot => classic
+            ? classicIconSize + classicLabelGap + slot.labelWidth : 224)
+        const moreSlot = slots[slots.length - 1]
+        const moreWidth = classic
+            ? classicIconSize + classicLabelGap + moreSlot.labelWidth : 224
         return ({
             dockEdge: dockEdge,
             count: DownloadsStack.count,
+            style: curvedStyle,
+            direction: curvedDirection,
+            iconSize: classicIconSize,
+            labelSide: classicLabelSideForLayout(),
+            rowWidths: rowWidths,
+            moreWidth: moreWidth,
+            rowHeight: classic ? classicIconSize : 52,
+            gap: classic ? Math.max(6, Math.round(classicIconSize * 0.14)) : 6,
             itemWidth: 224,
             itemHeight: 52,
-            gap: 6,
             inset: screenInset,
             maxItems: 9,
             maxCurve: 38
         })
     }
 
-    function buildCurvedSlots(layout) {
-        const slots = []
-        for (let row = 0; row < layout.visibleCount; ++row) {
-            const data = DownloadsStack.itemData(row)
-            if (!data || data.display === undefined)
-                continue
-            slots.push(Object.assign({}, data, { row: row, more: false }))
-        }
+    function finalCurvedSlots(candidates, layout) {
+        const slots = candidates.slice(0, layout.visibleCount)
         if (layout.hiddenCount > 0) {
-            slots.push({
-                more: true,
-                row: -1,
-                hiddenCount: layout.hiddenCount,
-                display: i18np("1 more item", "%1 more items", layout.hiddenCount),
-                iconName: "view-grid",
-                isDirectory: false,
-                thumbnailUrl: ""
-            })
+            const more = candidates[candidates.length - 1]
+            slots.push(makeCurvedMoreSlot(layout.hiddenCount, more ? more.labelWidth : 0))
         }
         return slots
     }
@@ -583,6 +676,14 @@ QQC2.Popup {
         target: DockSettings
         function onDownloadsStackModeChanged() {
             if (downloadsPopup.visible && downloadsPopup.modeOverride.length === 0)
+                downloadsPopup.refreshLayout()
+        }
+        function onDownloadsStackCurvedStyleChanged() {
+            if (downloadsPopup.visible && downloadsPopup.currentMode === "curved")
+                downloadsPopup.refreshLayout()
+        }
+        function onDownloadsStackCurvedDirectionChanged() {
+            if (downloadsPopup.visible && downloadsPopup.currentMode === "curved")
                 downloadsPopup.refreshLayout()
         }
     }
@@ -933,15 +1034,23 @@ QQC2.Popup {
                     required property int index
 
                     readonly property bool moreSlot: !!modelData.more
+                    readonly property bool classic: downloadsPopup.curvedStyle === "classic"
                     readonly property bool hovered: curvedMouse.containsMouse
-                    readonly property point targetPosition:
+                    readonly property bool labelLeft: downloadsPopup.classicLabelSideForLayout() === "left"
+                    readonly property var rowPosition:
                         downloadsPopup.curvedResult && downloadsPopup.curvedResult.positions[index]
-                            ? downloadsPopup.curvedResult.positions[index] : Qt.point(0, 0)
+                            ? downloadsPopup.curvedResult.positions[index] : null
+                    readonly property point targetPosition:
+                        rowPosition ? Qt.point(rowPosition.x, rowPosition.y) : Qt.point(0, 0)
 
-                    width: 224
-                    height: 52
+                    width: rowPosition ? rowPosition.width
+                        : (classic ? downloadsPopup.classicIconSize + downloadsPopup.classicLabelGap + 120 : 224)
+                    height: rowPosition ? rowPosition.height
+                        : (classic ? downloadsPopup.classicIconSize : 52)
                     x: targetPosition.x
                     y: targetPosition.y
+                    rotation: classic && rowPosition ? rowPosition.rotation : 0
+                    transformOrigin: Item.Center
                     z: hovered ? 20 : 1
                     opacity: revealProgress
                     Accessible.role: Accessible.Button
@@ -964,13 +1073,13 @@ QQC2.Popup {
 
                     SequentialAnimation {
                         id: curvedRevealAnimation
-                        PauseAnimation { duration: curvedRow.index * 24 }
+                        PauseAnimation { duration: curvedRow.index * 26 }
                         NumberAnimation {
                             target: curvedRow
                             property: "revealProgress"
                             from: 0
                             to: 1
-                            duration: 210
+                            duration: 240
                             easing.type: Easing.OutCubic
                         }
                     }
@@ -999,70 +1108,170 @@ QQC2.Popup {
                             : (curvedRow.modelData.thumbnailUrl
                                 || ("image://icon/" + encodeURIComponent(curvedRow.modelData.iconName
                                     || "application-octet-stream")))
-                        Drag.hotSpot: Qt.point(32, 26)
+                        Drag.hotSpot: Qt.point(
+                            curvedRow.classic ? downloadsPopup.classicIconSize / 2 : 32,
+                            curvedRow.height / 2)
                     }
 
-                    Kirigami.ShadowedRectangle {
-                        anchors.fill: parent
-                        radius: 12
-                        color: curvedRow.hovered ? downloadsPopup.hoverSurfaceColor
-                            : downloadsPopup.surfaceColor
-                        border.width: 1
-                        border.color: curvedRow.hovered ? downloadsPopup.selectedBorderColor
-                            : downloadsPopup.outlineColor
-                        shadow.size: curvedRow.hovered ? 12 : 6
-                        shadow.color: Qt.alpha(Qt.black, 0.25)
-                        shadow.yOffset: 2
-                    }
-
+                    // Cards: the accepted compact card with icon and name.
                     Item {
-                        id: curvedThumbFrame
-                        anchors.left: parent.left
-                        anchors.leftMargin: 8
-                        anchors.verticalCenter: parent.verticalCenter
-                        width: 36
-                        height: 36
+                        id: cardsVisual
+                        anchors.fill: parent
+                        visible: !curvedRow.classic
 
-                        Image {
-                            id: curvedThumbnail
+                        Kirigami.ShadowedRectangle {
                             anchors.fill: parent
-                            source: curvedRow.modelData.thumbnailUrl || ""
-                            sourceSize: Qt.size(Math.ceil(width * Screen.devicePixelRatio),
-                                                Math.ceil(height * Screen.devicePixelRatio))
-                            fillMode: Image.PreserveAspectCrop
-                            asynchronous: true
-                            cache: true
-                            smooth: true
-                            visible: status === Image.Ready
+                            radius: 12
+                            color: curvedRow.hovered ? downloadsPopup.hoverSurfaceColor
+                                : downloadsPopup.surfaceColor
+                            border.width: 1
+                            border.color: curvedRow.hovered ? downloadsPopup.selectedBorderColor
+                                : downloadsPopup.outlineColor
+                            shadow.size: curvedRow.hovered ? 12 : 6
+                            shadow.color: Qt.alpha(Qt.black, 0.25)
+                            shadow.yOffset: 2
                         }
 
-                        Kirigami.Icon {
-                            anchors.centerIn: parent
-                            width: 28
-                            height: 28
-                            visible: curvedThumbnail.status !== Image.Ready
-                            source: curvedRow.moreSlot ? "view-grid"
-                                : (curvedRow.modelData.iconName
-                                    || (curvedRow.modelData.isDirectory ? "inode-directory" : "application-octet-stream"))
-                            fallback: curvedRow.modelData.isDirectory ? "folder" : "application-octet-stream"
-                            color: downloadsPopup.foregroundColor
-                            Accessible.ignored: true
+                        Item {
+                            id: curvedThumbFrame
+                            anchors.left: parent.left
+                            anchors.leftMargin: 8
+                            anchors.verticalCenter: parent.verticalCenter
+                            width: 36
+                            height: 36
+
+                            Image {
+                                id: curvedThumbnail
+                                anchors.fill: parent
+                                source: curvedRow.modelData.thumbnailUrl || ""
+                                sourceSize: Qt.size(Math.ceil(width * Screen.devicePixelRatio),
+                                                    Math.ceil(height * Screen.devicePixelRatio))
+                                fillMode: Image.PreserveAspectCrop
+                                asynchronous: true
+                                cache: true
+                                smooth: true
+                                visible: status === Image.Ready
+                            }
+
+                            Kirigami.Icon {
+                                anchors.centerIn: parent
+                                width: 28
+                                height: 28
+                                visible: curvedThumbnail.status !== Image.Ready
+                                source: curvedRow.moreSlot ? "view-grid"
+                                    : (curvedRow.modelData.iconName
+                                        || (curvedRow.modelData.isDirectory ? "inode-directory" : "application-octet-stream"))
+                                fallback: curvedRow.modelData.isDirectory ? "folder" : "application-octet-stream"
+                                color: downloadsPopup.foregroundColor
+                                Accessible.ignored: true
+                            }
+                        }
+
+                        QQC2.Label {
+                            anchors.left: curvedThumbFrame.right
+                            anchors.leftMargin: 8
+                            anchors.right: parent.right
+                            anchors.rightMargin: 10
+                            anchors.verticalCenter: parent.verticalCenter
+                            text: curvedRow.modelData.display || ""
+                            color: curvedRow.hovered ? downloadsPopup.hoverForegroundColor
+                                : downloadsPopup.foregroundColor
+                            font.pixelSize: Math.max(10, Math.round(Kirigami.Units.gridUnit * 0.64))
+                            font.weight: Font.DemiBold
+                            elide: Text.ElideRight
+                            wrapMode: Text.NoWrap
                         }
                     }
 
-                    QQC2.Label {
-                        anchors.left: curvedThumbFrame.right
-                        anchors.leftMargin: 8
-                        anchors.right: parent.right
-                        anchors.rightMargin: 10
-                        anchors.verticalCenter: parent.verticalCenter
-                        text: curvedRow.modelData.display || ""
-                        color: curvedRow.hovered ? downloadsPopup.hoverForegroundColor
-                            : downloadsPopup.foregroundColor
-                        font.pixelSize: Math.max(10, Math.round(Kirigami.Units.gridUnit * 0.64))
-                        font.weight: Font.DemiBold
-                        elide: Text.ElideRight
-                        wrapMode: Text.NoWrap
+                    // Classic: a large standalone icon and a compact,
+                    // variable-width name pill, close to the macOS stack.
+                    Item {
+                        id: classicVisual
+                        anchors.fill: parent
+                        visible: curvedRow.classic
+
+                        MultiEffect {
+                            source: classicIconFrame
+                            anchors.fill: classicIconFrame
+                            z: -1
+                            shadowEnabled: true
+                            shadowColor: "#000000"
+                            shadowBlur: 0.38
+                            shadowVerticalOffset: 2
+                            shadowOpacity: 0.5
+                            autoPaddingEnabled: true
+                        }
+
+                        Item {
+                            id: classicIconFrame
+                            objectName: "downloadsStackCurvedIcon"
+                            x: curvedRow.labelLeft ? parent.width - width : 0
+                            y: (parent.height - height) / 2
+                            width: downloadsPopup.classicIconSize
+                            height: width
+                            scale: curvedRow.hovered ? 1.035 : 1
+                            Behavior on scale { NumberAnimation { duration: 90 } }
+
+                            Image {
+                                id: classicThumbnail
+                                anchors.fill: parent
+                                source: curvedRow.modelData.thumbnailUrl || ""
+                                sourceSize: Qt.size(
+                                    Math.ceil(width * 2 * Screen.devicePixelRatio),
+                                    Math.ceil(height * 2 * Screen.devicePixelRatio))
+                                fillMode: Image.PreserveAspectCrop
+                                asynchronous: true
+                                cache: true
+                                smooth: true
+                                visible: status === Image.Ready
+                            }
+
+                            Kirigami.Icon {
+                                anchors.fill: parent
+                                visible: classicThumbnail.status !== Image.Ready
+                                source: curvedRow.moreSlot ? "view-grid"
+                                    : (curvedRow.modelData.iconName
+                                        || (curvedRow.modelData.isDirectory ? "inode-directory" : "application-octet-stream"))
+                                fallback: curvedRow.modelData.isDirectory ? "folder" : "application-octet-stream"
+                                color: downloadsPopup.foregroundColor
+                                Accessible.ignored: true
+                            }
+                        }
+
+                        Kirigami.ShadowedRectangle {
+                            id: classicLabelPill
+                            objectName: "downloadsStackCurvedLabel"
+                            x: curvedRow.labelLeft ? 0
+                                : downloadsPopup.classicIconSize + downloadsPopup.classicLabelGap
+                            y: (parent.height - height) / 2
+                            width: Math.max(1, parent.width - downloadsPopup.classicIconSize
+                                - downloadsPopup.classicLabelGap)
+                            height: downloadsPopup.classicLabelHeight
+                            radius: height / 2
+                            color: curvedRow.hovered ? downloadsPopup.hoverSurfaceColor
+                                : downloadsPopup.surfaceColor
+                            border.width: 1
+                            border.color: curvedRow.hovered ? downloadsPopup.selectedBorderColor
+                                : downloadsPopup.outlineColor
+                            shadow.size: curvedRow.hovered ? 6 : 4
+                            shadow.color: Qt.alpha(Qt.black, 0.22)
+                            shadow.yOffset: 1
+
+                            QQC2.Label {
+                                anchors.fill: parent
+                                anchors.leftMargin: downloadsPopup.classicLabelPadding
+                                anchors.rightMargin: downloadsPopup.classicLabelPadding
+                                text: curvedRow.modelData.display || ""
+                                color: curvedRow.hovered ? downloadsPopup.hoverForegroundColor
+                                    : downloadsPopup.foregroundColor
+                                font.pixelSize: downloadsPopup.classicLabelFontSize
+                                font.weight: Font.DemiBold
+                                horizontalAlignment: Text.AlignHCenter
+                                verticalAlignment: Text.AlignVCenter
+                                elide: Text.ElideRight
+                                wrapMode: Text.NoWrap
+                            }
+                        }
                     }
 
                     QQC2.ToolTip {

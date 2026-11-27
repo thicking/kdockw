@@ -734,6 +734,18 @@
       <min>0</min>
       <max>2</max>
     </entry>
+    <entry name="DownloadsStackCurvedStyle" type="Int">
+      <label>Downloads Stack Curved appearance (0=Cards, 1=Classic)</label>
+      <default>0</default>
+      <min>0</min>
+      <max>1</max>
+    </entry>
+    <entry name="DownloadsStackCurvedDirection" type="Int">
+      <label>Downloads Stack Curved direction (0=Automatic, 1=Left, 2=Straight, 3=Right)</label>
+      <default>0</default>
+      <min>0</min>
+      <max>3</max>
+    </entry>
     <entry name="DownloadsStackCustomIconName" type="String">
       <label>Downloads Stack custom theme icon name</label>
       <default></default>

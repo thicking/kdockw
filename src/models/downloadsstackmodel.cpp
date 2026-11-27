@@ -19,6 +19,7 @@
 #include <QFileInfo>
 #include <QLoggingCategory>
 #include <QMimeType>
+#include <QRegularExpression>
 #include <QStandardPaths>
 #include <QUrlQuery>
 
@@ -37,6 +38,9 @@ constexpr qint64 kScanBatchBudgetMs = 8;
 constexpr int kMaxVisibleItems = 800;
 constexpr int kMaxScannedEntries = 20000;
 constexpr int kWatchFallbackIntervalMs = 12000;
+// A hidden Yandex temp file is only activity while it is being written. Old
+// interrupted temp files must not leave the progress indicator active forever.
+constexpr qint64 kHiddenTemporaryFreshnessSeconds = 3600;
 
 struct BrowserProgress {
     QString appId;
@@ -54,6 +58,7 @@ QStringList temporarySuffixes()
         QStringLiteral(".opdownload"),
         QStringLiteral(".aria2"),
         QStringLiteral(".!ut"),
+        QStringLiteral(".~"),
     };
 }
 
@@ -61,6 +66,7 @@ bool isKnownBrowser(const QString &appId)
 {
     static const QStringList markers{
         QStringLiteral("yandex-browser"),
+        QStringLiteral("ru.yandex.desktop.browser"),
         QStringLiteral("firefox"),
         QStringLiteral("chromium"),
         QStringLiteral("google-chrome"),
@@ -78,9 +84,31 @@ bool isKnownBrowser(const QString &appId)
     });
 }
 
-bool isPreviewableMimeType(const QString &mimeType)
+bool isHiddenBrowserTemporary(const QString &name)
 {
-    if (mimeType.isEmpty() || mimeType == QLatin1String("inode/directory")) {
+    if (!name.startsWith(QLatin1Char('.'))) {
+        return false;
+    }
+    // Yandex Browser writes ".<desktop-file-base>.<6 random chars>" in the
+    // destination directory and renames it to the final name on completion.
+    // The desktop base does not contain a download suffix, so the suffix list
+    // alone cannot recognize this activity.
+    static const QRegularExpression pattern(QStringLiteral(R"(^\.(?<app>[A-Za-z0-9._-]+)\.[A-Za-z0-9]{6}$)"),
+                                            QRegularExpression::CaseInsensitiveOption);
+    const QRegularExpressionMatch match = pattern.match(name);
+    return match.hasMatch() && isKnownBrowser(match.captured(QStringLiteral("app")));
+}
+
+bool isOpaqueBrowserTemporary(const QString &name)
+{
+    // Chromium's localized "Unconfirmed <id>.~" file also hides the final
+    // name until the download is confirmed and renamed.
+    return isHiddenBrowserTemporary(name)
+        || name.endsWith(QLatin1String(".~"), Qt::CaseInsensitive);
+}
+
+bool isPreviewableMimeType(const QString &mimeType)
+{    if (mimeType.isEmpty() || mimeType == QLatin1String("inode/directory")) {
         return false;
     }
     static const QStringList supported = KIO::PreviewJob::supportedMimeTypes();
@@ -532,7 +560,14 @@ void DownloadsStackModel::processScanBatch()
         ++processed;
         const QFileInfo info(path);
         const QString name = info.fileName();
-        const bool temporary = isTemporaryDownload(name);
+        bool temporary = isTemporaryDownload(name);
+        if (temporary && isOpaqueBrowserTemporary(name)) {
+            const qint64 age = info.lastModified().toUTC()
+                .secsTo(QDateTime::currentDateTimeUtc());
+            if (age > kHiddenTemporaryFreshnessSeconds) {
+                temporary = false;
+            }
+        }
         if (temporary) {
             m_scanTemporaryFiles.insert(name);
             const QString finalName = finalNameForTemporary(name);
@@ -672,6 +707,33 @@ void DownloadsStackModel::finishScan()
             if (!m_announcedCompletions.contains(finalName)) {
                 m_announcedCompletions.insert(finalName);
                 completedFiles.append(finalName);
+            }
+        }
+
+        // Yandex's hidden temporary name does not encode the final filename.
+        // Its disappearance together with a newly appeared stable file is the
+        // rename that completes the download. A disappearance without a new
+        // file stays a cancellation.
+        bool hiddenTemporaryDisappeared = false;
+        for (const QString &temporaryName : m_previousTemporaryFiles) {
+            if (!currentTemporaryFiles.contains(temporaryName)
+                && isOpaqueBrowserTemporary(temporaryName)) {
+                hiddenTemporaryDisappeared = true;
+                break;
+            }
+        }
+        if (hiddenTemporaryDisappeared) {
+            for (const QString &name : currentStableNames) {
+                if (name.startsWith(QLatin1Char('.'))
+                    || m_previousStableFiles.contains(name)
+                    || m_announcedCompletions.contains(name)) {
+                    continue;
+                }
+                const auto item = currentItems.constFind(name);
+                if (item != currentItems.cend() && !item->isDirectory) {
+                    m_announcedCompletions.insert(name);
+                    completedFiles.append(name);
+                }
             }
         }
     }
@@ -968,6 +1030,9 @@ bool DownloadsStackModel::itemsEqual(const QVector<Item> &left, const QVector<It
 
 bool DownloadsStackModel::isTemporaryDownload(const QString &name)
 {
+    if (isHiddenBrowserTemporary(name)) {
+        return true;
+    }
     const QStringList suffixes = temporarySuffixes();
     return std::any_of(suffixes.cbegin(), suffixes.cend(), [&name](const QString &suffix) {
         return name.endsWith(suffix, Qt::CaseInsensitive);

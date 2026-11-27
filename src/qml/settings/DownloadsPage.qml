@@ -51,6 +51,26 @@ SettingsPage {
             currentIndex: DockSettings.downloadsStackMode
             onActivated: index => DockSettings.downloadsStackMode = index
         }
+        FormCard.FormComboBoxDelegate {
+            objectName: "downloadsStackCurvedStyle"
+            visible: DockSettings.downloadsStackMode === 3
+            text: i18n("Curved style")
+            description: i18n("Classic shows large icons with compact name labels. Cards keep the compact card layout.")
+            displayMode: FormCard.FormComboBoxDelegate.ComboBox
+            model: [i18n("Cards"), i18n("Classic")]
+            currentIndex: DockSettings.downloadsStackCurvedStyle
+            onActivated: index => DockSettings.downloadsStackCurvedStyle = index
+        }
+        FormCard.FormComboBoxDelegate {
+            objectName: "downloadsStackCurvedDirection"
+            visible: DockSettings.downloadsStackMode === 3
+            text: i18n("Curved direction")
+            description: i18n("Automatic bends toward the side with more room. Straight keeps the column vertical.")
+            displayMode: FormCard.FormComboBoxDelegate.ComboBox
+            model: [i18n("Automatic"), i18n("Left"), i18n("Straight"), i18n("Right")]
+            currentIndex: DockSettings.downloadsStackCurvedDirection
+            onActivated: index => DockSettings.downloadsStackCurvedDirection = index
+        }
         FormCard.FormDelegateSeparator {}
         FormCard.FormComboBoxDelegate {
             objectName: "downloadsStackIconStyle"

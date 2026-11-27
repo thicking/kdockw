@@ -2560,3 +2560,27 @@ msgstr "Одна стопка загрузок следует папке заг�
 #: src/qml/DockItem.qml
 msgid "Downloading %1%"
 msgstr "Загрузка %1%"
+
+#: src/qml/settings/DownloadsPage.qml
+msgid "Curved style"
+msgstr "Оформление изогнутого столбика"
+
+#: src/qml/settings/DownloadsPage.qml
+msgid "Classic shows large icons with compact name labels. Cards keep the compact card layout."
+msgstr "«Классический» показывает крупные значки с компактными подписями. «Карточки» сохраняют компактный вид с карточками."
+
+#: src/qml/settings/DownloadsPage.qml
+msgid "Cards"
+msgstr "Карточки"
+
+#: src/qml/settings/DownloadsPage.qml
+msgid "Curved direction"
+msgstr "Направление изгиба"
+
+#: src/qml/settings/DownloadsPage.qml
+msgid "Automatic bends toward the side with more room. Straight keeps the column vertical."
+msgstr "«Автоматически» изгибает столбик в сторону с большим свободным местом. «Прямо» оставляет столбик вертикальным."
+
+#: src/qml/settings/DownloadsPage.qml
+msgid "Straight"
+msgstr "Прямо"

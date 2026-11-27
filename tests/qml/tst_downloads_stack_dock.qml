@@ -98,6 +98,20 @@ Item {
             verify(popup.gridColumns >= 3)
             popup.close()
             tryCompare(popup, "visible", false)
+
+            DockSettings.downloadsStackMode = 3
+            DockSettings.downloadsStackCurvedStyle = 1
+            DockSettings.downloadsStackCurvedDirection = 3
+            item.openDownloadsStack()
+            tryCompare(popup, "visible", true)
+            compare(popup.currentMode, "curved")
+            compare(popup.curvedStyle, "classic")
+            compare(popup.curvedResult.style, "classic")
+            compare(popup.curvedResult.direction, 1)
+            verify(popup.curvedSlots.length >= 1)
+            compare(popup.curvedSlots[0].row, 0)
+            popup.close()
+            tryCompare(popup, "visible", false)
         }
     }
 }

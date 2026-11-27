@@ -145,6 +145,8 @@ TEST_CASE("Downloads Stack settings use the existing widget configuration", "[se
     settings.load();
     CHECK(settings.downloadsStackMode() == 0);
     CHECK(settings.downloadsStackIconStyle() == 1);
+    CHECK(settings.downloadsStackCurvedStyle() == 0);
+    CHECK(settings.downloadsStackCurvedDirection() == 0);
     CHECK(settings.downloadsStackSortMode() == 0);
     CHECK(settings.downloadsStackShowProgress());
     CHECK(settings.downloadsStackCompletionAnimation());
@@ -152,6 +154,8 @@ TEST_CASE("Downloads Stack settings use the existing widget configuration", "[se
 
     settings.setDownloadsStackMode(3);
     settings.setDownloadsStackIconStyle(2);
+    settings.setDownloadsStackCurvedStyle(1);
+    settings.setDownloadsStackCurvedDirection(3);
     settings.setDownloadsStackCustomIconName(QStringLiteral("folder-download"));
     settings.setDownloadsStackCustomIconPath(QStringLiteral("file:///tmp/custom-downloads-icon.png"));
     settings.setDownloadsStackSortMode(3);
@@ -165,6 +169,8 @@ TEST_CASE("Downloads Stack settings use the existing widget configuration", "[se
     restarted.load();
     CHECK(restarted.downloadsStackMode() == 3);
     CHECK(restarted.downloadsStackIconStyle() == 2);
+    CHECK(restarted.downloadsStackCurvedStyle() == 1);
+    CHECK(restarted.downloadsStackCurvedDirection() == 3);
     CHECK(restarted.downloadsStackCustomIconName() == QStringLiteral("folder-download"));
     CHECK(restarted.downloadsStackCustomIconPath() == QStringLiteral("file:///tmp/custom-downloads-icon.png"));
     CHECK(restarted.downloadsStackSortMode() == 3);
