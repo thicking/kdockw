@@ -24,6 +24,7 @@ carried forward from the Krema-based development period.
 
 ### Fixed
 
+- Fixed a brief wrong icon on a neighbouring running app after a pinned folder was removed from the dock.
 - Downloads Stack now shows real Yandex Browser download progress. Yandex hides its temporary file behind a name such as `.ru.yandex.desktop.browser.iVfz0z` instead of `.crdownload`; the widget now recognizes that form, Chromium's opaque `.~` file, and ignores stale interrupted files so the indicator cannot remain active forever.
 - Kept the vertical dock's top and bottom spacing symmetrical after automatic sizing and prevented the last icon from being clipped when the available screen area is shorter than the full display.
 - Downloads Stack folder icons now follow the active system icon theme, and the Folder and Custom icon styles match the size of other dock icons on every dock edge, with automatic sizing, and during magnification.

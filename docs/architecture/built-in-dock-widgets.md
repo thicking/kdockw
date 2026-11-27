@@ -17,7 +17,9 @@ extensions can share the persisted item and presentation path.
   load an executable or QML component.
 - `DockPresentationModel` merges TaskManager rows with saved descriptors. A
   widget row has no task index. Start/center/end slot rank is stable, and the
-  relative order within each slot follows the saved model order.
+  relative order within each slot follows the saved model order. The
+  visible/overflow proxy contract is documented in
+  [dock-row-models.md](dock-row-models.md).
 - `DockItem` renders separators and spacers inside the existing dock surface.
   A separator is a visible theme-derived line perpendicular to the dock's
   primary axis; its line length follows the saved slot extent with clear
