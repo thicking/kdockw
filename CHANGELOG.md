@@ -17,6 +17,7 @@ carried forward from the Krema-based development period.
 - Added Folder, thumbnail-Stack, and Custom icon appearances, Automatic/Fan/Grid/Curved display modes, and individual Downloads Stack settings under Settings → Downloads Stack. A Custom icon can use a system theme icon or a local image.
 - Added two Curved appearances: Cards keeps the compact card layout, while Classic shows large file icons with variable-width name labels on a macOS-style radial arc. Added Automatic, Left, Straight, and Right bend directions, with the newest downloads nearest the dock icon and the remaining-items action at the far end. Classic labels can now be placed Automatically, on the Left, or on the Right independently of the bend direction.
 - Added an honest, visible download indicator: temporary browser files show a progress ring and percentage badge on the dock icon, and a percentage appears only when a known browser reports aggregate progress. Discover updates and ordinary file copies are never counted as downloads. A short bounce marks a reliably detected completion and does not repeat for the same file.
+- Added a Trash widget. It shows a full or empty trash can, moves files dropped on it to the trash, opens the trash on click, and offers Empty Trash with confirmation in its right-click menu.
 
 ### Improved
 
