@@ -8,18 +8,21 @@ is not `done`. No push, merge, tag, or release was performed.
 The Downloads Stack is a built-in KDockW widget for the XDG Downloads
 directory. It implements:
 
-- Folder and thumbnail-Stack icon appearances.
-- Automatic, Fan, and Grid popup modes, with the mode and appearance saved in
-  the existing widget configuration.
+- Folder, thumbnail-Stack, and Custom icon appearances. Custom accepts a
+  theme icon or a local image and falls back to the active theme folder icon.
+- Automatic, Fan, Grid, and Curved popup modes, with the mode and appearance
+  saved in the existing widget configuration.
 - Added/name/modified/type sorting with a documented creation-time fallback.
 - Full-name tooltips, two-line grid labels, scrolling, keyboard navigation,
   context menus, opening files, reveal-in-file-manager, and file drag-out.
 - In-popup navigation into nested folders through the existing
   `FolderStackModel`, with a back button and an “open this folder” action.
-- Screen-bounded Fan geometry on all four dock edges and Grid geometry clamped
-  to the assigned screen.
-- A vertical indeterminate or reported progress indicator and a one-shot
-  completion bounce.
+- Screen-bounded Fan and Curved geometry on all four dock edges and Grid
+  geometry clamped to the assigned screen.
+- A visible progress ring and percentage badge on the dock icon, plus the
+  matching Fan/Grid popup state and a one-shot completion bounce.
+- Theme-aware folder icons from `KIO::iconNameForUrl`, with dock-size
+  matching for Folder and Custom artwork.
 - One shared popup instance so the widget remains usable from Overflow Stack.
 
 Architecture and API notes:
@@ -31,8 +34,8 @@ Architecture and API notes:
 
 | Source | Used | Scope |
 | --- | --- | --- |
-| Temporary browser files (`.crdownload`, `.part`, `.partial`, `.download`, `.opdownload`, `.aria2`, `.!ut`) | Activity signal only | Shows an indeterminate indicator; never a percentage |
-| Unity LauncherEntry `progress` from a known browser | Yes, while a temporary marker exists | Aggregate browser download activity; labelled with the browser name |
+| Temporary browser files (`.crdownload`, `.part`, `.partial`, `.download`, `.opdownload`, `.aria2`, `.!ut`) | Activity signal only | Animated progress ring and “…” badge; never a percentage |
+| Unity LauncherEntry `progress` from a known browser | Yes, while a temporary marker exists | Filled progress ring, percentage badge, and aggregate browser label |
 | Unity LauncherEntry from Discover, Dolphin, or another app | No | Not a browser download |
 | KIO JobViewServer | No | Reviewed; exposes percent/destination but no operation class that distinguishes a browser download from an arbitrary copy |
 | File size or browser history | No | Never used to synthesize a percentage |
@@ -52,10 +55,12 @@ it changes.
 
 Stored in `kdockwrc` under `[DownloadsStack]`:
 
-- `DownloadsStackMode` — Automatic / Fan / Grid.
-- `DownloadsStackIconStyle` — Folder / Stack.
+- `DownloadsStackMode` — Automatic / Fan / Grid / Curved.
+- `DownloadsStackIconStyle` — Folder / Stack / Custom.
+- `DownloadsStackCustomIconName` — selected theme icon for Custom.
+- `DownloadsStackCustomIconPath` — selected local image for Custom.
 - `DownloadsStackSortMode` — Added / Name / Modified / Type.
-- `DownloadsStackShowProgress` — show/hide the vertical progress indicator.
+- `DownloadsStackShowProgress` — show the icon progress ring, percentage badge, and the Fan/Grid popup progress.
 - `DownloadsStackCompletionAnimation` — enable/disable the completion bounce.
 - `DownloadsStackWidgetConfigured` — one-time seed marker, equivalent to the
   existing Media Player marker.
@@ -69,26 +74,32 @@ All new user-visible strings added by this task have Russian translations in
 ### Production Release
 
 - Build: `build/v080-production-release`, Release, `KDOCKW_DIAGNOSTIC_BUILD=OFF`.
-- Full CTest: **271/271 passed** on 2026-11-27.
+- Full CTest: **272/272 passed** on 2026-11-27 after the final Curved-column,
+  Custom icon, themed-folder, sizing, and progress-ring changes.
 - New targeted tests:
   - `[downloads-stack]` 7 cases: listing/empty/live changes, sorting,
     completion/cancellation/dedup, progress filtering, missing/recreated
-    directory.
+    directory, and themed folder icon names.
   - `Downloads Stack widget is a unique persisted entry and remains
     magnifiable`.
-  - `Downloads Stack settings use the existing widget configuration`.
-  - `qml_tst_downloads_stack`: Fan/Grid/Automatic selection, four-edge fan and
-    grid geometry, visible-count capping, icon styles, completion animation
-    trigger, folder navigation.
+  - `Downloads Stack settings use the existing widget configuration`,
+    including Curved mode and both Custom icon fields.
+  - `qml_tst_downloads_stack`: Fan/Grid/Curved/Automatic selection, four-edge
+    Fan/Grid/Curved geometry, visible-count capping, icon styles, Custom icon
+    sources, progress ring/badge text, completion animation trigger, folder
+    navigation.
   - `qml_tst_downloads_stack_dock`: real `main.qml` delegate, shared popup,
-    Fan/Grid switch, and activation routing.
-  - `Every settings page loads without QML warnings` (now 14 pages) and
+    Fan/Grid/Curved switch, and activation routing.
+  - `qml_tst_downloads_stack_settings`: the Settings page exposes four modes,
+    three icon styles, and the Custom theme/image/reset controls.
+  - `Every settings page loads without QML warnings` (14 pages) and
     `Changing any single setting persists it across a restart`.
 
 ### Diagnostic Release
 
 - Build: `build/v080-diagnostic-release`, Release, `KDOCKW_DIAGNOSTIC_BUILD=ON`.
-- Full CTest: **275/275 passed** on 2026-11-27 after the final source edits.
+- Full CTest: **276/276 passed** on 2026-11-27 after the final Curved-column
+  layout change.
 - Diagnostic-only downloads directory override:
   `KDOCKW_DIAGNOSTIC_DOWNLOADS_DIR` (ignored by production builds). It is
   consumed and cached before child processes are launched.
@@ -98,28 +109,36 @@ All new user-visible strings added by this task have Russian translations in
 - Distro E2E is not required for this development candidate; it remains a
   release gate.
 - Multi-monitor hot-plug, fractional scaling, manual owner acceptance, and a
-  real Yandex Browser download are manual checks below.
+  real Yandex Browser download in the owner's normal profile are manual checks
+  below. The controlled Yandex Browser check used an isolated test profile and
+  CDP; it is not a substitute for the owner's session.
 
 ## Diagnostic candidate
 
-- Implementation commit: `9d6ef5b` (`feat(dock): add Downloads Stack widget`).
+- Implementation commits: `9d6ef5b` (`feat(dock): add Downloads Stack widget`)
+  and `48f7ab7` (`feat(dock): complete Downloads Stack modes and icons`).
 - Stage: `build/v080-diagnostic-release/stage/bin/kdockw`.
 - Version: `0.8.0-dev`.
-- GNU Build ID: `72738f433dff17383afd92082ce3bce594048764`.
+- GNU Build ID: `69a832f3d1cc3fa9d0ee717945a9d9f896598b9e`.
 - The launcher verified source/stage Build ID equality and the staged Russian
   catalog against the current build before starting the candidate.
 - Profile: `downloads-stack-review`.
-- Settings: Fan mode, Stack icon style, newest-first sorting, progress and
-  completion animation enabled; the widget is placed in the start slot.
+- Settings: Curved mode, Custom icon style with the theme `folder-download`
+  icon (no external image), newest-first sorting, progress and completion
+  animation enabled; the widget is placed in the center slot.
 - Screenshot fixture: `/tmp/opencode/downloads-stack-demo` (created only for
   automated visual review; the owner's real Downloads directory was not
   modified).
-- The fixture contains images, PDF, OGG, ZIP, SVG, text files, a nested folder,
-  an active `.part` marker, and a generated completion file.
-- A synthetic Unity LauncherEntry signal from a short-lived private bus name
-  was used to verify the aggregate 42% / 37% header and icon state. This is an
-  API-path check, not a claim that every browser reports correctly. Real
-  Yandex Browser verification remains an owner step.
+- The fixture contains images, PDF, OGG, ZIP, SVG, text files, and a nested
+  folder. Progress was checked with a temporary `.part` marker and a synthetic
+  Unity LauncherEntry signal at 64%; both were removed after the check.
+- This is an API-path check, not a claim that every browser reports correctly.
+  Real Yandex Browser verification in the owner's session remains an owner
+  step.
+- A final-build completion check with a temporary `completion-test.part`
+  marker replaced by `completion-test` logged `Detected completed download`,
+  cleared the icon progress state, and triggered the completion animation.
+  The fixture file was removed afterwards.
 
 The candidate is currently running against the real XDG Downloads directory
 with the review profile for owner acceptance. To repeat the visual fixture
@@ -167,6 +186,23 @@ task card and `Projects/KDockW/attachments/` in the owner's vault:
 - `v080-downloads-completion-2026-11-27.png` — completion update; the generated
   completion file appears first and the log records
   `Detected completed download`.
+- `v080-downloads-curved-custom-2026-11-27.png` — Curved popup at the bottom
+  edge with the custom image icon in the dock.
+- `v080-downloads-curved-left-2026-11-27.png`,
+  `v080-downloads-curved-right-2026-11-27.png`, and
+  `v080-downloads-curved-top-2026-11-27.png` — the same curved column on the
+  other three edges. The column stays vertical on side docks.
+- `v080-downloads-progress-known-2026-11-27.png` — 64% progress ring and
+  badge on the custom icon.
+- `v080-downloads-progress-indeterminate-2026-11-27.png` — animated arc and
+  “…” badge with a temporary marker and no trusted percentage.
+- `v080-downloads-curved-reveal-2026-11-27.mp4` — slowed recording of the
+  Curved reveal from the running candidate. It is cropped to the popup and
+  dock; the full desktop is not published.
+- `v080-downloads-progress-indeterminate-frames-2026-11-27.mp4` — 2 fps
+  frame sampling of the real indeterminate ring, made after the screen
+  recorder portal stopped accepting new sessions. It is illustrative, not a
+  smooth animation capture; the animation was inspected live.
 - A left-edge corner Fan was also inspected live; its arc shifted into the
   available quadrant and stayed on screen.
 
@@ -174,17 +210,22 @@ task card and `Projects/KDockW/attachments/` in the owner's vault:
 
 - [ ] Add, remove, reorder, hide, and restore the widget from Manage Dock
       Widgets; verify the one-time seed does not return after removal.
-- [ ] Verify Folder and Stack appearances at rest, on hover, and during Classic
-      and Spring magnification.
-- [ ] Verify Automatic/Fan/Grid on all four edges, on a clean desktop and over
-      windows; confirm the popup never leaves the screen.
+- [ ] Verify Folder, thumbnail-Stack, and Custom appearances at rest, on
+      hover, and during Classic and Spring magnification.
+- [ ] Select a theme icon and a local image for Custom, reset both, and
+      confirm the theme folder fallback for an invalid or removed image.
+- [ ] Verify Automatic/Fan/Grid/Curved on all four edges, on a clean desktop
+      and over windows; confirm the popup never leaves the screen.
+- [ ] Verify Curved with 1, 5, 9, and many files: the column stays bent,
+      readable, screen-bounded, and its final row opens Grid.
 - [ ] Verify Fan with 1, 5, 10, and many files: names, hover, “more items” to
       Grid, tooltips, keyboard, and scrolling.
 - [ ] Open files, enter folders, go back, open the current folder in Dolphin,
       use item and widget context menus, copy a path, and drag a file out.
-- [ ] Start a real Yandex Browser download; verify indeterminate state before
-      aggregate progress arrives, then percentage and source label; confirm
-      completion updates the stack and bounces once.
+- [ ] Start a real Yandex Browser download; verify the animated indeterminate
+      ring before aggregate progress arrives, then the filled ring, percentage
+      badge, and source label; confirm completion updates the stack and
+      bounces once.
 - [ ] Cancel a browser download over an existing file and confirm no completion
       bounce or false success.
 - [ ] Confirm Discover updates and Dolphin copies do not appear as Downloads
@@ -198,11 +239,15 @@ task card and `Projects/KDockW/attachments/` in the owner's vault:
 
 - Fan is intentionally bounded; with a large directory it shows a subset and
   delegates the rest to Grid/file manager.
+- Curved shows at most nine rows and delegates the rest to the scrollable
+  Grid through its final row.
+- A Custom image keeps its aspect ratio inside the square dock slot, so a
+  very wide or tall image leaves empty space rather than being cropped.
 - The aggregate percentage is only as trustworthy as the browser's Unity
   signal; a browser that reports unrelated progress while a temporary file
   exists can still produce a generic aggregate label. KDockW cannot identify
   the file or destination from that API.
 - Nested folder browsing uses the existing Folder Stack model and therefore
   uses its KIO behavior; the root icon continues to represent Downloads.
-- The final candidate Build ID and exact test counts are recorded after the
-  final rebuild below.
+- The final candidate Build ID and test counts are recorded above. Owner
+  visual acceptance remains outstanding.

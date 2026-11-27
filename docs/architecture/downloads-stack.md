@@ -4,8 +4,8 @@
 
 The Downloads Stack is a built-in KDockW widget for the XDG Downloads
 directory. It is not a Folder Stack pinned to a known path: its content,
-sorting, progress state, completion feedback, Fan/Grid presentation, and
-settings lifecycle are owned by a dedicated model and popup.
+sorting, progress state, completion feedback, Fan/Grid/Curved presentation,
+and settings lifecycle are owned by a dedicated model and popup.
 
 The widget never deletes, moves, or changes files in the download directory.
 
@@ -18,15 +18,17 @@ The widget never deletes, moves, or changes files in the download directory.
 - `DownloadsThumbnailProvider` is a per-`DockView` asynchronous image
   provider (`image://downloadsthumb/…`) backed by `KIO::PreviewJob`. It limits
   active jobs to three and keeps a 32 MiB in-memory cache.
-- `DownloadsStackPopup` is one shared popup owned by `main.qml`. Fan and Grid
-  are two presentations of the same model, so opening the widget from the
-  Overflow Stack cannot create a second watcher or progress source.
-- `DownloadsStackItem` is the dock icon. Folder style uses the theme's
-  `folder-download` icon; Stack style layers up to three real thumbnails or
-  MIME icons with the newest item in front. An empty stack falls back to the
-  folder icon.
-- `DownloadsStackLayout.js` contains the screen-bounded Fan arc and Grid
-  placement math. It is pure JavaScript and is covered without a compositor.
+- `DownloadsStackPopup` is one shared popup owned by `main.qml`. Fan, Grid,
+  and Curved are presentations of the same model, so opening the widget from
+  the Overflow Stack cannot create a second watcher or progress source.
+- `DownloadsStackItem` is the dock icon. Folder style uses the active theme's
+  `folder-download` icon. Custom style uses a selected theme icon or a local
+  image and falls back to the theme folder icon. Stack style layers up to three
+  real thumbnails or MIME icons with the newest item in front. An empty stack
+  falls back to the folder icon.
+- `DownloadsStackLayout.js` contains the screen-bounded Fan arc, Grid, and
+  Curved-column placement math. It is pure JavaScript and is covered without a
+  compositor.
 
 ## Persistence
 
@@ -43,16 +45,21 @@ Widget preferences are stored in the existing KConfig file under
 
 | Key | Meaning |
 | --- | --- |
-| `DownloadsStackMode` | 0 Automatic, 1 Fan, 2 Grid |
-| `DownloadsStackIconStyle` | 0 Folder, 1 Stack |
+| `DownloadsStackMode` | 0 Automatic, 1 Fan, 2 Grid, 3 Curved |
+| `DownloadsStackIconStyle` | 0 Folder, 1 Stack, 2 Custom |
+| `DownloadsStackCustomIconName` | Theme icon name for Custom style |
+| `DownloadsStackCustomIconPath` | Local image URL for Custom style |
 | `DownloadsStackSortMode` | 0 added, 1 name, 2 modified, 3 type |
-| `DownloadsStackShowProgress` | Show the vertical progress indicator |
+| `DownloadsStackShowProgress` | Show the progress ring, percentage badge, and popup progress |
 | `DownloadsStackCompletionAnimation` | Bounce after a reliable completion |
 
 Automatic uses Fan only for a small item count when the whole arc fits on
 screen without overlap; otherwise it uses Grid. Explicit Fan still reduces
 the visible count when the screen is tight, and falls back to Grid only when
-no readable Fan can be placed.
+no readable Fan can be placed. Curved is explicit: it arranges compact
+horizontal file rows along a gently bent column next to the dock, limits
+itself to the available screen space, and offers the remaining items through
+its final “more items” row.
 
 ## Directory model
 
@@ -90,13 +97,14 @@ completion, so starting KDockW does not animate existing files.
 
 ## Progress
 
-The icon and popup use one vertical indeterminate bar when a temporary
-download exists but no trustworthy percentage is available. A percentage is
-accepted only when exactly one known browser publishes visible Unity
-LauncherEntry progress while a temporary download marker exists. It is
-labelled as aggregate browser progress, never as the progress of one file.
-Discover updates, Dolphin copies, and other application progress are excluded.
-Multiple active browsers make the state indeterminate.
+The icon shows a ring around the file or folder artwork while a temporary
+download exists, with a compact percentage badge when the value is known and
+an animated arc when it is not. The Fan and Grid headers report the same
+state. A percentage is accepted only when exactly one known browser publishes
+visible Unity LauncherEntry progress while a temporary download marker exists.
+It is labelled as aggregate browser progress, never as the progress of one
+file. Discover updates, Dolphin copies, and other application progress are
+excluded. Multiple active browsers make the state indeterminate.
 
 `org.kde.JobViewServer` was reviewed as an alternative. It exposes a
 percentage and a destination URL, but no operation class that distinguishes an
@@ -116,6 +124,9 @@ percentage. See `docs/kde/downloads-stack.md`.
 - Fan supports a staggered curved reveal, screen-bounded arcs on all four
   dock edges, two-line name pills, a “more items” card that switches to Grid,
   and the same open/context/drag actions.
+- Curved uses one row per file with a thumbnail and a single-line name. The
+  rows follow a shallow arc, stay inside the screen on all four dock edges,
+  and end with a “more items” row that opens the scrollable Grid.
 - Opening uses `KIO::OpenUrlJob` with executable launching disabled.
   Revealing uses `KIO::highlightInFileManager`. No downloaded executable is
   run automatically and no shell interpolation is used.
@@ -132,6 +143,8 @@ percentage. See `docs/kde/downloads-stack.md`.
 - Fan intentionally shows fewer items than a large directory; the remaining
   files are available through the “more items” Grid switch or the file
   manager.
+- Curved is a quick-access view: it shows at most nine rows and sends any
+  remaining files to the scrollable Grid through its final row.
 - Nested folders are browsed inside the shared Grid with a back button, using
   the existing `FolderStackModel`; the header button opens the current folder
   in the user's file manager. The dock icon always represents the XDG

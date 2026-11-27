@@ -13,13 +13,14 @@ carried forward from the Krema-based development period.
 - Added automatic dock sizing: a dock that no longer fits the screen now reduces its icons and spacing to fit, and restores the size chosen in Settings when space becomes available again.
 - Added an Overflow Stack: when a dock still does not fit at the smallest icon size, extra items move behind a More items (…) button and return automatically when space becomes available. Hidden apps keep their badges, running indicators, launch/activation and context menus.
 - Added an optional libunity runtime recommendation so Yandex Browser can show download progress on its dock icon after a full browser restart. KDE Discover and Dolphin progress already works without it, and KDockW does not require or link against libunity.
-- Added a Downloads Stack widget for the XDG Downloads folder. It offers a macOS-style Fan and a scrollable Grid, real thumbnails or MIME icons, newest-first sorting options, full-name tooltips, file opening, drag-out, context menus, and reveal-in-file-manager actions.
-- Added a Folder or thumbnail-Stack icon appearance, Automatic/Fan/Grid display modes, and individual Downloads Stack settings under Settings → Downloads Stack.
-- Added an honest download indicator: temporary browser files show that a download is active, and a percentage appears only when a known browser reports aggregate progress. Discover updates and ordinary file copies are never counted as downloads. A short bounce marks a reliably detected completion and does not repeat for the same file.
+- Added a Downloads Stack widget for the XDG Downloads folder. It offers a macOS-style Fan, a scrollable Grid, and a compact Curved column, real thumbnails or MIME icons, newest-first sorting options, full-name tooltips, file opening, drag-out, context menus, and reveal-in-file-manager actions.
+- Added Folder, thumbnail-Stack, and Custom icon appearances, Automatic/Fan/Grid/Curved display modes, and individual Downloads Stack settings under Settings → Downloads Stack. A Custom icon can use a system theme icon or a local image.
+- Added an honest, visible download indicator: temporary browser files show a progress ring and percentage badge on the dock icon, and a percentage appears only when a known browser reports aggregate progress. Discover updates and ordinary file copies are never counted as downloads. A short bounce marks a reliably detected completion and does not repeat for the same file.
 
 ### Fixed
 
 - Kept the vertical dock's top and bottom spacing symmetrical after automatic sizing and prevented the last icon from being clipped when the available screen area is shorter than the full display.
+- Downloads Stack folder icons now follow the active system icon theme, and the Folder and Custom icon styles match the size of other dock icons on every dock edge, with automatic sizing, and during magnification.
 
 ## [0.7.2] - 2026-11-25
 

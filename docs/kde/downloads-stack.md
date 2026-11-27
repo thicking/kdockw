@@ -12,8 +12,8 @@ empty, present an unavailable state rather than guessing a path.
 
 A diagnostic-only absolute override
 (`KDOCKW_DIAGNOSTIC_DOWNLOADS_DIR`) is compiled into candidate builds so the
-owner's real files are not used for automated Fan/Grid review. Production
-builds ignore it.
+owner's real files are not used for automated Fan/Grid/Curved review.
+Production builds ignore it.
 
 ## Directory observation
 
@@ -55,6 +55,17 @@ KDockW exposes previews through a per-engine
 `QQuickAsyncImageProvider` named `downloadsthumb`. Requests are queued with at
 most three active `PreviewJob`s. Completed images are kept in a bounded
 32 MiB in-memory cache; KIO also uses its normal on-disk thumbnail cache.
+
+## Themed folder icons
+
+`KIO::iconNameForUrl(const QUrl &)` (KIOCore `kio/global.h`) returns the
+icon name configured for a directory URL, so a Downloads subfolder uses the
+active icon theme instead of a fixed `folder` string. The model falls back to
+`inode-directory` when the returned name is empty; the UI falls back to
+`folder` when the icon cannot be loaded. Folder and Custom icons are rendered
+through KDockW's existing `image://icon/` provider, which keeps theme changes,
+cache invalidation, and high-DPI source sizes consistent with other dock
+icons.
 
 ## Unity LauncherEntry
 

@@ -55,7 +55,7 @@ primary extent while retaining the same stable entry ID and saved order.
 The Downloads Stack is another built-in widget descriptor
 (`widgetKind=downloadsStack`). It is seeded once in the same way, remains a
 single row, and is magnifiable like the Application Launcher icon. Its model,
-Fan/Grid popup, thumbnail provider, progress scoping, and overflow behavior are
+Fan/Grid/Curved popup, thumbnail provider, progress scoping, and overflow behavior are
 documented in [downloads-stack.md](downloads-stack.md). The popup is owned by
 `main.qml` once rather than by every dock surface so a Downloads Stack hidden
 inside the Overflow Stack still opens the same model and actions.
