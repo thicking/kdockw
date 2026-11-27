@@ -292,7 +292,7 @@ All new user-visible strings added by this task have Russian translations in
   a bright custom image so the widget could be located reliably in the dark
   and light screenshots; the final acceptance profile uses the saved
   `folder-download` theme icon.
-- Screenshot fixture: `/tmp/opencode/downloads-stack-demo` (created only for
+- Screenshot fixture: `$PWD/.agent-work/fixtures/downloads-stack/demo` (created only for
   automated visual review; the owner's real Downloads directory was not
   modified except for removable test downloads). It contains images, a PDF
   icon, text files, a ZIP, SVG, a folder, short and long English/Russian
@@ -306,13 +306,13 @@ All new user-visible strings added by this task have Russian translations in
 
 The candidate is currently running against the real XDG Downloads directory
 with the review profile for owner acceptance. To repeat the visual fixture
-review, relaunch it against the temporary directory:
+review, relaunch it against the persistent fixture directory:
 
 ```bash
 tools/kdockw-v080-dev-stop-and-restore
 systemctl --user stop 'app-com.thicking.kdockw@*.service'
 tools/kdockw-v080-dev-start --profile downloads-stack-review \
-  --downloads-dir /tmp/opencode/downloads-stack-demo
+  --downloads-dir "$PWD/.agent-work/fixtures/downloads-stack/demo"
 ```
 
 Relaunch the same profile against the real XDG Downloads directory for owner

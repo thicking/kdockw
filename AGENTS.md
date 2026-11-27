@@ -9,6 +9,23 @@ Rules that apply to every agent working on this repository, regardless of harnes
 - Never guess KDE APIs. Verify them against `docs/kde/` and the installed headers before implementing (see `.agents/rules/kde-api-verification.md`).
 - KDockW is a dock: visual smoothness and responsiveness are non-negotiable (see `.agents/rules/performance.md`).
 
+## Agent Workspace
+
+- All agents follow the owner's Permanent Agent Workspace Policy: working
+  materials that are needed to continue a task belong in
+  `.agent-work/`, never in `/tmp`, `/var/tmp`, `/dev/shm`,
+  `/run/user/$UID`, or another automatically cleaned directory. See
+  `.agents/rules/agent-workspace.md`.
+- `.agent-work/` is gitignored. Keep builds in `build/`, diagnostic profiles
+  and logs in `diagnostics/`, and permanent documentation in `docs/` or
+  Obsidian.
+- For project scripts that support `TMPDIR`, use
+  `$repo_root/.agent-work/tmp`; do not change the OS `TMPDIR` globally or
+  reassign `XDG_RUNTIME_DIR`. Isolated disposable unit tests may keep their
+  short system temporary paths.
+- Long tasks maintain `.agent-work/sessions/<task>/STATE.md` so work can resume
+  after a reboot, a new session, or a tool failure.
+
 ## Code Rules
 
 - C++23, Qt 6, KDE Frameworks 6.

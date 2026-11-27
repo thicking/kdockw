@@ -265,3 +265,6 @@ tests/distro/.cache/
 /tools/kdockw-preview-sharpness-stop
 /tools/kdockw-preview-sharpness-test.desktop
 /tests/check_diagnostic_desktop_permissions.cmake
+
+# Agent working materials
+/.agent-work/
