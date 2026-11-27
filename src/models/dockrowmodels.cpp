@@ -198,7 +198,12 @@ void DockVisibleRowsModel::refreshBounds()
         endRemoveRows();
     } else if (newCount > oldCount) {
         endInsertRows();
-    } else if (newCount > 0) {
+    }
+    // The visible rows are a prefix of the source. A source insertion or
+    // removal shifts every visible row after the change even though this
+    // proxy only adjusts its row count. Notify the remaining rows as well;
+    // otherwise delegates keep the previous row's identity and icon.
+    if (newCount > 0) {
         Q_EMIT dataChanged(index(0, 0), index(newCount - 1, 0));
     }
     if (newCount != oldCount) {

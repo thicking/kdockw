@@ -5092,6 +5092,51 @@ Item {
             }
         }
 
+        function test_folderUnpinPreservesNeighborIcon() {
+            DockSettings.separateLaunchers = true
+            DockModel.tasksModel.addTask({
+                display: "Stale folder",
+                entryType: "folderStack",
+                entryId: "folder:stale-icon",
+                entryUrl: Qt.resolvedUrl("file:///tmp"),
+                iconName: "folder-red",
+                IconName: "folder-red",
+                taskIndex: -1,
+                IsLauncher: true,
+                isPinned: true,
+            })
+            DockModel.tasksModel.addTask({
+                display: "Browser",
+                AppId: "org.kde.dolphin",
+                IconName: "dolphin",
+                LauncherUrlWithoutIcon: "applications:org.kde.dolphin.desktop",
+                entryType: "task",
+                entryId: "running:browser",
+                IsLauncher: false,
+                IsWindow: true,
+                isPinned: false,
+            })
+            const dock = makeDock(2)
+            const before = items(dock)
+            compare(before[0].isFolderStack, true)
+            verify(before[1].iconName.includes("dolphin"),
+                   "fixture app icon should resolve before unpin: " + before[1].iconName)
+            verify(!before[1].iconName.includes("folder"))
+            const app = before[1]
+            DockModel.tasksModel.removeTask(0)
+            tryVerify(() => items(dock).length === 1)
+            const after = items(dock)[0]
+            compare(after, app, "the neighbor delegate should be reused")
+            compare(after.displayName, "Browser")
+            compare(after.isFolderStack, false)
+            verify(after.iconName.includes("dolphin"),
+                   "neighbor must keep its own icon after folder removal: " + after.iconName)
+            const image = T.iconImage(after)
+            verify(image)
+            verify(String(image.source).includes("dolphin"),
+                   "neighbor image source must not inherit the folder icon: " + image.source)
+        }
+
         // Samples dockPanel.zoomAmount on Qt's shared animation clock, not
         // after a wall-clock sleep: a linear reference animation started in the
         // same turn as the zoom transition reports the timeline fraction each

@@ -220,6 +220,50 @@ TEST_CASE("Dock presentation model merges pinned entries in stable order and lea
     CHECK(model.data(model.index(4, 0), Qt::DisplayRole).toString() == QStringLiteral("Running D"));
 }
 
+TEST_CASE("Removing a pinned folder notifies the remaining visible row identity",
+          "[dock-presentation][folder-stack]")
+{
+    const QUrl browserUrl(QStringLiteral("applications:org.example.Browser"));
+    QStandardItemModel tasks;
+    const int browserRow = appendTask(tasks, QStringLiteral("Browser"), browserUrl);
+
+    kdockw::DockEntriesModel entries;
+    const auto folder = kdockw::DockEntry::folderStack(
+        QUrl::fromLocalFile(QStringLiteral("/tmp/stale-icon-folder")));
+    entries.setEntries({folder});
+
+    kdockw::DockPresentationModel model(&tasks, &entries);
+    auto *visible = model.visibleRows();
+    REQUIRE(visible);
+    QTRY_COMPARE_WITH_TIMEOUT(model.rowCount(), 2, 2000);
+    REQUIRE(visible->rowCount() == 2);
+    CHECK(visible->data(visible->index(0, 0),
+                        kdockw::DockPresentationModel::EntryTypeRole).toString()
+          == QStringLiteral("folderStack"));
+    CHECK(visible->data(visible->index(1, 0),
+                        kdockw::DockPresentationModel::TaskIndexRole).toInt() == browserRow);
+
+    QSignalSpy changed(visible, &QAbstractItemModel::dataChanged);
+    REQUIRE(entries.removeFolderStack(folder.id));
+    QTRY_COMPARE_WITH_TIMEOUT(visible->rowCount(), 1, 2000);
+    CHECK(visible->data(visible->index(0, 0),
+                        kdockw::DockPresentationModel::EntryTypeRole).toString()
+          == QStringLiteral("task"));
+    CHECK(visible->data(visible->index(0, 0),
+                        kdockw::DockPresentationModel::TaskIndexRole).toInt() == browserRow);
+    CHECK(visible->data(visible->index(0, 0), Qt::DisplayRole).toString()
+          == QStringLiteral("Browser"));
+
+    bool rowZeroNotified = false;
+    for (const QList<QVariant> &args : changed) {
+        if (args.at(0).toModelIndex().row() == 0) {
+            rowZeroNotified = true;
+            break;
+        }
+    }
+    CHECK(rowZeroNotified);
+}
+
 TEST_CASE("Dock presentation model places built-in widgets in slots without task identity", "[dock-presentation][dock-widgets]")
 {
     const QUrl appA(QStringLiteral("applications:org.example.A"));
