@@ -22,6 +22,7 @@ Item {
         function init() {
             KDockWMocks.resetAll()
             DockView.resetEffectiveSizing()
+            DockView.screenGeometry = Qt.rect(0, 0, 800, 600)
             DockSettings.magnificationMode = 0
             DockSettings.previewHoverDelay = 30
         }

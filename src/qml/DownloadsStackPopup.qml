@@ -373,13 +373,12 @@ QQC2.Popup {
             labelSide: classicLabelSideForLayout(),
             rowWidths: rowWidths,
             moreWidth: moreWidth,
-            rowHeight: classic ? classicIconSize : 52,
-            gap: classic ? Math.max(6, Math.round(classicIconSize * 0.14)) : 6,
+            gap: classic ? Math.max(9, Math.round(classicIconSize * 0.20)) : 6,
             itemWidth: 224,
             itemHeight: 52,
             inset: screenInset,
             maxItems: 9,
-            maxCurve: 38
+            maxAngleDeg: 24
         })
     }
 
@@ -1042,15 +1041,17 @@ QQC2.Popup {
                             ? downloadsPopup.curvedResult.positions[index] : null
                     readonly property point targetPosition:
                         rowPosition ? Qt.point(rowPosition.x, rowPosition.y) : Qt.point(0, 0)
+                    readonly property real pivotX: rowPosition ? rowPosition.pivotX : width / 2
+                    readonly property real pivotY: rowPosition ? rowPosition.pivotY : height / 2
+                    readonly property real finalRotation: rowPosition ? rowPosition.rotation : 0
 
+                    objectName: "downloadsStackCurvedRow"
                     width: rowPosition ? rowPosition.width
                         : (classic ? downloadsPopup.classicIconSize + downloadsPopup.classicLabelGap + 120 : 224)
                     height: rowPosition ? rowPosition.height
                         : (classic ? downloadsPopup.classicIconSize : 52)
                     x: targetPosition.x
                     y: targetPosition.y
-                    rotation: classic && rowPosition ? rowPosition.rotation : 0
-                    transformOrigin: Item.Center
                     z: hovered ? 20 : 1
                     opacity: revealProgress
                     Accessible.role: Accessible.Button
@@ -1062,14 +1063,21 @@ QQC2.Popup {
 
                     property real revealProgress: 0
 
-                    transform: Translate {
-                        x: downloadsPopup.curvedResult
-                            ? (downloadsPopup.curvedResult.anchor.x - (curvedRow.x + curvedRow.width / 2))
-                                * (1 - curvedRow.revealProgress) : 0
-                        y: downloadsPopup.curvedResult
-                            ? (downloadsPopup.curvedResult.anchor.y - (curvedRow.y + curvedRow.height / 2))
-                                * (1 - curvedRow.revealProgress) : 0
-                    }
+                    transform: [
+                        Rotation {
+                            origin.x: curvedRow.pivotX
+                            origin.y: curvedRow.pivotY
+                            angle: curvedRow.finalRotation * curvedRow.revealProgress
+                        },
+                        Translate {
+                            x: downloadsPopup.curvedResult
+                                ? (downloadsPopup.curvedResult.anchor.x - (curvedRow.x + curvedRow.pivotX))
+                                    * (1 - curvedRow.revealProgress) : 0
+                            y: downloadsPopup.curvedResult
+                                ? (downloadsPopup.curvedResult.anchor.y - (curvedRow.y + curvedRow.pivotY))
+                                    * (1 - curvedRow.revealProgress) : 0
+                        }
+                    ]
 
                     SequentialAnimation {
                         id: curvedRevealAnimation
@@ -1189,6 +1197,21 @@ QQC2.Popup {
                         id: classicVisual
                         anchors.fill: parent
                         visible: curvedRow.classic
+
+                        Kirigami.ShadowedRectangle {
+                            visible: curvedRow.moreSlot
+                            anchors.centerIn: classicIconFrame
+                            width: Math.round(downloadsPopup.classicIconSize * 0.94)
+                            height: width
+                            radius: width / 2
+                            color: downloadsPopup.surfaceColor
+                            border.width: 1
+                            border.color: downloadsPopup.outlineColor
+                            shadow.size: curvedRow.hovered ? 7 : 4
+                            shadow.color: Qt.alpha(Qt.black, 0.28)
+                            shadow.yOffset: 1
+                            z: -2
+                        }
 
                         MultiEffect {
                             source: classicIconFrame

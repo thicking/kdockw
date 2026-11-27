@@ -316,13 +316,15 @@ function fanLayout(anchorRect, screenRect, options) {
 }
 
 /**
- * Curved is a compact curved column of horizontal rows. It is deliberately
- * different from the radial Fan: the rows advance along one primary axis and
- * bow gently toward the screen centre.
+ * Curved places complete entries on one circular arc. The icon/card center
+ * is the point on the arc; Classic rotates the complete icon+label entry
+ * around the icon center, while Cards use a reduced rotation so the wide
+ * cards remain readable. Straight is the zero-angle degenerate case.
  *
  * options: {
- *   anchorRect, screenRect, dockEdge, count,
- *   itemWidth, itemHeight, gap, inset, maxItems, maxCurve
+ *   anchorRect, screenRect, dockEdge, count, style, direction,
+ *   iconSize, labelSide, itemWidth, itemHeight, gap, inset, maxItems,
+ *   maxAngleDeg, rowWidths, moreWidth
  * }
  */
 function curvedLayout(anchorRect, screenRect, options) {
@@ -339,200 +341,255 @@ function curvedLayout(anchorRect, screenRect, options) {
     const gap = options.gap !== undefined ? options.gap : 6
     const inset = options.inset !== undefined ? options.inset : 10
     const maxItems = options.maxItems !== undefined ? options.maxItems : 9
-    const maxCurve = options.maxCurve !== undefined ? options.maxCurve : 38
+    const maxAngleDeg = options.maxAngleDeg !== undefined ? options.maxAngleDeg : 24
+    const maxAngle = maxAngleDeg * Math.PI / 180
     const moreWidth = options.moreWidth || itemWidth
     const center = anchorCenter(anchorRect)
     const screenRight = rectRight(screenRect)
     const screenBottom = rectBottom(screenRect)
     const rowHeight = classic ? iconSize : itemHeight
+    const step = rowHeight + gap
+    // Classic rotates the complete entry; Cards use a gentler orientation so
+    // wide, text-heavy cards remain readable while still visibly following
+    // the same arc.
+    const rotationFactor = classic ? 1.0 : 0.45
 
     const invalid = function(hidden) {
         return {
             valid: false, visibleCount: 0, hiddenCount: hidden, style: style,
-            direction: 0, curve: 0, positions: [],
-            windowRect: { x: 0, y: 0, width: 1, height: 1 },
-            anchor: { x: 0, y: 0 }
+            direction: 0, radius: 0, angleStep: 0, maxAngle: 0,
+            positions: [], windowRect: { x: 0, y: 0, width: 1, height: 1 },
+            arcCenter: { x: 0, y: 0 }, anchor: { x: 0, y: 0 }
         }
     }
     if (count <= 0) {
         return invalid(0)
     }
 
-    let available = 0
-    let startTop = 0
-    let extendsUp = false
+    let startCenterY
+    let verticalSign = -1
     if (edge === 0) {
-        startTop = rectBottom(anchorRect) + gap
-        available = screenBottom - inset - startTop
+        startCenterY = rectBottom(anchorRect) + gap + rowHeight / 2
+        verticalSign = 1
     } else if (edge === 1) {
-        startTop = anchorRect.y - gap - rowHeight
-        available = anchorRect.y - gap - screenRect.y - inset
+        startCenterY = anchorRect.y - gap - rowHeight / 2
+        verticalSign = -1
     } else {
-        const upSpace = center.y + rowHeight / 2 - screenRect.y - inset
-        const downSpace = screenBottom - inset - (center.y - rowHeight / 2)
-        extendsUp = upSpace >= downSpace
-        available = Math.max(upSpace, downSpace)
-        startTop = center.y - rowHeight / 2
+        const upSpace = center.y - screenRect.y - inset
+        const downSpace = screenBottom - inset - center.y
+        verticalSign = upSpace >= downSpace ? -1 : 1
+        startCenterY = center.y
     }
 
-    const maxSlots = Math.max(0, Math.min(maxItems,
-        Math.floor((available + gap) / (rowHeight + gap))))
-    if (maxSlots < 1) {
-        return invalid(count)
-    }
-
-    let visible = 0
-    let hidden = count
-    let slots = 0
-    for (let candidate = Math.min(count, maxSlots); candidate >= 1; --candidate) {
-        const candidateHidden = count - candidate
-        const candidateSlots = candidate + (candidateHidden > 0 ? 1 : 0)
-        const totalHeight = candidateSlots * rowHeight + (candidateSlots - 1) * gap
-        if (totalHeight <= available + 0.5) {
-            visible = candidate
-            hidden = candidateHidden
-            slots = candidateSlots
-            break
-        }
-    }
-    if (visible < 1) {
-        return invalid(count)
+    let baseCenterX
+    if (edge === 2) {
+        baseCenterX = rectRight(anchorRect) + gap + (classic ? iconSize / 2 : itemWidth / 2)
+    } else if (edge === 3) {
+        baseCenterX = anchorRect.x - gap - (classic ? iconSize / 2 : itemWidth / 2)
+    } else {
+        const half = classic ? iconSize / 2 : itemWidth / 2
+        baseCenterX = clamp(center.x, screenRect.x + inset + half,
+            Math.max(screenRect.x + inset + half, screenRight - inset - half))
     }
 
     const rowWidth = function(index) {
         if (options.rowWidths && index < options.rowWidths.length) {
             return Math.max(1, options.rowWidths[index])
         }
-        return itemWidth
+        return classic ? iconSize + gap + 120 : itemWidth
     }
 
-    const baseIconCenterX = edge === 2 ? rectRight(anchorRect) + gap + iconSize / 2
-        : edge === 3 ? anchorRect.x - gap - iconSize / 2
-        : center.x
-    const cardsBaseX = edge === 2 ? rectRight(anchorRect) + gap
-        : edge === 3 ? anchorRect.x - gap - itemWidth
-        : center.x - itemWidth / 2
+    const pivotForRow = function(width) {
+        return classic
+            ? { x: labelSide === "left" ? width - iconSize / 2 : iconSize / 2,
+                y: rowHeight / 2 }
+            : { x: width / 2, y: rowHeight / 2 }
+    }
 
     const baseRowWidth = rowWidth(0)
-    let baseLeft
-    let baseRight
-    if (classic) {
-        if (labelSide === "left") {
-            baseLeft = baseIconCenterX + iconSize / 2 - baseRowWidth
-            baseRight = baseIconCenterX + iconSize / 2
-        } else {
-            baseLeft = baseIconCenterX - iconSize / 2
-            baseRight = baseLeft + baseRowWidth
-        }
-    } else {
-        baseLeft = cardsBaseX
-        baseRight = cardsBaseX + baseRowWidth
-    }
+    const basePivot = pivotForRow(baseRowWidth)
+    const baseLeft = baseCenterX - basePivot.x
+    const baseRight = baseCenterX - basePivot.x + baseRowWidth
+    const leftRoom = baseLeft - screenRect.x - inset
+    const rightRoom = screenRight - inset - baseRight
 
-    let direction = 0
-    if (directionSetting === 1) {
-        direction = -1
-    } else if (directionSetting === 3) {
-        direction = 1
-    } else if (directionSetting === 0) {
-        const leftRoom = baseLeft - screenRect.x - inset
-        const rightRoom = screenRight - inset - baseRight
-        if (Math.max(leftRoom, rightRoom) > 0) {
-            direction = rightRoom >= leftRoom ? 1 : -1
-        }
-    }
-
-    const buildRects = function(curveAmount) {
-        const rects = []
-        for (let i = 0; i < slots; ++i) {
-            const t = slots > 1 ? i / (slots - 1) : 0
-            const curve = direction * curveAmount * Math.pow(t, 1.35)
-            let y
-            if (edge === 0) {
-                y = startTop + i * (rowHeight + gap)
-            } else if (edge === 1) {
-                y = startTop - i * (rowHeight + gap)
-            } else {
-                y = extendsUp ? startTop - i * (rowHeight + gap)
-                              : startTop + i * (rowHeight + gap)
-            }
-            const width = (hidden > 0 && i === slots - 1) ? moreWidth : rowWidth(i)
-            let x
-            if (classic) {
-                x = labelSide === "left"
-                    ? baseIconCenterX + iconSize / 2 - width + curve
-                    : baseIconCenterX - iconSize / 2 + curve
-            } else {
-                x = cardsBaseX + curve
-            }
-            rects.push({ x: x, y: y, width: width, height: rowHeight, rotation: 0 })
-        }
-        return rects
-    }
-
-    let effectiveCurve = maxCurve
-    let rects = buildRects(effectiveCurve)
-    const bounds = function(items) {
+    const rotatedVisual = function(cx, cy, width, height, pivotX, pivotY, angleDeg) {
+        const a = angleDeg * Math.PI / 180
+        const cos = Math.cos(a)
+        const sin = Math.sin(a)
+        const corners = [[0, 0], [width, 0], [0, height], [width, height]]
         let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity
-        for (const rect of items) {
-            minX = Math.min(minX, rect.x)
-            minY = Math.min(minY, rect.y)
-            maxX = Math.max(maxX, rectRight(rect))
-            maxY = Math.max(maxY, rectBottom(rect))
+        for (const corner of corners) {
+            const dx = corner[0] - pivotX
+            const dy = corner[1] - pivotY
+            const x = cx + dx * cos - dy * sin
+            const y = cy + dx * sin + dy * cos
+            minX = Math.min(minX, x)
+            minY = Math.min(minY, y)
+            maxX = Math.max(maxX, x)
+            maxY = Math.max(maxY, y)
         }
-        return { minX: minX, minY: minY, maxX: maxX, maxY: maxY }
-    }
-    let raw = bounds(rects)
-    while (effectiveCurve > 0.5 && raw.maxX - raw.minX > screenRect.width - 4) {
-        effectiveCurve *= 0.75
-        rects = buildRects(effectiveCurve)
-        raw = bounds(rects)
+        return { x: minX, y: minY, width: maxX - minX, height: maxY - minY }
     }
 
-    if (classic) {
-        for (let i = 0; i < rects.length; ++i) {
-            const previous = i > 0 ? rects[i - 1] : rects[Math.min(1, rects.length - 1)]
-            const delta = i > 0 ? rects[i].x - previous.x : 0
-            rects[i].rotation = clamp(-delta / (rowHeight + gap) * 12, -3.0, 3.0)
+    const buildCandidate = function(sign, visible) {
+        const hidden = count - visible
+        const slots = visible + (hidden > 0 ? 1 : 0)
+        let angle = maxAngle
+        // A bend toward a vertical dock must not cross the dock. Reduce the
+        // whole arc angle while keeping the saved direction and all rows.
+        if (slots > 1 && edge === 2 && sign < 0) {
+            const room = Math.max(0, baseLeft - (rectRight(anchorRect) + 2))
+            angle = Math.min(angle, 2 * room / (step * (slots - 1)))
+        } else if (slots > 1 && edge === 3 && sign > 0) {
+            const room = Math.max(0, (anchorRect.x - 2) - baseRight)
+            angle = Math.min(angle, 2 * room / (step * (slots - 1)))
+        }
+        if (slots <= 1 || sign === 0) {
+            angle = 0
+        }
+        const radius = slots > 1 && angle > 0.00001
+            ? step * (slots - 1) / angle : 0
+        const angleStep = slots > 1 ? angle / (slots - 1) : 0
+
+        const positions = []
+        let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity
+        for (let i = 0; i < slots; ++i) {
+            const width = (hidden > 0 && i === slots - 1) ? moreWidth : rowWidth(i)
+            const pivot = pivotForRow(width)
+            let cx
+            let cy
+            let rotation = 0
+            if (sign === 0 || radius <= 0) {
+                cx = baseCenterX
+                cy = startCenterY + verticalSign * i * step
+            } else {
+                const phi = i * angleStep
+                cx = baseCenterX + sign * radius * (1 - Math.cos(phi))
+                cy = startCenterY + verticalSign * radius * Math.sin(phi)
+                const orientation = sign * (verticalSign < 0 ? 1 : -1)
+                rotation = orientation * phi * 180 / Math.PI * rotationFactor
+            }
+            const visual = rotatedVisual(cx, cy, width, rowHeight,
+                pivot.x, pivot.y, rotation)
+            minX = Math.min(minX, visual.x)
+            minY = Math.min(minY, visual.y)
+            maxX = Math.max(maxX, visual.x + visual.width)
+            maxY = Math.max(maxY, visual.y + visual.height)
+            positions.push({
+                centerX: cx, centerY: cy,
+                x: cx - pivot.x, y: cy - pivot.y,
+                width: width, height: rowHeight,
+                pivotX: pivot.x, pivotY: pivot.y,
+                rotation: rotation, visual: visual
+            })
+        }
+
+        const margin = Math.max(6, inset) + (classic ? 4 : 0)
+        const bbox = {
+            x: minX - margin, y: minY - margin,
+            width: maxX - minX + margin * 2,
+            height: maxY - minY + margin * 2
+        }
+        const fitsSize = bbox.width <= screenRect.width - 4
+            && bbox.height <= screenRect.height - 4
+        let windowX = bbox.x
+        let shiftX = 0
+        if ((edge === 0 || edge === 1) && fitsSize) {
+            windowX = clamp(bbox.x, screenRect.x + 2, screenRight - bbox.width - 2)
+            shiftX = windowX - bbox.x
+        }
+        const windowY = bbox.y
+        const shiftY = 0
+        const insideScreen = fitsSize
+            && bbox.y >= screenRect.y + 2
+            && bbox.y + bbox.height <= screenBottom - 2
+            && (edge === 0 || edge === 1
+                ? true
+                : bbox.x >= screenRect.x + 2
+                    && bbox.x + bbox.width <= screenRight - 2)
+        let outsideDock = true
+        if (edge === 2) {
+            outsideDock = minX + shiftX >= rectRight(anchorRect) + 0.5
+        } else if (edge === 3) {
+            outsideDock = maxX + shiftX <= anchorRect.x - 0.5
+        }
+        return {
+            valid: insideScreen && outsideDock,
+            visibleCount: visible, hiddenCount: hidden,
+            style: style, direction: sign,
+            radius: radius, angleStep: angleStep, maxAngle: angle,
+            positions: positions, shiftX: shiftX, shiftY: shiftY,
+            windowRect: { x: windowX, y: windowY, width: bbox.width, height: bbox.height },
+            arcCenter: { x: baseCenterX + sign * radius, y: startCenterY },
+            anchor: { x: center.x, y: center.y }
         }
     }
 
-    raw = bounds(rects)
-    const margin = Math.max(6, inset) + (classic ? 4 : 0)
-    const bbox = {
-        x: raw.minX - margin,
-        y: raw.minY - margin,
-        width: raw.maxX - raw.minX + margin * 2,
-        height: raw.maxY - raw.minY + margin * 2
+    let signs
+    if (directionSetting === 1) {
+        signs = [-1]
+    } else if (directionSetting === 3) {
+        signs = [1]
+    } else if (directionSetting === 2) {
+        signs = [0]
+    } else {
+        signs = rightRoom >= leftRoom ? [1, -1] : [-1, 1]
     }
-    const windowX = clamp(bbox.x, screenRect.x + 2,
-        Math.max(screenRect.x + 2, screenRight - bbox.width - 2))
-    const windowY = clamp(bbox.y, screenRect.y + 2,
-        Math.max(screenRect.y + 2, screenBottom - bbox.height - 2))
-    const windowWidth = Math.min(bbox.width, screenRect.width - 4)
-    const windowHeight = Math.min(bbox.height, screenRect.height - 4)
-    const positions = rects.map(rect => ({
-        x: rect.x - windowX,
-        y: rect.y - windowY,
-        width: rect.width,
-        height: rect.height,
-        rotation: rect.rotation
-    }))
-    const valid = windowWidth > 0 && windowHeight > 0
-        && positions.every(position => position.x >= -0.5 && position.y >= -0.5
-            && position.x + position.width <= windowWidth + 0.5
-            && position.y + position.height <= windowHeight + 0.5)
+
+    let best = null
+    for (const sign of signs) {
+        for (let visible = Math.min(count, maxItems); visible >= 1; --visible) {
+            const candidate = buildCandidate(sign, visible)
+            if (!candidate.valid) {
+                continue
+            }
+            if (!best || candidate.visibleCount > best.visibleCount) {
+                best = candidate
+            }
+            break
+        }
+    }
+    if (!best) {
+        return invalid(count)
+    }
+
+    const windowX = best.windowRect.x
+    const windowY = best.windowRect.y
+    const positions = best.positions.map(position => {
+        const visual = position.visual
+        return {
+            x: position.x + best.shiftX - windowX,
+            y: position.y + best.shiftY - windowY,
+            width: position.width,
+            height: position.height,
+            pivotX: position.pivotX,
+            pivotY: position.pivotY,
+            rotation: position.rotation,
+            centerX: position.centerX + best.shiftX - windowX,
+            centerY: position.centerY + best.shiftY - windowY,
+            visual: {
+                x: visual.x + best.shiftX - windowX,
+                y: visual.y + best.shiftY - windowY,
+                width: visual.width, height: visual.height
+            }
+        }
+    })
     return {
-        valid: valid,
-        visibleCount: visible,
-        hiddenCount: hidden,
-        style: style,
-        direction: direction,
-        curve: direction * effectiveCurve,
+        valid: true,
+        visibleCount: best.visibleCount,
+        hiddenCount: best.hiddenCount,
+        style: best.style,
+        direction: best.direction,
+        radius: best.radius,
+        angleStep: best.angleStep,
+        maxAngle: best.maxAngle,
         positions: positions,
         windowRect: { x: windowX, y: windowY,
-                      width: Math.max(1, windowWidth), height: Math.max(1, windowHeight) },
-        anchor: { x: center.x - windowX, y: center.y - windowY }
+                      width: best.windowRect.width, height: best.windowRect.height },
+        arcCenter: { x: best.arcCenter.x + best.shiftX - windowX,
+                     y: best.arcCenter.y + best.shiftY - windowY },
+        anchor: { x: best.anchor.x - windowX, y: best.anchor.y - windowY }
     }
 }
 
