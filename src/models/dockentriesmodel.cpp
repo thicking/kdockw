@@ -134,10 +134,19 @@ void DockEntriesModel::setEntries(const QList<DockEntry> &entries)
 {
     QList<DockEntry> validEntries;
     QSet<QString> ids;
+    bool hasTrash = false;
     validEntries.reserve(entries.size());
     for (const DockEntry &entry : entries) {
         if (!entry.isValid() || ids.contains(entry.id)) {
             continue;
+        }
+        // Trash is a singleton widget. Keep the first persisted descriptor (ID
+        // and slot) and ignore hand-edited duplicates with other UUIDs.
+        if (entry.type == DockEntryType::BuiltInWidget && entry.widgetKind == QLatin1String("trash")) {
+            if (hasTrash) {
+                continue;
+            }
+            hasTrash = true;
         }
         ids.insert(entry.id);
         validEntries.append(entry);

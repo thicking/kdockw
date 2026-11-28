@@ -29,6 +29,34 @@ TEST_CASE("Dock entries model adds a single Trash widget", "[dock-entries][dock-
     CHECK_FALSE(entries.hasTrash());
 }
 
+TEST_CASE("Dock entries model keeps only the first Trash widget from a saved configuration",
+          "[dock-entries][dock-widgets][trash]")
+{
+    kdockw::DockEntriesModel entries;
+    const auto first = kdockw::DockEntry::trash(kdockw::DockWidgetSlot::Start);
+    const auto task = kdockw::DockEntry::task(QUrl(QStringLiteral("applications:org.kde.dolphin.desktop")));
+    const auto second = kdockw::DockEntry::trash(kdockw::DockWidgetSlot::End);
+    REQUIRE(first.id != second.id);
+
+    entries.setEntries({task, first, second});
+
+    REQUIRE(entries.entries().size() == 2);
+    CHECK(entries.entries().at(0).id == task.id);
+    CHECK(entries.entries().at(1).id == first.id);
+    CHECK(entries.entries().at(1).slot == kdockw::DockWidgetSlot::Start);
+    CHECK(entries.hasTrash());
+
+    QStandardItemModel tasks;
+    kdockw::DockPresentationModel presentation(&tasks, &entries);
+    QTRY_COMPARE(presentation.rowCount(), 2);
+    const int trashIndex = presentation.dockIndexForEntryId(first.id);
+    REQUIRE(trashIndex >= 0);
+    CHECK(presentation.data(presentation.index(trashIndex, 0),
+                            kdockw::DockPresentationModel::WidgetKindRole).toString()
+          == QStringLiteral("trash"));
+    CHECK(presentation.dockIndexForEntryId(second.id) == -1);
+}
+
 TEST_CASE("Dock entries model exposes typed roles and retains mixed order", "[dock-entries]")
 {
     kdockw::DockEntriesModel model;
