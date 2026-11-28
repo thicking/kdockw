@@ -127,6 +127,29 @@ layer blurring, while VeryHigh QtRendering remained crisp; CurveRendering was
 close but slightly heavier. The local setting fixes rotated labels without
 changing global KDockW text rendering.
 
+### Label position
+
+`DownloadsStackLabelPosition` selects where the Classic label sits relative
+to its file icon: `0` Automatic (default), `1` Left, or `2` Right. It is
+independent of `DownloadsStackCurvedDirection`: the bend and the label side
+are separate saved values, and changing one never rewrites the other.
+
+The layout keeps the icon centers on the existing arc and mirrors only the
+local row around the icon-center pivot. A left label therefore puts the icon
+at the right edge of its local row, and a right label puts it at the left
+edge. Radius, angular step, the 24° maximum angle, icon size, gaps, reveal
+animation, rotation and text rendering are unchanged. Cards ignore the
+setting because their label is part of the shared card.
+
+Automatic keeps the existing behavior: side docks place labels away from the
+dock; horizontal docks choose the side with more room and use the measured
+label widths and screen bounds. An explicit side is honored when the rotated
+bounding box fits after the existing visible-count and angle adaptation. If
+that side still cannot fit, the popup may use the opposite side for the
+current display only; the saved setting is not changed. If neither side can
+be placed, the existing Grid fallback is used. The effective side is part of
+the layout result so the QML visual and its hit target always agree.
+
 Hit testing follows the rotated QML item, so hover, opening, context menus,
 and drag-out match the visible position. Both styles share the same model,
 open/context/drag actions, and sequential reveal from the dock anchor.

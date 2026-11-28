@@ -147,6 +147,73 @@ DPR 1.0; the same prototype was also rendered with `QT_SCALE_FACTOR=1.25`
 and inspected at 1:1, where VeryHigh stayed crisp at 0–30°. Live fractional
 scaling of the full dock remains a manual check.
 
+## Fifth review round — selectable Classic label position
+
+The owner accepted the radial geometry, bend amplitude, coupled icon/label
+rotation, rotated-text quality and the overall Classic appearance. The only
+requested follow-up is an explicit label side for Classic.
+
+### Setting and UI
+
+- New key `DownloadsStackLabelPosition`: `0` Automatic (default), `1` Left,
+  `2` Right.
+- Settings → Downloads Stack → Label position is shown only for Curved +
+  Classic; Cards is unchanged because its label is part of the card.
+- The bend direction and label side are independent saved values. Changing
+  either one does not rewrite the other.
+- Existing configurations without the key keep Automatic through the KConfig
+  default.
+
+### Geometry
+
+- The label is mirrored locally around the icon-center pivot. Left places the
+  icon at the right edge of the row; Right places it at the left edge.
+- Icon centers stay on the accepted arc. Radius, angular step, the 24° limit,
+  pivot identity, rotation, icon size, gaps, reveal animation and
+  `Text.QtRendering`/`VeryHighRenderTypeQuality` are unchanged.
+- Automatic keeps the previous side-dock and horizontal-room logic.
+- An explicit side is used when the rotated visual bounds fit. If it still
+  does not fit after the existing visible-count and angle adaptation, the
+  popup may use the opposite side for the current display only; the saved
+  value is untouched. If neither side fits, the existing Grid fallback is
+  used. Vertical docks reject labels toward the dock.
+
+### Verification
+
+- New layout tests cover mirrored icon centers and pivots, independence from
+  bend direction, unchanged Cards geometry, all four dock edges, screen
+  bounds, variable label widths and vertical-dock rejection.
+- New popup test covers the display-only side fallback and confirms that the
+  saved position and direction remain unchanged.
+- Settings test covers the default, visibility for Curved + Classic, and
+  persistence; the generic autosave test now includes the new key.
+- Production CTest: **274/274**.
+- Diagnostic CTest: **278/278**.
+- New layout tests: `test_curvedClassicLabelSideMirrorsIconCenters`,
+  `test_curvedLabelSideIsIndependentOfBendDirection`,
+  `test_curvedCardsIgnoreLabelSide`,
+  `test_curvedExplicitLabelSidesStayOnScreen`,
+  `test_curvedVerticalDockRejectsTowardDockLabels`, and the variable-width
+  test now runs for both label sides.
+- Popup test: `test_popupClassicLabelPositionAndFallback` verifies display-only
+  fallback, unchanged saved value, pivot and all-direction independence.
+- Settings/config: default Automatic, Curved+Classic visibility, persistence
+  across restart, and the generic autosave test includes the new key.
+- Russian translation: `msgfmt --check --check-format` passed.
+
+### Live evidence
+
+- `.agent-work/screenshots/downloads-stack-label/automatic.png` — Automatic labels, real XDG Downloads, red test icon.
+- `.agent-work/screenshots/downloads-stack-label/left.png` — explicit Left labels.
+- `.agent-work/screenshots/downloads-stack-label/right.png` — explicit Right labels.
+- Popup crops: `automatic-popup.png`, `left-popup.png`, `right-popup.png`.
+
+### Candidate
+
+`downloads-stack-review`, real XDG Downloads, Classic, direction Right,
+Automatic label position by default. Source/stage GNU Build ID:
+`9fd3086bfe664ed93bf286021f826d905a523cf8`; version `0.8.0-dev`. Owner acceptance remains pending.
+
 ## Scope
 
 The Downloads Stack is a built-in KDockW widget for the XDG Downloads
@@ -205,6 +272,7 @@ Stored in `kdockwrc` under `[DownloadsStack]`:
 - `DownloadsStackIconStyle` — Folder / Stack / Custom.
 - `DownloadsStackCurvedStyle` — Cards / Classic.
 - `DownloadsStackCurvedDirection` — Automatic / Left / Straight / Right.
+- `DownloadsStackLabelPosition` — Automatic / Left / Right for Classic labels; independent of the bend direction.
 - `DownloadsStackCustomIconName` — selected theme icon for Custom.
 - `DownloadsStackCustomIconPath` — selected local image for Custom.
 - `DownloadsStackSortMode` — Added / Name / Modified / Type.
@@ -222,8 +290,9 @@ All new user-visible strings added by this task have Russian translations in
 ### Production Release
 
 - Build: `build/v080-production-release`, Release, `KDOCKW_DIAGNOSTIC_BUILD=OFF`.
-- Full CTest: **273/273 passed** on 2026-11-27 after the final Classic,
-  direction, and real-progress changes.
+- Full CTest: **274/274 passed** on 2026-11-28 after the label-position
+  changes, including the previous Classic, direction and real-progress
+  coverage.
 - New targeted tests:
   - `[downloads-stack]` 8 cases: listing/empty/live changes, sorting,
     completion/cancellation/dedup, progress filtering, missing/recreated
@@ -241,7 +310,15 @@ All new user-visible strings added by this task have Russian translations in
   - `qml_tst_downloads_stack_dock`: real `main.qml` delegate, shared popup,
     Fan/Grid/Curved switch, Classic/Cards and direction routing, activation.
   - `qml_tst_downloads_stack_settings`: four modes, three icon styles,
-    Cards/Classic and four directions, Custom theme/image/reset controls.
+    Cards/Classic, four directions, Automatic/Left/Right label position,
+    Custom theme/image/reset controls.
+  - `qml_tst_downloads_stack` label-position cases: mirrored centers/pivots,
+    direction independence, unchanged Cards geometry, four-edge bounds,
+    vertical-dock rejection, display-only fallback, and both label widths.
+  - `Downloads Stack settings use the existing widget configuration`: default
+    Automatic and persistence of Left/Right across restart.
+  - `Changing any single setting persists it across a restart` includes
+    `DownloadsStackLabelPosition`.
   - `Downloads stack recognizes Yandex hidden temporary files and their
     completion`: hidden six-character temp, dotted desktop identity,
     recognized progress, completion via the new final file, `.~`
@@ -252,13 +329,14 @@ All new user-visible strings added by this task have Russian translations in
 ### Diagnostic Release
 
 - Build: `build/v080-diagnostic-release`, Release, `KDOCKW_DIAGNOSTIC_BUILD=ON`.
-- Full CTest: **277/277 passed** on 2026-11-27 on the radial and text source
-  revision. An earlier full run in this review round hit the known
-  `kdockw_update_checker_launcher_tests` process-environment race; its
-  isolated retry passed 15/15, and the final full run passed all 277. The
-  stage was afterwards reinstalled from the same source, which produced the
-  final Build ID below; the three Downloads Stack tests passed again on that
-  stage.
+- Full CTest: **278/278 passed** on 2026-11-28 on the label-position source
+  revision. An intermediate full run exposed a missing autosave connection
+  for the new key; it was fixed in `src/app/application.cpp`, and the final
+  full run passed all 278. The known
+  `kdockw_update_checker_launcher_tests` process-environment race also
+  appeared in one intermediate Production run; the final Production run
+  passed 274/274. The stage was reinstalled from the final source; the
+  Downloads Stack tests passed on that stage.
 - Diagnostic-only downloads directory override:
   `KDOCKW_DIAGNOSTIC_DOWNLOADS_DIR` (ignored by production builds). It is
   consumed and cached before child processes are launched.
@@ -280,18 +358,20 @@ All new user-visible strings added by this task have Russian translations in
   `48f7ab7` (`feat(dock): complete Downloads Stack modes and icons`),
   `facb003` (`feat(dock): add classic Downloads Stack and fix browser
   progress`), `1d6ab48` (`feat(dock): draw Downloads Stack on a radial arc`),
-  and `8d1a2c9` (`fix(dock): sharpen rotated Downloads Stack labels`).
+  `8d1a2c9` (`fix(dock): sharpen rotated Downloads Stack labels`), and
+  `853dccb` (`feat(dock): add Downloads Stack label position`).
 - Stage: `build/v080-diagnostic-release/stage/bin/kdockw`.
 - Version: `0.8.0-dev`.
-- GNU Build ID: `6fba428c5d5516d994d0a9b420ae89fdac1bcfed`.
+- GNU Build ID: `9fd3086bfe664ed93bf286021f826d905a523cf8`.
 - The launcher verified source/stage Build ID equality and the staged Russian
   catalog against the current build before starting the candidate.
 - Profile: `downloads-stack-review`.
-- Settings: Curved mode, Classic style, Right direction, newest-first
-  sorting, progress and completion animation enabled. The visual fixture used
+- Settings: Curved mode, Classic style, Right direction, Automatic label
+  position, newest-first sorting, progress and completion animation enabled. The visual fixture used
   a bright custom image so the widget could be located reliably in the dark
   and light screenshots; the final acceptance profile uses the saved
-  `folder-download` theme icon.
+  `folder-download` theme icon. The label-position screenshots used the bright
+  `folder-red` theme icon only to make the widget easy to locate.
 - Screenshot fixture: `$PWD/.agent-work/fixtures/downloads-stack/demo` (created only for
   automated visual review; the owner's real Downloads directory was not
   modified except for removable test downloads). It contains images, a PDF
@@ -404,6 +484,10 @@ task card and `Projects/KDockW/attachments/` in the owner's vault:
 - `v080-downloads-radial-final-candidate-2026-11-27.png` — the running final
   diagnostic candidate with the real XDG Downloads directory, the saved
   `folder-download` theme icon, Classic style, and Right direction.
+- `v080-downloads-label-automatic-2026-11-28.png` — Classic with Automatic
+  label position on the real XDG Downloads.
+- `v080-downloads-label-left-2026-11-28.png` — Classic with Left labels.
+- `v080-downloads-label-right-2026-11-28.png` — Classic with Right labels.
 - A left-edge corner Fan was also inspected live; its arc shifted into the
   available quadrant and stayed on screen.
 
@@ -429,6 +513,12 @@ task card and `Projects/KDockW/attachments/` in the owner's vault:
       length changes. Straight must have zero tilt.
 - [ ] Inspect the rotated labels at normal and fractional scaling for torn
       glyphs, blur, color fringing, or a pre-rasterized look.
+- [ ] Select Automatic, Left, and Right for Classic at each bend direction
+      and confirm the labels mirror around the unchanged icon centers.
+- [ ] Confirm Cards does not expose the label-position control and its card
+      layout is unchanged.
+- [ ] Near screen edges, confirm an explicit side is honored or safely
+      mirrored for display only without rewriting the saved value.
 - [ ] Verify Curved with 1, 5, 9, and many files: the column stays readable,
       screen-bounded, and its final row opens Grid.
 - [ ] Verify Fan with 1, 5, 10, and many files: names, hover, “more items” to
@@ -459,6 +549,11 @@ task card and `Projects/KDockW/attachments/` in the owner's vault:
 - Classic caps names at 240 px and elides longer text; the tooltip exposes the
   full name. The whole entry rotates around the icon center, so QML hit
   testing follows the visible rotated shape.
+- An explicit Left/Right label side may be mirrored for the current display
+  when the requested side cannot fit after the existing visible-count and
+  angle adaptation. The saved value is not rewritten; if neither side fits,
+  the existing Grid fallback is used. Cards never exposes or applies the
+  setting.
 - The radial maximum angle is 24° in the tested implementation. Raw
   CurveRendering and NativeRendering were not selected: VeryHigh QtRendering
   was the cleanest consistent result at 12–14 px labels.
