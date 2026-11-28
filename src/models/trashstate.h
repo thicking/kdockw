@@ -5,9 +5,11 @@
 
 #include <QList>
 #include <QObject>
+#include <QPointer>
 #include <QUrl>
 
 class KDirWatch;
+class KJob;
 
 namespace kdockw
 {
@@ -32,9 +34,14 @@ public:
     /// Opens trash:/ in the default file manager.
     Q_INVOKABLE void open();
     /// Moves @p urls to the trash with KDE's standard confirmation and Undo record.
-    Q_INVOKABLE void moveToTrash(const QList<QUrl> &urls);
+    /// Returns true only when a valid request was started; the KIO job itself
+    /// completes asynchronously and may still be cancelled or fail.
+    Q_INVOKABLE bool moveToTrash(const QList<QUrl> &urls);
     /// Empties the trash after KDE's standard confirmation.
     Q_INVOKABLE void emptyTrash();
+
+    /// True when every URL is a local user file/directory that may be trashed.
+    [[nodiscard]] static bool canTrashUrls(const QList<QUrl> &urls);
 
     /// Re-reads trashrc. Called by the file watch; public for tests.
     void refresh();
@@ -44,6 +51,7 @@ Q_SIGNALS:
 
 private:
     KDirWatch *m_watch = nullptr;
+    QPointer<KJob> m_emptyJob;
     bool m_empty = true;
 };
 

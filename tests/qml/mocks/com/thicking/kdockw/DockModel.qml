@@ -57,7 +57,15 @@ QtObject {
         function _record(name, args) { calls = calls.concat([{ name: name, args: Array.from(args) }]) }
         function callsTo(name) { return calls.filter(c => c.name === name) }
         function open() { _record("open", arguments) }
-        function moveToTrash(urls) { _record("moveToTrash", arguments) }
+        function moveToTrash(urls) {
+            const list = Array.from(urls)
+            const accepted = list.length > 0 && list.every(url => {
+                const value = url.toString()
+                return value.startsWith("file://") && !value.includes("/applications/")
+            })
+            if (accepted) _record("moveToTrash", arguments)
+            return accepted
+        }
         function emptyTrash() { _record("emptyTrash", arguments) }
         function reset() { empty = true; calls = [] }
     }

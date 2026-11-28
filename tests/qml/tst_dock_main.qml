@@ -4877,6 +4877,35 @@ Item {
             compare(DockActions.callsTo("addLauncher").length, 0)
         }
 
+        function test_externalDropOnTrashRejectsNonFileRequests() {
+            addTrashWidget()
+            const dock = makeDock(1)
+            const area = T.findFirst(dock, o => o.objectName === "externalDropArea")
+            const invalidDrops = [
+                ["applications:org.kde.dolphin.desktop"],
+                ["https://example.test/file"],
+                ["smb://server/share/file"],
+                ["trash:/0-old.txt"],
+                ["file:///tmp/note.txt", "applications:org.kde.dolphin.desktop"],
+            ]
+            for (let i = 0; i < invalidDrops.length; ++i) {
+                const drop = {
+                    hasUrls: true,
+                    urls: invalidDrops[i],
+                    formats: [],
+                    accepted: true,
+                }
+                area.dropTargetIndex = 0
+                area.processDrop(drop)
+                verify(!drop.accepted, "invalid Trash drop must be rejected: " + invalidDrops[i])
+            }
+            compare(DockModel.trashState.callsTo("moveToTrash").length, 0)
+            compare(DockActions.callsTo("addLauncher").length, 0,
+                    "a rejected Trash drop must not fall back to adding a launcher")
+            compare(DockActions.callsTo("addFolderStack").length, 0,
+                    "a rejected Trash drop must not fall back to adding a folder stack")
+        }
+
         function test_widgetManagerAddsOneTrashWidget() {
             const dock = makeDock(0)
             const manager = dock.builtInWidgetManager

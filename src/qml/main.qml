@@ -3025,7 +3025,14 @@ Item {
                         dropTargetIndex = -1
                         return
                     }
-                    DockModel.trashState.moveToTrash(drop.urls)
+                    // The backend validates every URL before starting the
+                    // asynchronous KIO job. A rejected request is not accepted
+                    // and never falls through to launcher/folder handling.
+                    if (!DockModel.trashState.moveToTrash(drop.urls)) {
+                        drop.accepted = false
+                        dropTargetIndex = -1
+                        return
+                    }
                     drop.accepted = true
                     dropTargetIndex = -1
                     return
