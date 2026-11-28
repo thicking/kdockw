@@ -55,8 +55,8 @@ private:
  * The hidden suffix exposed to the Overflow Stack popup.
  *
  * Spacers and separators are layout decoration and are skipped; tasks, Folder
- * Stacks, the Launcher and the media widget remain addressable by their real
- * task/entry identities.
+ * Stacks, the Launcher, the media widget and Trash remain addressable by their
+ * real task/entry identities.
  */
 class DockOverflowRowsModel final : public QAbstractListModel
 {

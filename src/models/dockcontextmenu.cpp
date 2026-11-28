@@ -264,6 +264,26 @@ void DockContextMenu::showForTrash()
     showMenu(createContextMenu(data, this));
 }
 
+void DockContextMenu::requestManageWidgets()
+{
+    Q_EMIT manageWidgetsRequested();
+}
+
+void DockContextMenu::requestSettings()
+{
+    Q_EMIT settingsRequested();
+}
+
+void DockContextMenu::requestAbout()
+{
+    Q_EMIT aboutRequested();
+}
+
+void DockContextMenu::requestQuit()
+{
+    qApp->quit();
+}
+
 void DockContextMenu::showMenu(QMenu *menu)
 {
     // Open before popup(): the popup grab makes QtWayland send the dock a

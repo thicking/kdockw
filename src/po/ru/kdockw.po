@@ -2642,3 +2642,19 @@ msgstr "В доке уже есть виджет «Корзина»."
 #: src/qml/main.qml
 msgid "Add a Trash widget that shows when the trash is full and takes dropped files."
 msgstr "Добавить виджет «Корзина», который показывает, есть ли в корзине файлы, и принимает перетаскиваемые файлы."
+
+#: src/qml/OverflowStackPopup.qml
+msgid "Empty Trash"
+msgstr "Очистить корзину"
+
+#: src/qml/OverflowStackPopup.qml
+msgid "Manage Widgets..."
+msgstr "Управление виджетами…"
+
+#: src/qml/OverflowStackPopup.qml
+msgid "Settings..."
+msgstr "Параметры…"
+
+#: src/qml/OverflowStackPopup.qml
+msgid "Quit KDockW"
+msgstr "Выйти из KDockW"

@@ -329,7 +329,9 @@ bool DockOverflowRowsModel::representsRow(int sourceRow) const
         return false;
     }
     const QString widgetKind = m_source->data(index, DockPresentationModel::WidgetKindRole).toString();
-    return widgetKind == QLatin1String("applicationLauncher") || widgetKind == QLatin1String("mediaPlayer");
+    return widgetKind == QLatin1String("applicationLauncher")
+        || widgetKind == QLatin1String("mediaPlayer")
+        || widgetKind == QLatin1String("trash");
 }
 
 void DockOverflowRowsModel::rebuild()
