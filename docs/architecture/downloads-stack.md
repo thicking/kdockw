@@ -49,6 +49,7 @@ Widget preferences are stored in the existing KConfig file under
 | `DownloadsStackIconStyle` | 0 Folder, 1 Stack, 2 Custom |
 | `DownloadsStackCurvedStyle` | 0 Cards, 1 Classic |
 | `DownloadsStackCurvedDirection` | 0 Automatic, 1 Left, 2 Straight, 3 Right |
+| `DownloadsStackLabelPosition` | 0 Automatic, 1 Left, 2 Right (Classic only) |
 | `DownloadsStackCustomIconName` | Theme icon name for Custom style |
 | `DownloadsStackCustomIconPath` | Local image URL for Custom style |
 | `DownloadsStackSortMode` | 0 added, 1 name, 2 modified, 3 type |
