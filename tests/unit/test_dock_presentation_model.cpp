@@ -316,7 +316,8 @@ TEST_CASE("Application Launcher and compact media participate in dock magnificat
         CHECK(spec.value(QStringLiteral("size")).toDouble() == expectedSize);
         const bool expectedScalesWithIcon = kind == QLatin1String("separator")
             || kind == QLatin1String("applicationLauncher")
-            || kind == QLatin1String("mediaPlayer");
+            || kind == QLatin1String("mediaPlayer")
+            || kind == QLatin1String("trash");
         CHECK(spec.value(QStringLiteral("scalesWithIcon")).toBool() == expectedScalesWithIcon);
         CHECK(spec.value(QStringLiteral("canMagnify")).toBool()
               == (kind == QLatin1String("applicationLauncher") || kind == QLatin1String("mediaPlayer") || kind == QLatin1String("trash")));
