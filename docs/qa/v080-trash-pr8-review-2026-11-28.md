@@ -9,7 +9,7 @@ Target: `main`
 Review base: `36e30d0` (`feat/v0.8.0-adaptive-dock-sizing`)
 Review branch: `review/v080-trash-pr8`
 Worktree: `/home/stout/Documents/vibecoding/kdockw/.agent-work/worktrees/trash-pr8-review`
-Status: **review / Request Changes**; not merged, no GitHub comment published.
+Status: **review / hardening complete**; owner final acceptance pending. PR #8 remains open and unmodified on GitHub.
 
 ## Original commits
 
@@ -282,6 +282,249 @@ Review branch full runs:
 - The profile contains one Trash widget, Downloads Stack, and the real XDG
   Downloads directory; the dock config is isolated.
 - The candidate is running for owner inspection.
+
+
+---
+
+## Hardening follow-up — 2026-11-28
+
+Owner decision: keep the contributor's accepted widget design and behavior, do
+not send the PR back for changes, and perform the integration and reliability
+work locally. The review branch now contains the original author commit plus
+separate hardening commits. PR #8 and Issue #6 were not modified.
+
+### Commits
+
+Contributor and original integration:
+
+- `f3432a54371aa95cfde45b569168381a3a4a9a84` — original PR #8 commit by
+  `svan71`.
+- `0a57ed5` — cherry-pick of `f3432a5` with the author preserved.
+- `79ba70c` — integration test expectation for v0.8.0 `scalesWithIcon`.
+- `248a69d` — initial independent review report.
+
+Local hardening commits:
+
+- `f3fef24` — Overflow Stack and magnification integration.
+- `f868b4f` — drop validation and KIO operation hardening.
+- `ee32b6e` — single-Trash configuration normalization.
+- This documentation commit records the final status, evidence and candidate.
+
+### Final finding status
+
+| ID | Severity | Status | Resolution |
+|---|---|---|---|
+| R1 | High | **Fixed** | Trash is admitted to the Overflow hidden-suffix model and rendered with its live icon, activation and menu. |
+| R2 | High | **Fixed** | `zoomLayoutSpecs()` now marks Trash as magnifiable, matching `allZoomLayoutSpecs()` and the effective icon size. |
+| R3 | High/Medium | **Fixed** | Only local user files, directories, symlinks and non-installed `.desktop` files are accepted; application-menu, installed-entry, remote, virtual and mixed requests are rejected before KIO starts. |
+| R4 | Medium | **Fixed** | Loading keeps the first valid Trash descriptor and ignores later UUIDs while preserving its ID and slot. |
+| R5 | Medium | **Fixed** | KIO results refresh state, duplicate Empty Trash jobs are suppressed, and success is reported only after a successful result; errors and cancellation use KIO's standard UI. |
+| R6 | Medium/Low | **Accepted UX** | No new settings page, custom icons, menu items or widget-manager changes. Native dock menu and Manage Widgets remain unchanged. |
+| R7 | Low | **Not reproduced / no change** | `KDirWatch` follows normal rewrites and atomic `trashrc` replacement. No polling was added; sleep/re-show was not reproduced. |
+| R8 | Low | **Not a defect** | The diagnostic candidate keeps an isolated Trash store and profile `trashrc`; the real user trash remains untouched. |
+
+### R1 — Overflow Stack
+
+Files:
+
+- `src/models/dockrowmodels.cpp:318-335` — `representsRow()` admits
+  `widgetKind="trash"`.
+- `src/qml/OverflowStackPopup.qml:195-199` — left click opens `trash:/`.
+- `src/qml/OverflowStackPopup.qml:216-222` — right click opens the Trash menu.
+- `src/qml/OverflowStackPopup.qml:235-276` — in-scene QML menu with Open,
+  Empty Trash and the KDockW submenu.
+- `src/models/dockcontextmenu.cpp:267-285` — request wrappers that emit the
+  same Manage Widgets, Settings, About and Quit commands for the QML menu.
+- `src/qml/OverflowStackPopup.qml:424-473` — live `user-trash` /
+  `user-trash-full` icon and localised display name.
+
+A native `QMenu` opened from the overflow surface was visible but off-screen or
+stacked below the popup on Wayland; the popup surface reports an unreliable
+cursor position while closing. The overflow Trash menu therefore uses an
+in-scene `QQC2.Menu`. The native dock-icon menu is unchanged.
+
+Regression coverage:
+
+- `tests/unit/test_dock_presentation_model.cpp` — hidden suffix contains one
+  Trash with its real entry ID, the full row restores the same identity, and
+  separators/spacers stay out.
+- `tests/qml/tst_overflow_stack.qml` — live empty/full icon, menu items,
+  disabled/enabled Empty Trash, Open activation and menu visibility.
+
+### R2 — Magnification
+
+File: `src/models/dockpresentationmodel.cpp:369-394`. Trash is included in
+`canMagnify` in the live `zoomLayoutSpecs()`, matching `allZoomLayoutSpecs()`.
+The existing magnification test now verifies both lists, `scalesWithIcon`,
+size equality and Trash magnifiability. Live hover on the final candidate shows
+the Trash icon growing and returning to rest.
+
+### R3 — Safe drops
+
+Files:
+
+- `src/models/trashstate.cpp:33-114` — validation helpers.
+- `src/models/trashstate.cpp:134-161` — `canTrashUrls()` and
+  `moveToTrash()` returning whether a job started.
+- `src/qml/main.qml:3025-3039` — the drop is accepted only when the backend
+  returns true; a rejected request does not fall through to launcher or Folder
+  Stack handling.
+
+Accepted: local files, directories, symlinks (including broken symlinks) and
+user `.desktop` files outside application directories.
+
+Rejected: non-`file:` schemes (`applications:`, `trash:`, remote and virtual
+URLs), `file://host/...`, missing paths, `.desktop` files under any
+`QStandardPaths::ApplicationsLocation` directory (system, user, Flatpak), and
+paths inside the home Trash directory. A multi-file drop is all-or-nothing.
+
+QML rejects Plasma task-manager drags before calling the backend. Application
+menu drags carry `applications:` or a system `.desktop` path and are rejected
+by the backend even if the MIME format differs.
+
+Asynchronous contract: `moveToTrash()` returns true after validation and job
+start; KIO confirmation, cancellation and completion remain asynchronous. A
+cancelled or failed job is not a success notification, and the GUI never blocks
+on KIO.
+
+### R4 — Duplicate configuration
+
+File: `src/models/dockentriesmodel.cpp:133-156`. `setEntries()` tracks a local
+`hasTrash` flag, keeps the first valid Trash descriptor and skips later ones.
+The saved ID and slot are preserved, and other entries are untouched.
+
+This mirrors the existing singleton append guards. The same loader-level gap
+exists for Application Launcher, Media Player and Downloads Stack duplicates;
+it is recorded as separate pre-existing debt, not expanded into this task.
+
+Regression coverage: `tests/unit/test_dock_entries_model.cpp` loads two Trash
+descriptors with distinct UUIDs and verifies one row, the first ID/slot and no
+second presentation row.
+
+### R5 — KIO reliability
+
+File: `src/models/trashstate.cpp:163-191`.
+
+- Move jobs refresh state on `KJob::result`; no global lock is introduced.
+- `emptyTrash()` keeps a `QPointer<KJob>`, ignores a second request while the
+  first is running, refreshes state on completion, and emits
+  `Trash: emptied` only on `KJob::NoError`.
+- Cancellation and failures are left to KIO's standard `DefaultConfirmation`
+  and UI delegate; no duplicate success or custom error dialog is added.
+- `open()` keeps the existing `OpenUrlJob` UI delegate and job lifetime.
+
+Undo support remains in `DeleteOrTrashJob`. The confirmation policy remains
+`DefaultConfirmation`; system KDE settings were not changed.
+
+### R7 — State freshness
+
+`KDirWatch` already receives `deleted` and `created` for atomic replacement.
+A new regression test replaces `trashrc` through `QSaveFile` and verifies the
+state changes without a manual refresh. Normal KIO rewrites, Dolphin moves and
+restores were exercised live. Sleep/resume and dock re-show were not
+reproduced as a failure, so no polling or additional refresh path was added.
+
+### Tests
+
+Final review-branch runs after the hardening and QML menu changes:
+
+- Production CTest: **284/284 passed**.
+- Diagnostic CTest: **288/288 passed**.
+- All Trash unit/model/QML/overflow tests pass; no tests were weakened,
+  skipped or removed.
+- Russian catalog builds and is staged; the overflow menu uses the translated
+  `Открыть`, `Очистить корзину`, `Управление виджетами…`, `Параметры…` and
+  `Выйти из KDockW` strings.
+- `git diff --check` passes.
+- `scripts/check_docs_seo.py` passes.
+
+### Live verification
+
+Environment: TUXEDO OS, KDE Plasma 6.6.6, Qt 6.10.2, KDE Frameworks 6.24,
+Wayland.
+
+| Check | Result |
+|---|---|
+| Add via Manage Widgets | Covered by the owner's PR #8 acceptance and `test_widgetManagerAddsOneTrashWidget`; not repeated in the final live pass. |
+| Empty icon | Verified live. |
+| Full icon after file/folder move | Verified live with isolated `kioclient` moves. |
+| Open Trash | Verified live; Dolphin opened the isolated empty Trash while the real Trash was non-empty. |
+| Dock context menu | Verified live: Open, disabled/enabled Empty Trash and KDockW submenu. |
+| Empty Trash | Verified live on the isolated Trash from the dock menu; icon returned to empty and the KIO success path ran. |
+| Cancel Empty Trash | Verified live: the fixture and full icon remained. |
+| Magnification | Verified live with hover/rest screenshots. |
+| Adaptive sizing / overflow | Verified live at 72 px with ten fixed spacers: icons shrank, the ellipsis appeared and Trash moved to the hidden suffix. |
+| Trash in Overflow | Verified live: the popup showed one Trash tile with the live icon. |
+| Open from Overflow | Verified live: the Trash tile opened the isolated Dolphin Trash. |
+| Overflow context menu | Verified live: in-scene menu showed Open, Empty Trash and KDockW; Empty Trash triggered the KIO confirmation. |
+| Return to main area | Verified by restarting the normal profile; the same Trash entry ID remained visible. |
+| Remove and re-add | QML widget-manager test covers add/limit; not repeated live. |
+| Persistence after restart | Normal profile `kdockwrc` SHA-256 was unchanged across restarts; one Trash with the same ID and `end` slot remained. |
+| Neighbour icons | No substitution or duplicate appeared in the normal and overflow screenshots. |
+
+The overflow profile was a copy with ten 512 px spacers added only to force a
+real hidden suffix. The normal profile was not rewritten.
+
+### Candidate
+
+- Branch: `review/v080-trash-pr8`
+- Worktree: `.agent-work/worktrees/trash-pr8-review`
+- Version: `0.8.0-dev`
+- Stage/running binary:
+  `.agent-work/worktrees/trash-pr8-review/build/v080-diagnostic-release/stage/bin/kdockw`
+- GNU Build ID: `4548463353ef583de798621dec726be1c82ea5fc`
+- Profile: `trash-pr8-review`; isolated `XDG_CONFIG_HOME`, `XDG_DATA_HOME` and
+  `XDG_CACHE_HOME`.
+- The stage and running executable are byte-identical; the source build has the
+  same Build ID but a different install RPATH.
+- The candidate is running for final owner acceptance.
+- Stop and restore: `tools/kdockw-v080-dev-stop-and-restore` from the worktree.
+
+### Isolation evidence
+
+- Isolated Trash: `diagnostics/v080-dev/launcher-state/runtime-data/Trash`.
+- Profile `trashrc`: `[Status] Empty=true`.
+- Real `~/.local/share/Trash/files` still contains the owner's two pre-existing
+  items; it was never emptied or modified.
+- Test fixtures were restored or removed from the isolated Trash. No real
+  document, desktop file or trash entry was touched.
+
+### Remaining limitations
+
+- KIO's native confirmation dialog is a QWidget surface; automated pointer
+  clicks on it are less reliable than keyboard activation. The live cancel and
+  successful-empty paths were verified, but the final owner check should use
+  the real UI.
+- Automated tests cover validation, the QML acceptance contract, duplicate
+  configuration, overflow presentation and state watching. They do not
+  simulate a KIO worker failure or a real external file-manager drag.
+- Application Launcher, Media Player and Downloads Stack have the same
+  loader-level duplicate gap as R4; they are intentionally out of scope.
+- The diagnostic profile's isolated Trash can diverge from a copied profile's
+  `trashrc` because `trashrc` lives per `XDG_CONFIG_HOME` while the Trash store
+  lives in `XDG_DATA_HOME`. This is a test-profile artifact, not a normal
+  single-profile setup.
+- The overflow Trash menu is a QML menu for Wayland stacking reliability; the
+  dock icon continues to use the native menu. Both expose the same actions.
+
+### Integration plan
+
+1. Keep PR #8 open and unmodified.
+2. Merge the current development branch into `review/v080-trash-pr8` (do not
+   rebase or squash) so the main-branch docs and the original author commit
+   coexist.
+3. After owner acceptance, create an integration PR from the review branch to
+   `feat/v0.8.0-adaptive-dock-sizing`. The PR body must credit `svan71`, link
+   PR #8 and Issue #6, list the hardening commits and state that the original
+   commit is preserved.
+4. Merge the integration PR; close PR #8 as superseded with a thank-you note,
+   or leave it open only if the owner prefers a different GitHub workflow.
+   Do not push to the contributor's branch and do not force-push history.
+   The original commit body contains `Closes #6`; merging to the default branch
+   may auto-close Issue #6. If the owner wants the issue kept open until the
+   release, adjust the integration PR text or reopen the issue after merge.
+5. Re-run the release gates from `docs/releasing/` before the v0.8.0 release.
+
 
 ## Recommendation
 

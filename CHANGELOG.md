@@ -22,6 +22,9 @@ carried forward from the Krema-based development period.
 ### Improved
 
 - Curved Downloads Stack now places complete icon-and-label entries on one smooth radial arc. Icons and labels rotate progressively together around the icon center; Straight is perfectly level, Cards keeps a gentler orientation, and the whole composition is fitted to the available screen. Rotated names use high-quality Qt text rendering for crisp English and Russian labels.
+- The Trash widget now appears in the Overflow Stack with its live empty/full icon, opening action and context menu instead of disappearing when the dock runs out of space.
+- Trash drops now accept only local user files, folders and user desktop shortcuts. Application-menu entries, installed-application shortcuts, remote URLs and other non-file drags are rejected instead of being silently reported as successful.
+- Empty Trash is protected against repeated clicks while an operation is already running, and a cancelled or failed operation no longer produces a success notification.
 
 ### Fixed
 
@@ -29,6 +32,8 @@ carried forward from the Krema-based development period.
 - Downloads Stack now shows real Yandex Browser download progress. Yandex hides its temporary file behind a name such as `.ru.yandex.desktop.browser.iVfz0z` instead of `.crdownload`; the widget now recognizes that form, Chromium's opaque `.~` file, and ignores stale interrupted files so the indicator cannot remain active forever.
 - Kept the vertical dock's top and bottom spacing symmetrical after automatic sizing and prevented the last icon from being clipped when the available screen area is shorter than the full display.
 - Downloads Stack folder icons now follow the active system icon theme, and the Folder and Custom icon styles match the size of other dock icons on every dock edge, with automatic sizing, and during magnification.
+- Fixed the Trash widget not magnifying with other icons. It now uses the same effective icon size, automatic sizing and horizontal or vertical dock geometry as an application icon.
+- Loading a saved configuration with more than one Trash widget now keeps the first one and ignores duplicate hand-edited entries.
 
 ## [0.7.2] - 2026-11-25
 
