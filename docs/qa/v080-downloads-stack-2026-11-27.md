@@ -1,7 +1,6 @@
 # v0.8.0 Downloads Stack — verification — 2026-11-27
 
-Status: **review**. Owner visual and functional acceptance is pending; this task
-is not `done`. No push, merge, tag, or release was performed.
+Status: **done**. The owner accepted the final Downloads Stack implementation and the label-position setting on 2026-11-28. No push, merge, tag, or release was performed.
 
 ## Third review round — Classic Curved and real Yandex progress
 
@@ -212,7 +211,7 @@ requested follow-up is an explicit label side for Classic.
 
 `downloads-stack-review`, real XDG Downloads, Classic, direction Right,
 Automatic label position by default. Source/stage GNU Build ID:
-`9fd3086bfe664ed93bf286021f826d905a523cf8`; version `0.8.0-dev`. Owner acceptance remains pending.
+`9fd3086bfe664ed93bf286021f826d905a523cf8`; version `0.8.0-dev`. Owner acceptance completed on 2026-11-28.
 
 ## Scope
 
