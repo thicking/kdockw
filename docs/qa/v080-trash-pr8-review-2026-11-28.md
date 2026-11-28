@@ -9,8 +9,9 @@ Target: `main`
 Review base: `36e30d0` (`feat/v0.8.0-adaptive-dock-sizing`)
 Review branch: `review/v080-trash-pr8`
 Worktree: `/home/stout/Documents/vibecoding/kdockw/.agent-work/worktrees/trash-pr8-review`
-Status: **owner accepted 8/8; independent review PASS**; integration pending the
-owner's decision. PR #8 remains open and unmodified on GitHub.
+Status: **owner accepted 8/8; independent review Request Changes (R5 error
+UI)**; integration is blocked pending a decision/fix. PR #8 remains open and
+unmodified on GitHub.
 
 ## Owner acceptance — 2026-11-29
 
@@ -24,7 +25,7 @@ accepted the interface, connection logic and functionality. Accepted build:
 
 ## Independent review — 2026-11-29
 
-Result: **PASS**. No blocking defects were found.
+Result: **Request Changes**. One confirmed Medium defect remains (R5).
 
 - Reviewed the original `f3432a5` diff and every follow-up commit against the
   actual source, not only the previous report.
@@ -34,13 +35,23 @@ Result: **PASS**. No blocking defects were found.
 - Independently re-ran the full suites: Production **284/284**, Diagnostic
   **288/288**.
 - R1–R8 remain as recorded below; no new functional defect was found.
-- KIO error and cancellation behavior was verified against the actual KIO 6.24
-  source: `DeleteOrTrashJob::start()` installs a `KJobUiDelegate` with
-  `AutoErrorHandlingEnabled` when none is supplied, and `slotResult()` calls
-  `showErrorMessage()` for real errors. The cancel path sets
-  `ERR_USER_CANCELED` and emits the result without an error dialog. The
-  widget's success notification is emitted only on `KJob::NoError`, so errors
-  and cancellation do not produce a false success or a duplicate error UI.
+- **R5 residual defect (Medium): KIO errors are silent.** `DeleteOrTrashJob`
+  installs a plain `KJobUiDelegate(AutoErrorHandlingEnabled)` when no delegate
+  is supplied. Its `showErrorMessage()` in KCoreAddons 6.24 only executes
+  `qWarning() << job->errorString()`; it does **not** open a dialog. A local
+  probe using the same job and an access-denied source confirmed that the
+  failure was logged but no error UI appeared. `TrashState::moveToTrash()` and
+  `emptyTrash()` therefore rely on an error path that is invisible to the user.
+  Cancellation is different: `ERR_USER_CANCELED` is emitted directly and no
+  error dialog is expected; no false success notification is sent.
+- Recommended fix (not applied): set an error-capable UI delegate such as
+  `KDialogJobUiDelegate(KJobUiDelegate::AutoHandlingEnabled, nullptr)` or the
+  KIO default widget delegate on both jobs, then verify a failing trash/empty
+  operation shows a standard KIO message box. Keep `DefaultConfirmation`, the
+  `WidgetsAskUserActionHandler` confirmation behavior and the success
+  notification semantics.
+- The full test suites do not cover this failure UI; the probe is the direct
+  evidence.
 - `git diff --check`, `scripts/check_docs_seo.py`, RU catalog generation,
   `msgfmt`, PM Compass validation and Obsidian schema lint pass.
 - Worktree LFS state: `git lfs` is not on `PATH`, although the configured
@@ -460,8 +471,12 @@ File: `src/models/trashstate.cpp:163-191`.
 - `emptyTrash()` keeps a `QPointer<KJob>`, ignores a second request while the
   first is running, refreshes state on completion, and emits
   `Trash: emptied` only on `KJob::NoError`.
-- Cancellation and failures are left to KIO's standard `DefaultConfirmation`
-  and UI delegate; no duplicate success or custom error dialog is added.
+- Cancellation is left to KIO; `ERR_USER_CANCELED` produces no success
+  notification and no error dialog.
+- **Unresolved:** failures are not shown in the UI. The plain
+  `KJobUiDelegate` created by `DeleteOrTrashJob` only logs
+  `job->errorString()`; it does not open a dialog. See the independent-review
+  section. A `KDialogJobUiDelegate`/KIO default widget delegate is needed.
 - `open()` keeps the existing `OpenUrlJob` UI delegate and job lifetime.
 
 Undo support remains in `DeleteOrTrashJob`. The confirmation policy remains
@@ -665,10 +680,11 @@ Risks and checks:
 
 ## Recommendation
 
-**PASS / accept for v0.8.0 integration.** The historical initial review
-recommended Request Changes for R1–R3; those findings are fixed in the review
-branch, the owner accepted the widget 8/8, and the independent re-review found
-no blocking defect. The remaining items are non-blocking documentation drift,
-a low-risk relative-URL edge case, and the unavailable `clang-format` tool.
-Use the GitHub merge plan above so PR #8 is marked **Merged** without
-publishing unprepared code to `main`.
+**Request Changes.** R1–R4 are fixed and the owner accepted the visible widget
+8/8, but the independent review found a confirmed R5 reliability gap: failed
+trash/empty operations are only written to the application log, not shown in a
+KIO error dialog. Fix the UI delegate (or provide equivalent standard KIO error
+reporting), re-run the full suites and a failing-operation check, then use the
+GitHub merge plan above so PR #8 is marked **Merged** without publishing
+unprepared code to `main`. Documentation drift, the `file:relative` edge case
+and the unavailable `clang-format` tool remain non-blocking.
