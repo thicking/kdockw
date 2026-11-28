@@ -75,30 +75,47 @@ Item {
 
             const style = T.findFirst(page, o => o.objectName === "downloadsStackCurvedStyle")
             const direction = T.findFirst(page, o => o.objectName === "downloadsStackCurvedDirection")
+            const labelPosition = T.findFirst(page, o => o.objectName === "downloadsStackLabelPosition")
             verify(style)
             verify(direction)
+            verify(labelPosition)
             compare(style.model.length, 2)
             compare(style.model[0], "Cards")
             compare(style.model[1], "Classic")
             compare(direction.model.length, 4)
             compare(direction.model[2], "Straight")
             compare(direction.model[3], "Right")
+            compare(labelPosition.model.length, 3)
+            compare(labelPosition.model[0], "Automatic")
+            compare(labelPosition.model[1], "Left")
+            compare(labelPosition.model[2], "Right")
+            compare(DockSettings.downloadsStackLabelPosition, 0)
             verify(!style.visible)
             verify(!direction.visible)
+            verify(!labelPosition.visible)
 
             DockSettings.downloadsStackMode = 3
             tryVerify(() => style.visible)
             verify(direction.visible)
+            verify(!labelPosition.visible)
             style.activated(1)
             compare(DockSettings.downloadsStackCurvedStyle, 1)
+            tryVerify(() => labelPosition.visible)
             direction.activated(3)
             compare(DockSettings.downloadsStackCurvedDirection, 3)
+            labelPosition.activated(2)
+            compare(DockSettings.downloadsStackLabelPosition, 2)
             compare(style.currentIndex, 1)
             compare(direction.currentIndex, 3)
+            compare(labelPosition.currentIndex, 2)
+
+            style.activated(0)
+            tryVerify(() => !labelPosition.visible)
 
             DockSettings.downloadsStackMode = 2
             tryVerify(() => !style.visible)
             verify(!direction.visible)
+            verify(!labelPosition.visible)
         }
     }
 }

@@ -746,6 +746,12 @@
       <min>0</min>
       <max>3</max>
     </entry>
+    <entry name="DownloadsStackLabelPosition" type="Int">
+      <label>Downloads Stack label position (0=Automatic, 1=Left, 2=Right)</label>
+      <default>0</default>
+      <min>0</min>
+      <max>2</max>
+    </entry>
     <entry name="DownloadsStackCustomIconName" type="String">
       <label>Downloads Stack custom theme icon name</label>
       <default></default>

@@ -223,6 +223,137 @@ Item {
                 - (anchor.x + 20)) < 1)
         }
 
+        function test_curvedClassicLabelSideMirrorsIconCenters() {
+            const screen = Qt.rect(0, 0, 1600, 1000)
+            const anchor = Qt.rect(800, 900, 40, 40)
+            const rowWidths = [180, 240, 140, 200, 160, 220]
+            const base = {
+                dockEdge: 1, count: 6, style: "classic", iconSize: 52,
+                gap: 10, inset: 12, maxItems: 9, maxAngleDeg: 24,
+                direction: 3, rowWidths: rowWidths, moreWidth: 200
+            }
+            const left = StackLayout.curvedLayout(anchor, screen,
+                Object.assign({}, base, { labelSide: "left" }))
+            const right = StackLayout.curvedLayout(anchor, screen,
+                Object.assign({}, base, { labelSide: "right" }))
+            verify(left.valid && right.valid)
+            compare(left.labelSide, "left")
+            compare(right.labelSide, "right")
+            for (let i = 0; i < left.positions.length; ++i) {
+                const lc = absCenter(left, left.positions[i])
+                const rc = absCenter(right, right.positions[i])
+                verify(Math.abs(lc.x - rc.x) < 0.5,
+                       "label side must not move the icon center: " + i)
+                verify(Math.abs(lc.y - rc.y) < 0.5)
+                const width = left.positions[i].width
+                compare(left.positions[i].pivotX, width - 26)
+                compare(right.positions[i].pivotX, 26)
+                compare(left.positions[i].rotation, right.positions[i].rotation)
+            }
+        }
+
+        function test_curvedLabelSideIsIndependentOfBendDirection() {
+            const screen = Qt.rect(0, 0, 1600, 1000)
+            const anchor = Qt.rect(800, 900, 40, 40)
+            const base = {
+                dockEdge: 1, count: 6, style: "classic", iconSize: 52,
+                gap: 10, inset: 12, maxItems: 9, maxAngleDeg: 24,
+                rowWidths: [180, 180, 180, 180, 180, 180], moreWidth: 180
+            }
+            for (const direction of [1, 2, 3]) {
+                const left = StackLayout.curvedLayout(anchor, screen,
+                    Object.assign({}, base, { direction: direction, labelSide: "left" }))
+                const right = StackLayout.curvedLayout(anchor, screen,
+                    Object.assign({}, base, { direction: direction, labelSide: "right" }))
+                verify(left.valid && right.valid)
+                compare(left.direction, right.direction)
+                for (let i = 0; i < left.positions.length; ++i) {
+                    const lc = absCenter(left, left.positions[i])
+                    const rc = absCenter(right, right.positions[i])
+                    verify(Math.abs(lc.x - rc.x) < 0.5)
+                    verify(Math.abs(lc.y - rc.y) < 0.5)
+                }
+            }
+        }
+
+        function test_curvedCardsIgnoreLabelSide() {
+            const screen = Qt.rect(0, 0, 1600, 1000)
+            const anchor = Qt.rect(800, 900, 40, 40)
+            const base = {
+                dockEdge: 1, count: 6, style: "cards", itemWidth: 224,
+                itemHeight: 52, gap: 6, inset: 12, maxItems: 9,
+                maxAngleDeg: 24, direction: 3
+            }
+            const left = StackLayout.curvedLayout(anchor, screen,
+                Object.assign({}, base, { labelSide: "left" }))
+            const right = StackLayout.curvedLayout(anchor, screen,
+                Object.assign({}, base, { labelSide: "right" }))
+            verify(left.valid && right.valid)
+            for (let i = 0; i < left.positions.length; ++i) {
+                compare(left.positions[i].x, right.positions[i].x)
+                compare(left.positions[i].y, right.positions[i].y)
+                compare(left.positions[i].pivotX, right.positions[i].pivotX)
+                compare(left.positions[i].rotation, right.positions[i].rotation)
+            }
+        }
+
+        function test_curvedExplicitLabelSidesStayOnScreen() {
+            const screen = Qt.rect(0, 0, 1200, 800)
+            const anchors = [
+                Qt.rect(580, 20, 40, 40),
+                Qt.rect(580, 740, 40, 40),
+                Qt.rect(20, 380, 40, 40),
+                Qt.rect(1140, 380, 40, 40)
+            ]
+            for (let edge = 0; edge < 4; ++edge) {
+                for (const side of ["left", "right"]) {
+                    const layout = StackLayout.curvedLayout(anchors[edge], screen, {
+                        dockEdge: edge, count: 8, style: "classic", iconSize: 52,
+                        labelSide: side, rowWidths: [180, 180, 180, 180, 180, 180, 180, 180],
+                        moreWidth: 180, gap: 10, inset: 12, maxItems: 9,
+                        maxAngleDeg: 24, direction: 0
+                    })
+                    if (!layout.valid)
+                        continue
+                    verify(layout.windowRect.x >= 0)
+                    verify(layout.windowRect.y >= 0)
+                    verify(layout.windowRect.x + layout.windowRect.width <= screen.width + 0.5)
+                    verify(layout.windowRect.y + layout.windowRect.height <= screen.height + 0.5)
+                    for (const position of layout.positions) {
+                        verify(layout.windowRect.x + position.visual.x >= -0.5)
+                        verify(layout.windowRect.y + position.visual.y >= -0.5)
+                        verify(layout.windowRect.x + position.visual.x + position.visual.width
+                            <= screen.width + 0.5)
+                        verify(layout.windowRect.y + position.visual.y + position.visual.height
+                            <= screen.height + 0.5)
+                    }
+                }
+            }
+        }
+
+        function test_curvedVerticalDockRejectsTowardDockLabels() {
+            const screen = Qt.rect(0, 0, 1200, 800)
+            const leftDock = Qt.rect(20, 380, 40, 40)
+            const rightDock = Qt.rect(1140, 380, 40, 40)
+            const options = {
+                count: 8, style: "classic", iconSize: 52,
+                rowWidths: [180, 180, 180, 180, 180, 180, 180, 180],
+                moreWidth: 180, gap: 10, inset: 12, maxItems: 9,
+                maxAngleDeg: 24, direction: 0
+            }
+            const leftAway = StackLayout.curvedLayout(leftDock, screen,
+                Object.assign({}, options, { dockEdge: 2, labelSide: "right" }))
+            const leftToward = StackLayout.curvedLayout(leftDock, screen,
+                Object.assign({}, options, { dockEdge: 2, labelSide: "left" }))
+            const rightAway = StackLayout.curvedLayout(rightDock, screen,
+                Object.assign({}, options, { dockEdge: 3, labelSide: "left" }))
+            const rightToward = StackLayout.curvedLayout(rightDock, screen,
+                Object.assign({}, options, { dockEdge: 3, labelSide: "right" }))
+            verify(leftAway.valid && rightAway.valid)
+            verify(!leftToward.valid)
+            verify(!rightToward.valid)
+        }
+
         function test_curvedStraightIsExactlyStraight() {
             const screen = Qt.rect(0, 0, 1200, 800)
             const anchor = Qt.rect(580, 740, 40, 40)
@@ -277,20 +408,23 @@ Item {
                 labelSide: "left", gap: 10, inset: 12, maxItems: 9,
                 direction: 3, maxAngleDeg: 24
             }
-            const shortLayout = StackLayout.curvedLayout(anchor, screen, Object.assign({}, base, {
-                rowWidths: [120, 120, 120, 120, 120, 120],
-                moreWidth: 120
-            }))
-            const longLayout = StackLayout.curvedLayout(anchor, screen, Object.assign({}, base, {
-                rowWidths: [240, 240, 240, 240, 240, 240],
-                moreWidth: 240
-            }))
-            verify(shortLayout.valid && longLayout.valid)
-            for (let i = 0; i < shortLayout.positions.length; ++i) {
-                const s = absCenter(shortLayout, shortLayout.positions[i])
-                const l = absCenter(longLayout, longLayout.positions[i])
-                verify(Math.abs(s.x - l.x) < 0.5)
-                verify(Math.abs(s.y - l.y) < 0.5)
+            for (const side of ["left", "right"]) {
+                const sideBase = Object.assign({}, base, { labelSide: side })
+                const shortLayout = StackLayout.curvedLayout(anchor, screen, Object.assign({}, sideBase, {
+                    rowWidths: [120, 120, 120, 120, 120, 120],
+                    moreWidth: 120
+                }))
+                const longLayout = StackLayout.curvedLayout(anchor, screen, Object.assign({}, sideBase, {
+                    rowWidths: [240, 240, 240, 240, 240, 240],
+                    moreWidth: 240
+                }))
+                verify(shortLayout.valid && longLayout.valid)
+                for (let i = 0; i < shortLayout.positions.length; ++i) {
+                    const s = absCenter(shortLayout, shortLayout.positions[i])
+                    const l = absCenter(longLayout, longLayout.positions[i])
+                    verify(Math.abs(s.x - l.x) < 0.5)
+                    verify(Math.abs(s.y - l.y) < 0.5)
+                }
             }
         }
 
@@ -528,6 +662,56 @@ Item {
             verify(moreSlot.more)
             popup.activateCurvedSlot(moreSlot)
             compare(popup.currentMode, "grid")
+
+            popup.close()
+            tryCompare(popup, "visible", false)
+            anchor.destroy()
+        }
+
+        function test_popupClassicLabelPositionAndFallback() {
+            addItems(1, "label")
+            const anchor = makeAnchor(2)
+            anchor.x = 20
+            anchor.y = 280
+            const component = Qt.createComponent("../../src/qml/DownloadsStackPopup.qml")
+            compare(component.status, Component.Ready, component.errorString())
+            const popup = createTemporaryObject(component, stage, {
+                dockRoot: stage,
+                anchorItem: anchor,
+                verticalDock: true,
+                dockEdge: 2
+            })
+            verify(popup)
+            DockSettings.downloadsStackMode = 3
+            DockSettings.downloadsStackCurvedStyle = 1
+            DockSettings.downloadsStackCurvedDirection = 3
+            DockSettings.downloadsStackLabelPosition = 1
+            popup.openFor(anchor)
+            tryCompare(popup, "visible", true)
+            compare(popup.currentMode, "curved")
+            compare(popup.curvedResult.labelSide, "right",
+                    "a label toward a left-side dock must fall back away from it")
+            compare(DockSettings.downloadsStackLabelPosition, 1,
+                    "the safe fallback must not rewrite the saved label position")
+            compare(DockSettings.downloadsStackCurvedDirection, 3)
+            verify(popup.curvedResult.direction === 1)
+            let rows = T.findAll(popup.contentItem, o => o.objectName === "downloadsStackCurvedRow")
+            verify(rows.length === 1)
+            compare(rows[0].labelLeft, false)
+            compare(rows[0].pivotX, popup.classicIconSize / 2)
+
+            DockSettings.downloadsStackLabelPosition = 2
+            popup.refreshLayout()
+            compare(popup.curvedResult.labelSide, "right")
+            rows = T.findAll(popup.contentItem, o => o.objectName === "downloadsStackCurvedRow")
+            compare(rows[0].labelLeft, false)
+
+            DockSettings.downloadsStackCurvedDirection = 1
+            popup.refreshLayout()
+            compare(popup.curvedResult.direction, -1)
+            compare(popup.curvedResult.labelSide, "right")
+            compare(DockSettings.downloadsStackLabelPosition, 2)
+            compare(DockSettings.downloadsStackCurvedDirection, 1)
 
             popup.close()
             tryCompare(popup, "visible", false)

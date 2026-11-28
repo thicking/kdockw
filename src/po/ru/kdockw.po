@@ -2584,3 +2584,11 @@ msgstr "«Автоматически» изгибает столбик в сто
 #: src/qml/settings/DownloadsPage.qml
 msgid "Straight"
 msgstr "Прямо"
+
+#: src/qml/settings/DownloadsPage.qml
+msgid "Label position"
+msgstr "Расположение подписей"
+
+#: src/qml/settings/DownloadsPage.qml
+msgid "Choose which side of the file icons the labels appear on. Automatic considers the available screen space."
+msgstr "Выберите сторону расположения подписей относительно значков файлов. Автоматический режим учитывает доступное пространство экрана."

@@ -357,7 +357,7 @@ function curvedLayout(anchorRect, screenRect, options) {
     const invalid = function(hidden) {
         return {
             valid: false, visibleCount: 0, hiddenCount: hidden, style: style,
-            direction: 0, radius: 0, angleStep: 0, maxAngle: 0,
+            labelSide: labelSide, direction: 0, radius: 0, angleStep: 0, maxAngle: 0,
             positions: [], windowRect: { x: 0, y: 0, width: 1, height: 1 },
             arcCenter: { x: 0, y: 0 }, anchor: { x: 0, y: 0 }
         }
@@ -580,6 +580,7 @@ function curvedLayout(anchorRect, screenRect, options) {
         visibleCount: best.visibleCount,
         hiddenCount: best.hiddenCount,
         style: best.style,
+        labelSide: labelSide,
         direction: best.direction,
         radius: best.radius,
         angleStep: best.angleStep,

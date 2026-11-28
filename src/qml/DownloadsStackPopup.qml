@@ -53,6 +53,7 @@ QQC2.Popup {
     readonly property string curvedStyle:
         DockSettings.downloadsStackCurvedStyle === 1 ? "classic" : "cards"
     readonly property int curvedDirection: DockSettings.downloadsStackCurvedDirection
+    readonly property int curvedLabelPosition: DockSettings.downloadsStackLabelPosition
     readonly property real classicIconSize:
         Math.max(44, Math.min(64, Math.round(iconSize * 1.45)))
     readonly property real classicLabelFontSize:
@@ -264,7 +265,20 @@ QQC2.Popup {
 
         if (currentMode === "curved") {
             const slots = curvedCandidateSlots()
-            let layout = StackLayout.curvedLayout(anchorScreenRect, screen, curvedOptions(slots))
+            const requestedSide = requestedClassicLabelSide()
+            let effectiveSide = requestedSide
+            let layout = StackLayout.curvedLayout(anchorScreenRect, screen,
+                curvedOptions(slots, requestedSide))
+            if (curvedStyle === "classic" && curvedLabelPosition !== 0
+                    && (!layout || !layout.valid)) {
+                const fallbackSide = requestedSide === "left" ? "right" : "left"
+                const fallbackLayout = StackLayout.curvedLayout(anchorScreenRect, screen,
+                    curvedOptions(slots, fallbackSide))
+                if (fallbackLayout && fallbackLayout.valid) {
+                    layout = fallbackLayout
+                    effectiveSide = fallbackSide
+                }
+            }
             if (!layout || !layout.valid) {
                 currentMode = "grid"
             } else {
@@ -278,7 +292,7 @@ QQC2.Popup {
                         const adjusted = slots.slice()
                         adjusted[adjusted.length - 1] = actualMore
                         const adjustedLayout = StackLayout.curvedLayout(
-                            anchorScreenRect, screen, curvedOptions(adjusted))
+                            anchorScreenRect, screen, curvedOptions(adjusted, effectiveSide))
                         if (adjustedLayout && adjustedLayout.valid) {
                             layout = adjustedLayout
                             finalSlots = finalCurvedSlots(adjusted, layout)
@@ -312,7 +326,7 @@ QQC2.Popup {
             Math.ceil(classicLabelMetrics.advanceWidth) + classicLabelPadding * 2))
     }
 
-    function classicLabelSideForLayout() {
+    function automaticClassicLabelSide() {
         if (dockEdge === 2)
             return "right"
         if (dockEdge === 3)
@@ -320,6 +334,14 @@ QQC2.Popup {
         const screen = screenRect()
         const center = anchorScreenRect.x + anchorScreenRect.width / 2
         return (center - screen.x) >= (screen.x + screen.width - center) ? "left" : "right"
+    }
+
+    function requestedClassicLabelSide() {
+        if (curvedLabelPosition === 1)
+            return "left"
+        if (curvedLabelPosition === 2)
+            return "right"
+        return automaticClassicLabelSide()
     }
 
     function makeCurvedMoreSlot(hiddenCount, labelWidth) {
@@ -357,7 +379,7 @@ QQC2.Popup {
         return slots
     }
 
-    function curvedOptions(slots) {
+    function curvedOptions(slots, labelSide) {
         const classic = curvedStyle === "classic"
         const rowWidths = slots.map(slot => classic
             ? classicIconSize + classicLabelGap + slot.labelWidth : 224)
@@ -370,7 +392,7 @@ QQC2.Popup {
             style: curvedStyle,
             direction: curvedDirection,
             iconSize: classicIconSize,
-            labelSide: classicLabelSideForLayout(),
+            labelSide: labelSide || requestedClassicLabelSide(),
             rowWidths: rowWidths,
             moreWidth: moreWidth,
             gap: classic ? Math.max(9, Math.round(classicIconSize * 0.20)) : 6,
@@ -682,6 +704,10 @@ QQC2.Popup {
                 downloadsPopup.refreshLayout()
         }
         function onDownloadsStackCurvedDirectionChanged() {
+            if (downloadsPopup.visible && downloadsPopup.currentMode === "curved")
+                downloadsPopup.refreshLayout()
+        }
+        function onDownloadsStackLabelPositionChanged() {
             if (downloadsPopup.visible && downloadsPopup.currentMode === "curved")
                 downloadsPopup.refreshLayout()
         }
@@ -1035,7 +1061,8 @@ QQC2.Popup {
                     readonly property bool moreSlot: !!modelData.more
                     readonly property bool classic: downloadsPopup.curvedStyle === "classic"
                     readonly property bool hovered: curvedMouse.containsMouse
-                    readonly property bool labelLeft: downloadsPopup.classicLabelSideForLayout() === "left"
+                    readonly property bool labelLeft: downloadsPopup.curvedResult
+                        ? downloadsPopup.curvedResult.labelSide === "left" : false
                     readonly property var rowPosition:
                         downloadsPopup.curvedResult && downloadsPopup.curvedResult.positions[index]
                             ? downloadsPopup.curvedResult.positions[index] : null

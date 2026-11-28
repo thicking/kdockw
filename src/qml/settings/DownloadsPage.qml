@@ -71,6 +71,17 @@ SettingsPage {
             currentIndex: DockSettings.downloadsStackCurvedDirection
             onActivated: index => DockSettings.downloadsStackCurvedDirection = index
         }
+        FormCard.FormComboBoxDelegate {
+            objectName: "downloadsStackLabelPosition"
+            visible: DockSettings.downloadsStackMode === 3
+                && DockSettings.downloadsStackCurvedStyle === 1
+            text: i18n("Label position")
+            description: i18n("Choose which side of the file icons the labels appear on. Automatic considers the available screen space.")
+            displayMode: FormCard.FormComboBoxDelegate.ComboBox
+            model: [i18n("Automatic"), i18n("Left"), i18n("Right")]
+            currentIndex: DockSettings.downloadsStackLabelPosition
+            onActivated: index => DockSettings.downloadsStackLabelPosition = index
+        }
         FormCard.FormDelegateSeparator {}
         FormCard.FormComboBoxDelegate {
             objectName: "downloadsStackIconStyle"
