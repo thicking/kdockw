@@ -9,7 +9,58 @@ Target: `main`
 Review base: `36e30d0` (`feat/v0.8.0-adaptive-dock-sizing`)
 Review branch: `review/v080-trash-pr8`
 Worktree: `/home/stout/Documents/vibecoding/kdockw/.agent-work/worktrees/trash-pr8-review`
-Status: **review / hardening complete**; owner final acceptance pending. PR #8 remains open and unmodified on GitHub.
+Status: **owner accepted 8/8; independent review PASS**; integration pending the
+owner's decision. PR #8 remains open and unmodified on GitHub.
+
+## Owner acceptance — 2026-11-29
+
+The owner completed the final manual Trash acceptance with **8/8 PASS** and
+accepted the interface, connection logic and functionality. Accepted build:
+
+- Version: `0.8.0-dev`
+- GNU Build ID: `4548463353ef583de798621dec726be1c82ea5fc`
+- Production CTest: **284/284**
+- Diagnostic CTest: **288/288**
+
+## Independent review — 2026-11-29
+
+Result: **PASS**. No blocking defects were found.
+
+- Reviewed the original `f3432a5` diff and every follow-up commit against the
+  actual source, not only the previous report.
+- PR #8 is still open at `f3432a54371aa95cfde45b569168381a3a4a9a84`; its base
+  is `main` at `e33f7ca8ef7da693566aa218c61166eb81cac9a6`, and GitHub reports
+  it `MERGEABLE` / `CLEAN`.
+- Independently re-ran the full suites: Production **284/284**, Diagnostic
+  **288/288**.
+- R1–R8 remain as recorded below; no new functional defect was found.
+- KIO error and cancellation behavior was verified against the actual KIO 6.24
+  source: `DeleteOrTrashJob::start()` installs a `KJobUiDelegate` with
+  `AutoErrorHandlingEnabled` when none is supplied, and `slotResult()` calls
+  `showErrorMessage()` for real errors. The cancel path sets
+  `ERR_USER_CANCELED` and emits the result without an error dialog. The
+  widget's success notification is emitted only on `KJob::NoError`, so errors
+  and cancellation do not produce a false success or a duplicate error UI.
+- `git diff --check`, `scripts/check_docs_seo.py`, RU catalog generation,
+  `msgfmt`, PM Compass validation and Obsidian schema lint pass.
+- Worktree LFS state: `git lfs` is not on `PATH`, although the configured
+  absolute LFS helper exists. The seven `website/*.png|ico` files are committed
+  as binary blobs in the index despite the LFS attributes. After the worktree
+  checkout changed their mtimes, `git status` runs the LFS clean filter, gets a
+  pointer hash and reports a false modification; `git hash-object --no-filters`
+  matches the index. They are not part of any commit and must not be staged.
+- `clang-format` is not installed; formatting was checked manually only. This
+  remains **NOT VERIFIED** by the project tool.
+- Non-blocking documentation drift: `docs/kde/trash.md` and
+  `docs/architecture/built-in-dock-widgets.md` still describe all dropped
+  files/folders/`.desktop` files broadly and the native menu only. The
+  hardened validation and the overflow QML menu are documented in
+  `docs/kde/drag-and-drop.md` and this report, but those two files should be
+  refreshed separately.
+- Low observation: `file:relative` URLs can pass validation if they resolve
+  relative to the dock process, then KIO resolves them in the worker context.
+  External drag sources use absolute URLs and no data loss was observed; an
+  explicit absolute-path check would be a small future hardening.
 
 ## Original commits
 
@@ -44,9 +95,9 @@ Resolved additively:
 - `tests/unit/test_dock_presentation_model.cpp`: include the Trash row in the
   existing magnification fixture and include it in `scalesWithIcon`.
 
-The worktree's `website/*` LFS files appear as local modifications because the
-Git LFS filter is unavailable in this worktree. They were not staged or
-committed.
+The worktree's `website/*` assets appear as local modifications because the
+index stores binary blobs despite the LFS attributes and the LFS clean filter
+runs after checkout. They were not staged or committed.
 
 ## Architecture comparison
 
@@ -507,30 +558,117 @@ real hidden suffix. The normal profile was not rewritten.
 - The overflow Trash menu is a QML menu for Wayland stacking reliability; the
   dock icon continues to use the native menu. Both expose the same actions.
 
-### Integration plan
+### Git/GitHub integration plan — original PR marked Merged
 
-1. Keep PR #8 open and unmodified.
-2. Merge the current development branch into `review/v080-trash-pr8` (do not
-   rebase or squash) so the main-branch docs and the original author commit
-   coexist.
-3. After owner acceptance, create an integration PR from the review branch to
-   `feat/v0.8.0-adaptive-dock-sizing`. The PR body must credit `svan71`, link
-   PR #8 and Issue #6, list the hardening commits and state that the original
-   commit is preserved.
-4. Merge the integration PR; close PR #8 as superseded with a thank-you note,
-   or leave it open only if the owner prefers a different GitHub workflow.
-   Do not push to the contributor's branch and do not force-push history.
-   The original commit body contains `Closes #6`; merging to the default branch
-   may auto-close Issue #6. If the owner wants the issue kept open until the
-   release, adjust the integration PR text or reopen the issue after merge.
-5. Re-run the release gates from `docs/releasing/` before the v0.8.0 release.
+Goal: preserve `f3432a5` and `svan71`'s authorship, keep the hardening commits,
+avoid duplicate application, and avoid publishing unprepared code to `main`.
 
+Validated facts:
+
+- PR #8 is based on `main` at `e33f7ca`; its merge into `main` is clean.
+- A local simulation on a throwaway branch from `main` merged `f3432a5` without
+  conflicts.
+- Merging the development branch into that simulated branch produced the same
+  conflict set as the original cherry-pick. Resolving code/test/PO/docs-kde
+  files from `0a57ed5` and ROADMAP from `24e9191` produced a tree identical to
+  the review branch for `src`, `tests`, `docs/kde`, `CHANGELOG.md` and
+  ROADMAP. Only the main-branch Downloads QA document differed, as expected.
+- GitHub supports changing the base branch of an open pull request and merging
+  into any branch. The standard merge action marks the PR **Merged**.
+
+Recommended sequence (do not execute before owner approval):
+
+1. Create an integration branch from current `main`, not from the development
+   branch:
+
+   ```bash
+   git switch -c v080/trash-integration main
+   git push -u origin v080/trash-integration
+   ```
+
+2. Change PR #8's base to `v080/trash-integration`:
+
+   ```bash
+   gh pr edit 8 --base v080/trash-integration
+   ```
+
+   Verify the PR still shows one commit, the original author and `CLEAN`.
+
+3. Merge PR #8 through GitHub with **Create a merge commit**. Do not squash or
+   rebase. This creates the merge commit with `f3432a5` as a parent and marks
+   PR #8 **Merged**. It does not touch `main`.
+
+4. Fetch the merged integration branch and merge the development branch:
+
+   ```bash
+   git fetch origin
+   git switch v080/trash-integration
+   git pull --ff-only
+   git merge --no-ff feat/v0.8.0-adaptive-dock-sizing
+   ```
+
+   Resolve conflicts using the validated integration tree: `0a57ed5` for code,
+   tests, PO, CHANGELOG and `docs/kde`; `24e9191` for ROADMAP. Do not add
+   `0a57ed5` itself to the final history; it is only a resolution reference.
+
+5. Cherry-pick the hardening and documentation commits with provenance:
+
+   ```bash
+   git cherry-pick -x 79ba70c f3fef24 f868b4f ee32b6e 248a69d 24e9191
+   git cherry-pick -x "$(git rev-parse review/v080-trash-pr8)"  # final docs commit
+   ```
+
+   The final branch must contain `f3432a5` and the hardening commits, but not a
+   duplicate Trash implementation.
+
+6. Verify before pushing:
+
+   ```bash
+   git merge-base --is-ancestor f3432a5 HEAD
+   git diff --stat review/v080-trash-pr8..HEAD -- src tests docs/kde CHANGELOG.md
+   ```
+
+   The second command must be empty. Re-run full Production and Diagnostic
+   CTest, RU/msgfmt, SEO and `git diff --check`.
+
+7. Push `v080/trash-integration` and open a PR to
+   `feat/v0.8.0-adaptive-dock-sizing`. Merge that PR. This brings the original
+   PR merge commit and all hardening into the v0.8.0 branch without touching
+   `main`.
+
+8. Issue #6: merging into the non-default integration branch should not close
+   it automatically. Verify after step 3. The original commit body contains
+   `Closes #6`; if GitHub nevertheless closes it, reopen it and keep it open
+   until the v0.8.0 release. Closing on the final release merge to `main` is
+   then intentional.
+
+9. Do not delete the contributor's branch or rewrite its history. Keep the
+   integration branch until the v0.8.0 release acceptance is complete.
+
+Why this is preferred: it uses GitHub's normal merge event, so PR #8 is
+genuinely **Merged**, not Closed/superseded; the original commit and author are
+in the final ancestry; the hardening commits remain separate; and `main` stays
+untouched. The only cost is a base-branch change and one controlled conflict
+resolution when the development branch is merged into the integration branch.
+
+Risks and checks:
+
+- Changing the base is visible on PR #8. It has one commit and no published
+  review comments, so the timeline impact is minimal.
+- GitHub must still report the PR mergeable after the base change. The new
+  branch starts at the same `e33f7ca` commit, so this is expected; verify in the
+  UI before merging.
+- Conflict resolution must follow the validated tree exactly; compare the
+  final branch against `review/v080-trash-pr8` before pushing.
+- Do not merge PR #8 into `main` just to obtain the Merged badge; that would
+  publish unprepared code and is explicitly rejected.
 
 ## Recommendation
 
-**Request Changes.** The core widget builds, persists, switches empty/full
-state, opens the isolated trash, accepts file/folder/desktop drops, and its
-menu is correctly disabled when empty. However, R1 and R2 are concrete
-v0.8.0 integration failures, and R3 is a safety/contract issue on a
-destructive operation. Do not merge PR #8 or mark the Trash task `done` until
-these are resolved and the owner accepts the behavior.
+**PASS / accept for v0.8.0 integration.** The historical initial review
+recommended Request Changes for R1–R3; those findings are fixed in the review
+branch, the owner accepted the widget 8/8, and the independent re-review found
+no blocking defect. The remaining items are non-blocking documentation drift,
+a low-risk relative-URL edge case, and the unavailable `clang-format` tool.
+Use the GitHub merge plan above so PR #8 is marked **Merged** without
+publishing unprepared code to `main`.
