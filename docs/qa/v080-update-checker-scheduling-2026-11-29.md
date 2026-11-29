@@ -867,8 +867,8 @@ Ignoring inherited diagnostic XDG_CONFIG_HOME; production config home: /home/sto
 - GNU Build ID: `58c17a9303152753287a997188340297235ff282`
 - Stage binary SHA-256: `dcd6647f8afbd26d64d03b1a32c27055e8d0ff3fad71aed41a65adddf2a2011e`
 - Source/stage Build ID match; no `kdockw-open-url-helper` is installed.
-- Code HEAD for the binary: `15fdf457e0bf20c67a6b8c3db9b1103779982f5e` (the
-  documentation commit follows).
+- Code HEAD for the binary: `15fdf457e0bf20c67a6b8c3db9b1103779982f5e`;
+  final repository HEAD: `b8f404f` (documentation only).
 - Profile: `update-checker-review`; scenario: `rate-limit`.
 - Service `kdockw-v080-diagnostic-release.service` and the loopback mock are
   active.
