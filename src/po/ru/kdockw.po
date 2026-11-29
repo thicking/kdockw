@@ -2615,6 +2615,14 @@ msgstr "Корзина очищена"
 msgid "The Trash was emptied."
 msgstr "Корзина была очищена."
 
+#: src/models/trashstate.cpp
+msgid "Trash Busy"
+msgstr "Корзина занята"
+
+#: src/models/trashstate.cpp
+msgid "Wait until the current Trash operation finishes."
+msgstr "Дождитесь завершения текущей операции с корзиной."
+
 #: src/qml/DockItem.qml src/qml/main.qml
 msgid "Trash"
 msgstr "Корзина"

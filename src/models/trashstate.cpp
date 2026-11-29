@@ -7,9 +7,11 @@
 #include <KConfigGroup>
 #include <KDirWatch>
 #include <KIO/DeleteOrTrashJob>
+#include <KIO/Global>
 #include <KIO/JobUiDelegateFactory>
 #include <KIO/OpenUrlJob>
 #include <KLocalizedString>
+#include <KMessageBox>
 #include <KNotification>
 
 #include <QDir>
@@ -74,7 +76,10 @@ bool isTrashableUrl(const QUrl &url)
         return false;
     }
     const QString path = url.toLocalFile();
-    if (path.isEmpty()) {
+    if (path.isEmpty() || !QDir::isAbsolutePath(path)) {
+        // A relative file: URL would be resolved against the KIO worker's
+        // working directory, not the dock's; reject it instead of risking a
+        // different file than the one validated here.
         return false;
     }
     const QFileInfo info(path);
@@ -92,6 +97,30 @@ bool isTrashableUrl(const QUrl &url)
         return false;
     }
     return true;
+}
+
+void showTrashError(KJob *job)
+{
+    if (!job || job->error() == KJob::NoError || job->error() == KJob::KilledJobError
+        || job->error() == KIO::ERR_USER_CANCELED) {
+        return;
+    }
+    // DeleteOrTrashJob gives its subjob the default KIO delegate with automatic
+    // error handling disabled, so the subjob's error is otherwise only logged.
+    // Use the same KDE message box that KDialogJobUiDelegate would show.
+    KMessageBox::error(nullptr, job->errorString(), i18n("Trash"));
+}
+
+void showTrashBusy()
+{
+    // KIO's trash protocol allows two worker instances. Emptying while a move
+    // is still in flight can interleave the trash-info updates, so keep the two
+    // destructive operations from overlapping.
+    KNotification::event(QStringLiteral("Trash: busy"),
+                         i18n("Trash Busy"),
+                         i18n("Wait until the current Trash operation finishes."),
+                         QStringLiteral("user-trash"),
+                         KNotification::DefaultEvent);
 }
 } // namespace
 
@@ -141,6 +170,10 @@ bool TrashState::moveToTrash(const QList<QUrl> &urls)
     if (!canTrashUrls(urls)) {
         return false;
     }
+    if (m_emptyJob) {
+        showTrashBusy();
+        return false;
+    }
 
     QList<QUrl> sources;
     sources.reserve(urls.size());
@@ -150,11 +183,15 @@ bool TrashState::moveToTrash(const QList<QUrl> &urls)
         sources.append(QUrl::fromLocalFile(url.toLocalFile()));
     }
 
-    // Asks only if the user enabled trash confirmation; records the move for
-    // Undo. The default KIO handler owns confirmation and error dialogs.
+    // Asks only if the user enabled trash confirmation and records the move
+    // for Undo. The result handler below reports real errors with KMessageBox
+    // because DeleteOrTrashJob disables the subjob's automatic error handling.
     auto *job = new KIO::DeleteOrTrashJob(sources, KIO::AskUserActionInterface::Trash, KIO::AskUserActionInterface::DefaultConfirmation, this);
-    connect(job, &KJob::result, this, [this]() {
+    m_moveJobs.append(job);
+    connect(job, &KJob::result, this, [this, job]() {
+        showTrashError(job);
         refresh();
+        m_moveJobs.removeAll(job);
     });
     job->start();
     return true;
@@ -168,16 +205,23 @@ void TrashState::emptyTrash()
         return;
     }
 
+    m_moveJobs.removeAll(QPointer<KJob>());
+    if (!m_moveJobs.isEmpty()) {
+        showTrashBusy();
+        return;
+    }
+
     auto *job = new KIO::DeleteOrTrashJob({}, KIO::AskUserActionInterface::EmptyTrash, KIO::AskUserActionInterface::DefaultConfirmation, this);
     m_emptyJob = job;
     connect(job, &KJob::result, this, [this, job]() {
         if (m_emptyJob == job) {
             m_emptyJob.clear();
         }
+        showTrashError(job);
         refresh();
-        if (job->error() != KJob::NoError) {
-            // Cancellation and errors are handled by KIO's standard UI. Do not
-            // claim success or duplicate the error with our own notification.
+        if (job->error() != KJob::NoError || !m_empty) {
+            // Cancellation is silent; real failures were reported above. Do not
+            // claim success if the refreshed trash state is still non-empty.
             return;
         }
         // Plasma's standard "Trash: emptied" event, as Dolphin sends it.

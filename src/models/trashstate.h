@@ -51,6 +51,7 @@ Q_SIGNALS:
 
 private:
     KDirWatch *m_watch = nullptr;
+    QList<QPointer<KJob>> m_moveJobs;
     QPointer<KJob> m_emptyJob;
     bool m_empty = true;
 };

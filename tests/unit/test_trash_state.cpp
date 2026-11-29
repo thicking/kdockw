@@ -10,7 +10,9 @@
 
 #include <QDir>
 #include <QFile>
+#include <QFileInfo>
 #include <QSaveFile>
+#include <QTemporaryFile>
 #include <QSignalSpy>
 #include <QStandardPaths>
 #include <QTemporaryDir>
@@ -196,6 +198,11 @@ TEST_CASE("Trash validation accepts user files and rejects application or remote
     REQUIRE(!userInstalled.isEmpty());
     REQUIRE(!homeTrashItem.isEmpty());
 
+    QTemporaryFile relativeFile(QDir::current().filePath(QStringLiteral("kdockw-trash-relative-XXXXXX")));
+    REQUIRE(relativeFile.open());
+    const QString relativeName = QFileInfo(relativeFile.fileName()).fileName();
+    const QUrl relativeUrl(QStringLiteral("file:") + relativeName);
+
     const QUrl localFile = QUrl::fromLocalFile(file);
     const QUrl localDesktop = QUrl::fromLocalFile(desktop);
     const QUrl localFolder = QUrl::fromLocalFile(folder);
@@ -217,6 +224,9 @@ TEST_CASE("Trash validation accepts user files and rejects application or remote
     CHECK_FALSE(kdockw::TrashState::canTrashUrls({QUrl(QStringLiteral("smb://server/share/file"))}));
     CHECK_FALSE(kdockw::TrashState::canTrashUrls({QUrl(QStringLiteral("file://server/share/file"))}));
     CHECK_FALSE(kdockw::TrashState::canTrashUrls({QUrl::fromLocalFile(files.filePath(QStringLiteral("missing.txt")))}));
+    // A relative file: URL is rejected even though the file exists relative to
+    // the test process CWD: KIO would resolve it in the worker's context.
+    CHECK_FALSE(kdockw::TrashState::canTrashUrls({relativeUrl}));
     // One invalid URL rejects the whole request instead of silently dropping
     // part of the user's selection.
     CHECK_FALSE(kdockw::TrashState::canTrashUrls({localFile, QUrl(QStringLiteral("https://example.test/file"))}));
