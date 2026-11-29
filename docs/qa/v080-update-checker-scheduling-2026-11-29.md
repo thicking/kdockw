@@ -169,8 +169,8 @@ stopped for the switch.
 
 The main v0.8.0 candidate was started as profile `update-checker-review` with
 `--fresh-update-state`, GNU Build ID
-`3310255aedfe3d3e37fabe9eb0fe55a4135162f8`. Source, stage and running executable
-matched. The mock listened only on loopback and the shortened diagnostic
+`91be4b0e9ccb2b9546c2e113680313716bbf73a2`. Source, stage and running executable
+Build IDs matched; the running executable was byte-identical to the stage. The mock listened only on loopback and the shortened diagnostic
 schedule (60 s interval, 15 s retry) was logged.
 
 Observed:
@@ -200,36 +200,113 @@ Observed:
   and the Desktop Entry) was recovered by the next start: the exact Desktop
   Entry was removed, both stale records were archived, and the new candidate
   started.
+- The scenario sequence above ran on the intermediate GNU Build ID
+  `3310255aedfe3d3e37fabe9eb0fe55a4135162f8`. Commit `8985eb1` then added only
+  the diagnostic-environment cleanup; the final candidate was rebuilt as
+  `91be4b0e9ccb2b9546c2e113680313716bbf73a2`, restarted with
+  `--fresh-update-state`, and its startup check repeated successfully.
 - The final candidate is running profile `update-checker-review`, scenario
   `success`, GNU Build ID
-  `3310255aedfe3d3e37fabe9eb0fe55a4135162f8`; production configuration remains
+  `91be4b0e9ccb2b9546c2e113680313716bbf73a2`; production configuration remains
   `967e381669bc67e6ef89dc7830f1b7870594f7de574a448e637b271ca6258e54`.
+
+## Commits
+
+- `c1ff550` — `feat(update): schedule checks every three hours`
+- `4ec471a` — `test(update): stabilize launcher verification and add mock scenarios`
+- `3a7c2e9` — `fix(tools): harden diagnostic launcher session lifecycle`
+- `2c96bd3` — `docs: document update checker scheduling and launcher reliability`
+- `8985eb1` — `fix(update): clear diagnostic schedule overrides`
+- final docs/QA commit — `docs: record final update checker verification`
+
+## Flaky-test evidence
+
+Before the fix, the original single-read verification failed 4 times in 400
+32-way parallel unittest runs and 20 times per 800-run raw-spawn worker (12
+workers). Every captured failure had an empty first `/proc/<pid>/environ` read
+and a complete read about 2 ms later for the same PID.
+
+After the fix: 400/400 in the same 32-way stress run, 30/30 sequential target
+runs, 3/3 full launcher-test group runs, and the final CTest results below.
+Assertions and the failure contract were not weakened.
 
 ## Automated verification
 
-To be completed with the final logs.
+| Check | Result | Log |
+| --- | --- | --- |
+| Production Release build | PASS | `build-prod-final.log` |
+| Diagnostic Release build and install | PASS | `build-diag-final.log` |
+| Production CTest | **285/285 passed** | `ctest-prod-final.log` |
+| Diagnostic CTest | **289/289 passed** | `ctest-diag-final.log` |
+| Update-checker unit tests, diagnostic | 150 assertions / 26 cases pass | terminal run |
+| Update-checker unit tests, production | 138 assertions / 26 cases pass | terminal run |
+| Launcher Python suite | 18/18 pass | `launcher-group-3.log` |
+| 30 sequential target runs | 30/30 pass | `launcher-target-30.log` |
+| 3 full launcher group runs | 3/3 pass | `launcher-group-3.log` |
+| 400-run 32-way stress | 400/400 pass | stress harness log |
+| `msgfmt --check --check-format` | PASS | terminal |
+| `git diff --check` | PASS | terminal |
+| `scripts/check_docs_seo.py` | PASS | terminal |
+| PM Compass validator | critical=0, warning=0, info=2 | terminal |
+| Obsidian schema lint | 0 violations | tool result |
+| `clang-format` | **NOT VERIFIED** — executable unavailable | — |
+
+The final full-suite counts are 285/285 Production and 289/289 Diagnostic,
+against the pre-change baseline of 274/274 and 278/278. The increase is the new
+update-checker scheduling cases, the launcher reliability test and the
+diagnostic-only cases.
+
+## Final candidate
+
+- Version: `0.8.0-dev`
+- GNU Build ID: `91be4b0e9ccb2b9546c2e113680313716bbf73a2`
+- Source/stage Build IDs match; stage and running executable are byte-identical.
+- Profile: `update-checker-review`
+- Scenario: `success`, loopback mock only
+- Service: `kdockw-v080-diagnostic-release.service` active
+- Mock service active; production config SHA-256
+  `967e381669bc67e6ef89dc7830f1b7870594f7de574a448e637b271ca6258e54`
+- Stop/restore:
+  `tools/kdockw-v080-dev-stop-and-restore`
 
 ## Manual acceptance checklist
 
+The diagnostic profile uses a loopback-only mock and a 60-second success
+interval / 15-second retry, so the checks do not wait three hours or contact
+GitHub.
+
+```sh
+cd /home/stout/Documents/vibecoding/kdockw
+tools/kdockw-v080-dev-start --profile update-checker-review --fresh-update-state
+# scenario file:
+# diagnostics/v080-dev/profiles/update-checker-review/scenario
+```
+
 1. Settings → About shows the three-hour description and no new interval
    setting.
-2. With no successful history, starting the diagnostic candidate performs one
-   check; a second automatic check does not happen immediately.
-3. A successful manual check updates “Last check” and does not create a second
-   parallel request.
-4. With a mock rate-limit response, the next automatic check waits for the
-   server deadline; pressing “Check for updates” shows the localized reason.
-5. The same release produces only one notification after repeated checks and a
-   restart.
-6. Sleep/resume before the deadline sends no request; resume after the deadline
-   sends exactly one.
-7. Start profile A, stop it, start profile B without manually renaming a
-   backup; production `kdockwrc` remains unchanged.
-8. Simulate a crashed candidate (stop the service/process without restore),
-   then start again: the stale session is recovered and the new candidate
-   starts.
-9. Repeated restore with no active session prints the no-op message and leaves
-   the stable dock alone.
+2. With `success`, the first automatic check runs at startup, “Last check”
+   updates, and a second check appears after about 60 seconds without a second
+   notification for `0.8.1`.
+3. Press “Check for updates” once: it must not create a second parallel
+   request; a successful manual check refreshes the same timestamp.
+4. Set the scenario to `etag`: the next request returns a cached 304 and “Last
+   check” still updates.
+5. Set the scenario to `rate-limit`: the next automatic attempt waits for the
+   server deadline; pressing “Check for updates” while limited shows the
+   localized reason and retry time.
+6. Set the scenario to `network-error`: attempts repeat after about 15 seconds
+   and “Last check” does not move. Switch to `success`: recovery happens on the
+   next retry.
+7. Set `up-to-date` and `no-release`: the UI reports the latest version without
+   offering a release.
+8. Sleep/resume before the deadline sends no request; resume after the deadline
+   sends exactly one (requires a real suspend and is NOT VERIFIED in this run).
+9. Stop the candidate, then start `downloads-stack-review`: a differing backup
+   is archived automatically and the current production config is preserved.
+10. Simulate a crash by stopping only `kdockw-v080-diagnostic-release.service`;
+    the next start recovers the stale record and launches normally.
+11. Run `tools/kdockw-v080-dev-stop-and-restore` twice: the second call prints
+    the no-op message and leaves the stable dock alone.
 
 ## Remaining risks and limitations
 
