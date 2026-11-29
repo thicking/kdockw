@@ -454,6 +454,8 @@ QQC2.Popup {
             objectName: "applicationLauncherResizeHandle"
             anchors.right: parent.right
             anchors.bottom: parent.bottom
+            anchors.rightMargin: -popup.rightPadding
+            anchors.bottomMargin: -popup.bottomPadding
             width: 24
             height: 24
             z: 100
@@ -470,28 +472,34 @@ QQC2.Popup {
                 Accessible.ignored: true
             }
 
-            MouseArea {
-                id: resizeMouse
-                anchors.fill: parent
-                hoverEnabled: true
+            HoverHandler {
                 cursorShape: Qt.SizeFDiagCursor
+            }
+
+            DragHandler {
+                id: resizeDrag
+                target: null
+                grabPermissions: PointerHandler.CanTakeOverFromAnything
                 property real startWidth: 0
                 property real startHeight: 0
-                property point startPoint
+                property point startScene
 
-                onPressed: function(mouse) {
-                    startWidth = popup.requestedWidth
-                    startHeight = popup.requestedHeight
-                    startPoint = mapToItem(null, mouse.x, mouse.y)
+                onActiveChanged: {
+                    if (active) {
+                        startWidth = popup.requestedWidth
+                        startHeight = popup.requestedHeight
+                        startScene = centroid.scenePosition
+                    } else {
+                        popup.saveCurrentSize()
+                    }
                 }
-                onPositionChanged: function(mouse) {
-                    if (!pressed) return
-                    const point = mapToItem(null, mouse.x, mouse.y)
-                    popup.applyResize(startWidth + point.x - startPoint.x,
-                                      startHeight + point.y - startPoint.y)
+                onCentroidChanged: {
+                    if (!active || !startScene)
+                        return
+                    const point = centroid.scenePosition
+                    popup.applyResize(startWidth + point.x - startScene.x,
+                                      startHeight + point.y - startScene.y)
                 }
-                onReleased: popup.saveCurrentSize()
-                onCanceled: popup.saveCurrentSize()
             }
         }
     }
