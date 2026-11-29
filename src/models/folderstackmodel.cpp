@@ -3,7 +3,7 @@
 
 #include "folderstackmodel.h"
 
-#include "utils/applicationlaunch.h"
+#include <KIO/OpenUrlJob>
 
 #include <KDirModel>
 #include <KDirLister>
@@ -252,11 +252,15 @@ void FolderStackModel::setLoading(bool loading)
 
 void FolderStackModel::openUrlWithDefaultApplication(const QUrl &url)
 {
-    if (!ApplicationLaunch::openUrl(url)) {
-        const QString message = i18n("Could not open this item");
-        setErrorMessage(message);
-        Q_EMIT itemOpenFailed(message);
-    }
+    auto *job = new KIO::OpenUrlJob(url, this);
+    connect(job, &KJob::result, this, [this, job](KJob *) {
+        if (job->error() != KJob::NoError) {
+            const QString message = i18n("Could not open this item");
+            setErrorMessage(message);
+            Q_EMIT itemOpenFailed(message);
+        }
+    });
+    job->start();
 }
 
 void FolderStackModel::reportJobError(int errorCode, const QString &)

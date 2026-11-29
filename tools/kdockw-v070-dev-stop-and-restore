@@ -35,7 +35,7 @@ else
 fi
 
 kdockw_state_read "$state_path" || fail "restore state is unreadable; preserving it at $state_path"
-kdockw_state_require candidate_binary desktop_file stable_binary runtime_data_home runtime_cache_home data_home desktop_id \
+kdockw_state_require candidate_binary desktop_file stable_binary data_home desktop_id \
     || fail "restore state is incomplete; preserving it at $state_path"
 
 candidate_binary="$(kdockw_state_get candidate_binary)"
@@ -43,8 +43,6 @@ desktop_file="$(kdockw_state_get desktop_file)"
 recorded_desktop_candidate="$(kdockw_state_get desktop_candidate)"
 desktop_sha256="$(kdockw_state_get desktop_sha256)"
 stable_binary="$(kdockw_state_get stable_binary)"
-runtime_data_home="$(kdockw_state_get runtime_data_home)"
-runtime_cache_home="$(kdockw_state_get runtime_cache_home)"
 data_home="$(kdockw_state_get data_home)"
 data_dirs="$(kdockw_state_get data_dirs)"
 desktop_id="$(kdockw_state_get desktop_id)"
@@ -59,10 +57,9 @@ recorded_local_state="${recorded_local_state:-$state_file}"
 recorded_profile="$(kdockw_state_get profile)"
 recorded_worktree="$(kdockw_state_get worktree)"
 recorded_mock_service="$(kdockw_state_get mock_service)"
-recorded_production_env_file="$(kdockw_state_get production_env_file)"
 
-for absolute_path in "$candidate_binary" "$desktop_file" "$stable_binary" "$runtime_data_home" \
-    "$runtime_cache_home" "$data_home" "$recorded_local_state" "$recorded_diagnostic_root"; do
+for absolute_path in "$candidate_binary" "$desktop_file" "$stable_binary" \
+    "$data_home" "$recorded_local_state" "$recorded_diagnostic_root"; do
     [[ "$absolute_path" == /* ]] || fail "restore state contains a non-absolute path: $absolute_path"
 done
 [[ "$recorded_service" =~ ^[A-Za-z0-9_.@-]+$ ]] \
@@ -73,10 +70,6 @@ done
     || fail "restore state belongs to a different desktop ID: $desktop_id"
 [[ "$desktop_file" == "${data_home}/applications/${desktop_id}" ]] \
     || fail "restore state Desktop Entry path is outside the recorded data home"
-if [[ -n "$recorded_production_env_file" ]]; then
-    [[ "$recorded_production_env_file" == /* && "$recorded_production_env_file" == "${recorded_diagnostic_root}"/* ]] \
-        || fail "restore state production environment file is outside the diagnostic root"
-fi
 [[ "$recorded_local_state" == "${recorded_diagnostic_root}/launcher-state/restore-state" ]] \
     || fail "restore state local record is outside the recorded diagnostic root"
 case "$recorded_desktop_candidate" in
@@ -206,26 +199,12 @@ if ((${#running_pids[@]} > 0)); then
     fi
 fi
 
-restore_environment_unset=()
-restore_environment_set=()
-if [[ -n "$recorded_production_env_file" && -f "$recorded_production_env_file" ]]; then
-    while IFS= read -r environment_line || [[ -n "$environment_line" ]]; do
-        [[ -z "$environment_line" || "$environment_line" == \#* ]] && continue
-        if [[ "$environment_line" == unset:* ]]; then
-            restore_environment_unset+=(-u "${environment_line#unset:}")
-        elif [[ "$environment_line" == *=* ]]; then
-            restore_environment_set+=("$environment_line")
-        fi
-    done <"$recorded_production_env_file"
-else
-    restore_environment_set+=("XDG_DATA_HOME=${data_home}" "XDG_DATA_DIRS=${data_dirs}")
-fi
-restore_environment_command=(/usr/bin/env "${restore_environment_unset[@]}" "${restore_environment_set[@]}" "$stable_binary")
-
 systemctl --user is-active --quiet "$recorded_restore_service" && fail "$recorded_restore_service is already active"
+# The user manager owns the normal KDE environment. Start the installed stable
+# release unchanged; do not replay diagnostic or terminal XDG overrides.
 systemd-run --user --no-block --collect --unit="$recorded_restore_service" \
     --property=Type=exec \
-    "${restore_environment_command[@]}"
+    "$stable_binary"
 restored=false
 for _ in {1..50}; do
     if systemctl --user is-active --quiet "$recorded_restore_service"; then

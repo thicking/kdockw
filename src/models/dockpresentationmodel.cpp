@@ -35,6 +35,8 @@ DockPresentationModel::DockPresentationModel(QAbstractItemModel *tasksModel, Doc
 {
 #ifdef KDOCKW_DIAGNOSTIC_BUILD
     m_performanceDiagnosticsEnabled = qEnvironmentVariable("KDOCKW_PERF_DIAGNOSTICS") == QLatin1String("1");
+    m_suppressTaskModelForwarding =
+        qEnvironmentVariable("KDOCKW_EXPERIMENT_SUPPRESS_TASK_MODEL_FORWARDING") == QLatin1String("1");
     if (m_performanceDiagnosticsEnabled) {
         m_performanceClock.start();
         m_performanceReportTimer = new QTimer(this);
@@ -805,7 +807,7 @@ void DockPresentationModel::forwardTaskRowsChanged(const QModelIndex &parent, in
 void DockPresentationModel::forwardTaskDataChanged(const QModelIndex &topLeft, const QModelIndex &bottomRight, const QList<int> &roles)
 {
 #ifdef KDOCKW_DIAGNOSTIC_BUILD
-    if (qEnvironmentVariable("KDOCKW_EXPERIMENT_SUPPRESS_TASK_MODEL_FORWARDING") == QLatin1String("1")) {
+    if (m_suppressTaskModelForwarding) {
         return;
     }
 #endif

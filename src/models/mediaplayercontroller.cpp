@@ -3,6 +3,8 @@
 
 #include "mediaplayercontroller.h"
 
+#include "config/applicationconfig.h"
+
 #include <QDBusMessage>
 #include <QDBusArgument>
 #include <QDBusError>
@@ -66,6 +68,9 @@ MediaPlayerController::MediaPlayerController(QObject *parent, SystemVolumeBacken
     , m_systemVolumeBackend(systemVolumeBackend ? systemVolumeBackend : new PactlSystemVolumeBackend({}, this))
 {
     m_clock.start();
+#ifdef KDOCKW_DIAGNOSTIC_BUILD
+    m_diagnosticSourcesEnabled = diagnosticMediaLoggingEnabled();
+#endif
     m_progressTimer.setInterval(250);
     m_progressTimer.setTimerType(Qt::CoarseTimer);
     connect(&m_progressTimer, &QTimer::timeout, this, &MediaPlayerController::positionChanged);
@@ -701,7 +706,7 @@ void MediaPlayerController::selectService(const QString &service, bool manual)
 
 void MediaPlayerController::logDiagnosticSources(const QString &event) const
 {
-    if (!qEnvironmentVariableIsSet("KDOCKW_MEDIA_DIAGNOSTICS"))
+    if (!m_diagnosticSourcesEnabled)
         return;
 
     qCInfo(lcMediaPlayer).noquote() << "MPRIS sources" << event

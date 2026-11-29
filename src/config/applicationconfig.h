@@ -8,6 +8,7 @@
 #include <QCoreApplication>
 #include <QDir>
 #include <QFileInfo>
+#include <QProcessEnvironment>
 #include <QUrl>
 
 namespace kdockw
@@ -23,6 +24,39 @@ inline QString diagnosticConfigPath()
     return path;
 #endif
     return {};
+}
+
+inline QString diagnosticPlasmaConfigHome()
+{
+#ifdef KDOCKW_DIAGNOSTIC_BUILD
+    static const QString path = [] {
+        const QString value = qEnvironmentVariable("KDOCKW_PLASMA_CONFIG_HOME");
+        return !value.isEmpty() && QFileInfo(value).isAbsolute() ? value : QString{};
+    }();
+    return path;
+#else
+    return {};
+#endif
+}
+
+inline bool diagnosticMediaLoggingEnabled()
+{
+#ifdef KDOCKW_DIAGNOSTIC_BUILD
+    static const bool enabled = qEnvironmentVariableIsSet("KDOCKW_MEDIA_DIAGNOSTICS");
+    return enabled;
+#else
+    return false;
+#endif
+}
+
+inline bool diagnosticObjectCensusEnabled()
+{
+#ifdef KDOCKW_DIAGNOSTIC_BUILD
+    static const bool enabled = qEnvironmentVariable("KDOCKW_OBJECT_CENSUS") == QLatin1String("1");
+    return enabled;
+#else
+    return false;
+#endif
 }
 
 inline bool diagnosticTaskLoggingEnabled()
@@ -105,19 +139,6 @@ inline int diagnosticUpdateIntervalSeconds()
 #endif
 }
 
-inline QString diagnosticProductionEnvironmentPath()
-{
-#ifdef KDOCKW_DIAGNOSTIC_BUILD
-    static const QString path = [] {
-        const QString value = qEnvironmentVariable("KDOCKW_DIAGNOSTIC_PRODUCTION_ENV_FILE");
-        return !value.isEmpty() && QFileInfo(value).isAbsolute() ? value : QString{};
-    }();
-    return path;
-#else
-    return {};
-#endif
-}
-
 inline int diagnosticUpdateRetrySeconds()
 {
 #ifdef KDOCKW_DIAGNOSTIC_BUILD
@@ -131,22 +152,36 @@ inline int diagnosticUpdateRetrySeconds()
 #endif
 }
 
+/**
+ * Environment for direct QProcess children that are not launched through KIO.
+ * Standard XDG values are preserved; internal KDOCKW_* bootstrap switches are
+ * not passed to external programs.
+ */
+inline QProcessEnvironment applicationLaunchEnvironment()
+{
+    QProcessEnvironment environment = QProcessEnvironment::systemEnvironment();
+    const QStringList keys = environment.keys();
+    for (const QString &key : keys) {
+        if (key.startsWith(QLatin1String("KDOCKW_"))) {
+            environment.remove(key);
+        }
+    }
+    return environment;
+}
+
 inline void clearDiagnosticLaunchEnvironment()
 {
 #ifdef KDOCKW_DIAGNOSTIC_BUILD
-    // Diagnostic config, logging, and local release-mock options are consumed
-    // and cached before models or launch actions are created. Remove them from
-    // the process environment so applications started through KIO cannot
-    // inherit diagnostic-only settings.
-    qunsetenv("KDOCKW_DIAGNOSTIC_CONFIG");
-    qunsetenv("KDOCKW_TASK_DIAGNOSTICS");
-    qunsetenv("KDOCKW_DIAGNOSTIC_RELEASE_MOCK");
-    qunsetenv("KDOCKW_DIAGNOSTIC_RELEASE_API_URL");
-    qunsetenv("KDOCKW_DIAGNOSTIC_RELEASE_OPEN_LOG");
-    qunsetenv("KDOCKW_DIAGNOSTIC_DOWNLOADS_DIR");
-    qunsetenv("KDOCKW_DIAGNOSTIC_PRODUCTION_ENV_FILE");
-    qunsetenv("KDOCKW_DIAGNOSTIC_UPDATE_INTERVAL_SECONDS");
-    qunsetenv("KDOCKW_DIAGNOSTIC_UPDATE_RETRY_SECONDS");
+    // All startup consumers have read their diagnostic flags by the time this
+    // runs. KDockW-prefixed variables are internal switches, so remove them
+    // before the event loop can launch an external application. Standard XDG
+    // paths are never touched.
+    const QStringList keys = QProcessEnvironment::systemEnvironment().keys();
+    for (const QString &key : keys) {
+        if (key.startsWith(QLatin1String("KDOCKW_"))) {
+            qunsetenv(key.toUtf8().constData());
+        }
+    }
 #endif
 }
 

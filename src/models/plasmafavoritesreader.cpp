@@ -3,6 +3,8 @@
 
 #include "plasmafavoritesreader.h"
 
+#include "config/applicationconfig.h"
+
 #include <QDBusConnection>
 #include <QDBusMessage>
 #include <QDBusPendingCallWatcher>
@@ -103,8 +105,7 @@ void PlasmaFavoritesReader::requestSnapshot()
             return;
         }
 
-        QString configHome = QProcessEnvironment::systemEnvironment()
-                                 .value(QStringLiteral("KDOCKW_PLASMA_CONFIG_HOME"));
+        QString configHome = diagnosticPlasmaConfigHome();
         if (configHome.isEmpty()) {
             configHome = QStandardPaths::writableLocation(QStandardPaths::GenericConfigLocation);
         }

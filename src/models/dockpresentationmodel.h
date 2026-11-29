@@ -124,6 +124,7 @@ private:
     bool m_rebuildScheduled = false;
 #ifdef KDOCKW_DIAGNOSTIC_BUILD
     bool m_performanceDiagnosticsEnabled = false;
+    bool m_suppressTaskModelForwarding = false;
     QTimer *m_performanceReportTimer = nullptr;
     QElapsedTimer m_performanceClock;
     quint64 m_sourceDataChanges = 0;

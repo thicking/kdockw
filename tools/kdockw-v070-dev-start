@@ -19,13 +19,9 @@ metadata_checker="${build_dir}/bin/kdockw_diagnostic_metadata_check"
 diagnostic_root="${KDOCKW_TEST_DIAGNOSTIC_ROOT:-${KDOCKW_DIAGNOSTIC_ROOT:-${repo_root}/diagnostics/v070-dev}}"
 state_dir="${diagnostic_root}/launcher-state"
 desktop_candidate="${state_dir}/candidate.desktop"
-runtime_data_home="${state_dir}/runtime-data"
-runtime_cache_home="${state_dir}/runtime-cache"
 state_file="${state_dir}/restore-state"
-production_environment_file="${state_dir}/production-environment"
 candidate_desktop_id="${KDOCKW_CANDIDATE_DESKTOP_ID:-kdockw-v070-diagnostic-release.desktop}"
 config_file="${diagnostic_root}/config/kdockwrc"
-diagnostic_xdg_config_home="${diagnostic_root}/xdg-config"
 log_file="${diagnostic_root}/logs/kdockw.log"
 service="${KDOCKW_CANDIDATE_SERVICE:-kdockw-v070-diagnostic-release.service}"
 restore_service="${KDOCKW_RESTORE_SERVICE:-kdockw-v051-restored.service}"
@@ -152,7 +148,6 @@ if [[ -n "$profile_name" ]]; then
     profile_directory="$(kdockw_diagnostic_profile_directory "$diagnostic_root" "$profile_name")" \
         || fail "profile name must contain 1-32 lowercase letters, digits, or hyphens and start with a letter or digit"
     config_file="${profile_directory}/kdockwrc"
-    diagnostic_xdg_config_home="${profile_directory}/xdg-config"
 fi
 if [[ "$fresh_update_state" == true ]]; then
     [[ -n "$profile_name" ]] || fail "--fresh-update-state requires an isolated --profile"
@@ -251,21 +246,19 @@ for xdg_name in XDG_CONFIG_HOME XDG_CONFIG_DIRS XDG_DATA_HOME XDG_CACHE_HOME; do
     [[ "$xdg_value" == *"${diagnostic_root}"* ]] && fail "manager already has a diagnostic override in $xdg_name"
 done
 
+# KWin and the candidate both use the user manager environment. The terminal
+# is not authoritative for the desktop entry location: a stale terminal
+# XDG_DATA_HOME must not install the authorization entry somewhere KWin will
+# never look. A custom path is preserved when the manager itself exports it.
 manager_data_home="$(sed -n 's/^XDG_DATA_HOME=//p' <<<"$manager_env")"
 if [[ -n "$manager_data_home" ]] && ! kdockw_path_is_diagnostic "$manager_data_home" "$diagnostic_root" "$build_dir"; then
     data_home="$manager_data_home"
-elif [[ -n "${XDG_DATA_HOME:-}" ]] && ! kdockw_path_is_diagnostic "${XDG_DATA_HOME}" "$diagnostic_root" "$build_dir"; then
-    data_home="${XDG_DATA_HOME}"
 else
     data_home="${HOME}/.local/share"
 fi
 manager_cache_home="$(sed -n 's/^XDG_CACHE_HOME=//p' <<<"$manager_env")"
 if [[ -z "$manager_cache_home" || "$manager_cache_home" == *"${diagnostic_root}"* || "$manager_cache_home" == *"${build_dir}"* ]]; then
-    if [[ -n "${XDG_CACHE_HOME:-}" ]] && ! kdockw_path_is_diagnostic "${XDG_CACHE_HOME}" "$diagnostic_root" "$build_dir"; then
-        manager_cache_home="${XDG_CACHE_HOME}"
-    else
-        manager_cache_home="${HOME}/.cache"
-    fi
+    manager_cache_home="${HOME}/.cache"
 fi
 if [[ -z "$manager_data_dirs" || "$manager_data_dirs" == *"${diagnostic_root}"* || "$manager_data_dirs" == *"${build_dir}"* ]]; then
     manager_data_dirs="/usr/local/share:/usr/share"
@@ -274,9 +267,6 @@ production_config_home="$(kdockw_resolve_production_config_home \
     "$manager_config_home" "${KDOCKW_PLASMA_CONFIG_HOME:-}" "${XDG_CONFIG_HOME:-}" \
     "$HOME" "$diagnostic_root" "$build_dir")" \
     || fail "cannot determine the production config home safely; inherited diagnostic XDG_CONFIG_HOME is ignored. Set XDG_CONFIG_HOME to the real user config or start from a clean terminal."
-kdockw_write_production_environment "$production_environment_file" "$manager_env" "$diagnostic_root" "$build_dir" \
-    "$HOME" "$production_config_home" "$data_home" "$manager_cache_home" \
-    || fail "could not record the production environment for launched applications"
 if kdockw_path_is_diagnostic "${XDG_CONFIG_HOME:-}" "$diagnostic_root" "$build_dir"; then
     printf 'Ignoring inherited diagnostic XDG_CONFIG_HOME; production config home: %s\n' "$production_config_home"
 fi
@@ -535,17 +525,7 @@ cmp -s "$production_config" "$config_backup" \
     || fail "production config backup does not match the current file"
 kdockw_git_metadata "$repo_root"
 
-mkdir -p "$state_dir" "$(dirname -- "$config_file")" "$(dirname -- "$log_file")" \
-    "$runtime_data_home/applications" "$runtime_data_home/knotifications6" "$runtime_cache_home"
-mkdir -p "$diagnostic_xdg_config_home"
-install -m 0644 "${build_dir}/stage/share/applications/com.thicking.kdockw.desktop" \
-    "$runtime_data_home/applications/com.thicking.kdockw.desktop" \
-    || fail "could not install the diagnostic Desktop Entry identity"
-install -m 0644 "${build_dir}/stage/share/knotifications6/kdockw.notifyrc" \
-    "$runtime_data_home/knotifications6/kdockw.notifyrc" \
-    || fail "could not install the diagnostic KNotification catalog"
-kdockw_seed_icon_theme_if_missing "$source_config_home" "$diagnostic_xdg_config_home" \
-    || fail "could not safely initialize the isolated profile icon theme"
+mkdir -p "$state_dir" "$(dirname -- "$config_file")" "$(dirname -- "$log_file")"
 source_config_file="${source_config_home}/kdockwrc"
 if [[ ! -s "$config_file" && -f "$source_config_file" \
         && ( ! -e "$config_file" || ( -f "$config_file" && ! -L "$config_file" ) ) ]]; then
@@ -638,8 +618,6 @@ session_state=(
     desktop_candidate "$desktop_candidate"
     desktop_sha256 "$desktop_sha256"
     stable_binary "$stable_binary"
-    runtime_data_home "$runtime_data_home"
-    runtime_cache_home "$runtime_cache_home"
     data_home "$data_home"
     data_dirs "$manager_data_dirs"
     desktop_id "$candidate_desktop_id"
@@ -648,7 +626,6 @@ session_state=(
     diagnostic_root "$diagnostic_root"
     config_backup "$config_backup"
     local_state_file "$state_file"
-    production_env_file "$production_environment_file"
     profile "${profile_name:-default}"
     worktree "$repo_root"
     git_commit "$KDOCKW_GIT_COMMIT"
@@ -712,12 +689,6 @@ trap cleanup_failed_start EXIT
 
 desktop-file-validate "$desktop_candidate" || fail "generated Desktop Entry is invalid"
 install -D -m 0644 -- "$desktop_candidate" "$desktop_file"
-if [[ ":${manager_data_dirs}:" == *":${data_home}:"* ]]; then
-    runtime_data_dirs="$manager_data_dirs"
-else
-    runtime_data_dirs="${data_home}:${manager_data_dirs}"
-fi
-runtime_data_dirs="${build_dir}/stage/share:${runtime_data_dirs}"
 env DBUS_SESSION_BUS_ADDRESS="$dbus_address" XDG_DATA_HOME="$data_home" \
     XDG_DATA_DIRS="$manager_data_dirs" XDG_CACHE_HOME="$manager_cache_home" kbuildsycoca6 >/dev/null \
     || fail "could not register the diagnostic Desktop Entry in the KWin-visible user Sycoca"
@@ -822,7 +793,6 @@ if [[ "$release_mock" == true ]]; then
         --setenv=KDOCKW_DIAGNOSTIC_UPDATE_RETRY_SECONDS=15
     )
 fi
-plasma_config_args=(--setenv="KDOCKW_PLASMA_CONFIG_HOME=${source_config_home}")
 runtime_observer_log="${diagnostic_root}/logs/runtime-${profile_name:-default}-$(date +%Y%m%d-%H%M%S).jsonl"
 runtime_observer_service="kdockw-v070-runtime-observer-$(date +%s)"
 if [[ "$performance_diagnostics" == true ]]; then
@@ -847,8 +817,7 @@ systemd-run --user --no-block --collect --unit="$service" \
     --property="StandardError=append:${log_file}" \
     --setenv='QT_MESSAGE_PATTERN=[%{time boot}] %{category}: %{message}' \
     --setenv="KDOCKW_DIAGNOSTIC_CONFIG=${config_file}" \
-    --setenv="KDOCKW_DIAGNOSTIC_PRODUCTION_ENV_FILE=${production_environment_file}" \
-    --setenv="XDG_CONFIG_HOME=${diagnostic_xdg_config_home}" \
+    --setenv=KDOCKW_DIAGNOSTIC_SESSION=1 \
     "${task_diagnostic_args[@]}" \
     "${media_popup_trace_args[@]}" \
     "${media_hover_debug_args[@]}" \
@@ -863,11 +832,7 @@ systemd-run --user --no-block --collect --unit="$service" \
     "${controls_style_args[@]}" \
     "${downloads_dir_args[@]}" \
     "${release_mock_args[@]}" \
-    "${plasma_config_args[@]}" \
     --setenv=KDOCKW_GEOMETRY_TRACE=1 \
-    --setenv="XDG_DATA_HOME=${runtime_data_home}" \
-    --setenv="XDG_DATA_DIRS=${runtime_data_dirs}" \
-    --setenv="XDG_CACHE_HOME=${runtime_cache_home}" \
     --setenv="KDOCKW_PREVIEW_CAPTURE_MODE=${preview_capture_mode}" \
     "${wayland_debug_args[@]}" \
     "${candidate_command[@]}"
@@ -888,8 +853,8 @@ done
 restore_pending=false
 trap - EXIT
 
-printf 'Started %s\nBinary: %s\nKWin authorization Desktop ID: %s\nPreview capture mode: %s\nTask diagnostics: %s\nMedia popup trace: %s\nMedia hover debug: %s\nLauncher timing: %s\nModel debug logging: %s\nPerformance diagnostics: %s\nQML Profiler: %s\nKService query trace: %s\nProduction config backup: %s\nSeparate config: %s\nIsolated XDG_CONFIG_HOME: %s\nIsolated XDG_DATA_HOME: %s\nIsolated XDG_CACHE_HOME: %s\nLog: %s\nSession record: %s\nProduction environment record: %s\nGit: %s (%s), upstream: %s\n' \
-    "$service" "$canonical_binary" "$candidate_desktop_id" "$preview_capture_mode" "$task_diagnostics" "$media_popup_trace" "$media_hover_debug" "$launcher_timing" "$model_debug" "$performance_diagnostics" "$qml_profiler" "$kservice_trace" "$config_backup" "$config_file" "$diagnostic_xdg_config_home" "$runtime_data_home" "$runtime_cache_home" "$log_file" "$KDOCKW_SESSION_FILE" "$KDOCKW_GIT_COMMIT" "$KDOCKW_GIT_BRANCH" "${KDOCKW_GIT_UPSTREAM:-none}"
+printf 'Started %s\nBinary: %s\nKWin authorization Desktop ID: %s\nPreview capture mode: %s\nTask diagnostics: %s\nMedia popup trace: %s\nMedia hover debug: %s\nLauncher timing: %s\nModel debug logging: %s\nPerformance diagnostics: %s\nQML Profiler: %s\nKService query trace: %s\nProduction config backup: %s\nExplicit diagnostic config: %s\nKDE environment: inherited from the user manager (no XDG overrides)\nLog: %s\nSession record: %s\nGit: %s (%s), upstream: %s\n' \
+    "$service" "$canonical_binary" "$candidate_desktop_id" "$preview_capture_mode" "$task_diagnostics" "$media_popup_trace" "$media_hover_debug" "$launcher_timing" "$model_debug" "$performance_diagnostics" "$qml_profiler" "$kservice_trace" "$config_backup" "$config_file" "$log_file" "$KDOCKW_SESSION_FILE" "$KDOCKW_GIT_COMMIT" "$KDOCKW_GIT_BRANCH" "${KDOCKW_GIT_UPSTREAM:-none}"
 if [[ "$release_mock" == true ]]; then
     printf 'Update-checker mock: %s\nUpdate-checker scenario file: %s\nUpdate-checker release action log: %s\nDiagnostic schedule: 60 s interval, 15 s retry (loopback mock only)\n' \
         "$mock_api_url" "$mock_scenario_file" "$mock_open_log"

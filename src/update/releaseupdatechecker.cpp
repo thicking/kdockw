@@ -4,7 +4,6 @@
 #include "releaseupdatechecker.h"
 
 #include "config/applicationconfig.h"
-#include "utils/launchenvironment.h"
 #include "kdockw.h"
 #include "updatecheckschedule.h"
 
@@ -845,7 +844,6 @@ void ReleaseUpdateChecker::openValidatedReleasePage(const QUrl &validated)
         return;
     }
 #endif
-    LaunchEnvironment::ScopedProduction environment;
     QDesktopServices::openUrl(validated);
 }
 

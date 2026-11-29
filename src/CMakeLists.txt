@@ -46,11 +46,6 @@ add_library(kdockw_lib STATIC
     update/releaseupdatechecker.h
     update/releaseupdatechecker.cpp
 
-    utils/launchenvironment.h
-    utils/launchenvironment.cpp
-    utils/applicationlaunch.h
-    utils/applicationlaunch.cpp
-
     config/screensettings.h
     config/screensettings.cpp
 
@@ -172,16 +167,13 @@ target_include_directories(kdockw_lib PUBLIC
 
 add_executable(kdockw main.cpp)
 target_link_libraries(kdockw PRIVATE kdockw_lib)
-
-add_executable(kdockw-open-url-helper tools/openurlhelper.cpp)
-target_link_libraries(kdockw-open-url-helper PRIVATE Qt6::Core KF6::KIOGui KF6::KIOCore)
 target_compile_definitions(kdockw PRIVATE
     KDOCKW_INSTALL_LOCALE_RELATIVE_PATH="${KDOCKW_INSTALL_LOCALE_RELATIVE_PATH}"
 )
 
 ki18n_install(po)
 
-install(TARGETS kdockw kdockw-open-url-helper ${KDE_INSTALL_TARGETS_DEFAULT_ARGS})
+install(TARGETS kdockw ${KDE_INSTALL_TARGETS_DEFAULT_ARGS})
 
 # Generate .desktop file with resolved install paths for KWin Wayland protocol access
 configure_file(

@@ -16,7 +16,6 @@
 #include "models/plasmafavoritesreader.h"
 #include "models/taskiconprovider.h"
 #include "update/releaseupdatechecker.h"
-#include "utils/launchenvironment.h"
 #include "scenegraph/clippedpipewiresourceitem.h"
 #include "shell/dockshell.h"
 #include "shell/dockview.h"
@@ -326,8 +325,6 @@ void Application::migrateLegacySettings(KDockWSettings *settings)
 
 int Application::run(const KAboutData &aboutData)
 {
-    LaunchEnvironment::initialize();
-
     // Ensure Qt Quick Controls use the KDE Plasma style (needed for Kirigami theming)
     if (QQuickStyle::name().isEmpty()) {
         QQuickStyle::setStyle(QStringLiteral("org.kde.desktop"));
@@ -565,12 +562,22 @@ int Application::run(const KAboutData &aboutData)
     });
 
     m_releaseUpdateChecker->checkAutomaticallyIfDue();
+    clearDiagnosticLaunchEnvironment();
     return exec();
 }
 
 void Application::registerGlobalShortcuts()
 {
-    m_actionCollection = new KActionCollection(this, QStringLiteral("kdockw"));
+#ifdef KDOCKW_DIAGNOSTIC_BUILD
+    // Keep diagnostic global shortcuts in their own component group so a
+    // manual test cannot overwrite the installed release's user shortcuts.
+    const QString shortcutComponent = diagnosticConfigPath().isEmpty()
+        ? QStringLiteral("kdockw")
+        : QStringLiteral("kdockw-diagnostic");
+#else
+    const QString shortcutComponent = QStringLiteral("kdockw");
+#endif
+    m_actionCollection = new KActionCollection(this, shortcutComponent);
     auto *kga = KGlobalAccel::self();
 
     // Toggle dock visibility: Meta+`

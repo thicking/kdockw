@@ -12,7 +12,6 @@ import json
 import os
 from pathlib import Path
 import signal
-import shutil
 import subprocess
 import sys
 import threading
@@ -329,16 +328,20 @@ def start_local_release_mock() -> tuple[ThreadingHTTPServer, threading.Thread]:
 
 
 def diagnostic_process_environment(
-    plasma_environment: Mapping[str, str], config_file: Path, opened_log: Path, data_dir: Path, api_url: str
+    plasma_environment: Mapping[str, str], config_file: Path, opened_log: Path, api_url: str
 ) -> dict[str, str]:
-    """Add only the diagnostic config/mock paths to the active Plasma environment."""
+    """Add only the diagnostic config/mock paths to the normal Plasma environment.
+
+    The candidate runs in the user manager's regular KDE environment. Its
+    private settings live in an explicitly selected config file; standard XDG
+    data/cache/config locations must stay untouched so KService, icons,
+    KNotification and launched applications use the installed desktop session.
+    """
     environment = dict(plasma_environment)
     environment["KDOCKW_DIAGNOSTIC_CONFIG"] = str(config_file)
     environment["KDOCKW_DIAGNOSTIC_RELEASE_MOCK"] = "1"
     environment["KDOCKW_DIAGNOSTIC_RELEASE_API_URL"] = api_url
     environment["KDOCKW_DIAGNOSTIC_RELEASE_OPEN_LOG"] = str(opened_log)
-    existing_data_dirs = environment.get("XDG_DATA_DIRS", DEFAULT_XDG_DATA_DIRS)
-    environment["XDG_DATA_DIRS"] = str(data_dir) + os.pathsep + existing_data_dirs
     return environment
 
 
@@ -472,10 +475,6 @@ def run_diagnostic_session(
 ) -> int:
     config_file = state_dir / "kdockwrc"
     opened_log = state_dir / "opened-release-urls.log"
-    data_dir = state_dir / "data"
-    notifyrc_dir = data_dir / "knotifications6"
-    notifyrc_dir.mkdir(parents=True, exist_ok=True)
-    shutil.copyfile(ROOT / "src/kdockw.notifyrc", notifyrc_dir / "kdockw.notifyrc")
     if reset_state:
         for path in (config_file, opened_log):
             path.unlink(missing_ok=True)
@@ -488,12 +487,12 @@ def run_diagnostic_session(
     server, server_thread = start_local_release_mock()
 
     api_url = f"http://127.0.0.1:{server.server_port}{API_PATH}"
-    environment = diagnostic_process_environment(plasma_environment, config_file, opened_log, data_dir, api_url)
+    environment = diagnostic_process_environment(plasma_environment, config_file, opened_log, api_url)
     print(f"Running diagnostic KDockW: {binary}")
     print("Runtime Desktop ID: com.thicking.kdockw (the standard KDockW identity)")
     print(f"Isolated config and checker state: {config_file}")
     print(f"Mock-only API: {environment['KDOCKW_DIAGNOSTIC_RELEASE_API_URL']}")
-    print(f"Diagnostic notification metadata: {notifyrc_dir / 'kdockw.notifyrc'}")
+    print("Diagnostic notification metadata: installed knotifications6/kdockw.notifyrc")
     print(f"Release-open action log: {opened_log}")
     print("The mock serves only stable fixtures 0.3.1 and 0.3.2 on 127.0.0.1. Close KDockW normally to exit.", flush=True)
 

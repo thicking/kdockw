@@ -3,8 +3,6 @@
 
 #include "applicationcatalog.h"
 
-#include "utils/launchenvironment.h"
-
 #include <KApplicationTrader>
 #include <KConfigGroup>
 #include <KDesktopFile>
@@ -403,10 +401,7 @@ bool ApplicationCatalog::launchAction(const QString &serviceId, const QString &a
             connect(job, &KJob::result, this, [this, serviceId, job] {
                 Q_EMIT launchFinished(serviceId, !job->error());
             });
-            {
-                LaunchEnvironment::ScopedProduction environment;
-                job->start();
-            }
+            job->start();
             return true;
         }
     }
@@ -423,10 +418,7 @@ bool ApplicationCatalog::launchService(const QString &serviceId, const KService:
     connect(job, &KJob::result, this, [this, serviceId, job] {
         Q_EMIT launchFinished(serviceId, !job->error());
     });
-    {
-        LaunchEnvironment::ScopedProduction environment;
-        job->start();
-    }
+    job->start();
     return true;
 }
 

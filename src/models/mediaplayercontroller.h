@@ -234,6 +234,7 @@ private:
     SystemVolumeBackend *m_systemVolumeBackend = nullptr;
     int m_volumeControlMode = 1;
     quint64 m_nextVolumeWriteRequest = 0;
+    bool m_diagnosticSourcesEnabled = false;
     std::optional<PendingVolumeWrite> m_pendingVolumeWrite;
 };
 

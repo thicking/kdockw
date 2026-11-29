@@ -71,6 +71,15 @@ int main(int argc, char *argv[])
     }
 
     kdockw::Application app(argc, argv);
+#ifdef KDOCKW_DIAGNOSTIC_BUILD
+    // A launcher-owned diagnostic session must never fall back to the
+    // production kdockwrc when its explicit absolute config path is missing.
+    if (qEnvironmentVariable("KDOCKW_DIAGNOSTIC_SESSION") == QLatin1String("1")
+        && kdockw::diagnosticConfigPath().isEmpty()) {
+        qCritical("Diagnostic session requires an absolute KDOCKW_DIAGNOSTIC_CONFIG path");
+        return 1;
+    }
+#endif
     // Let KI18n hook the Q*Application instance for runtime language-change
     // notifications; the earlier call also supports headless metadata setup.
     KLocalizedString::setApplicationDomain(QByteArrayLiteral("kdockw"));
@@ -95,12 +104,11 @@ int main(int argc, char *argv[])
     (void)kdockw::diagnosticReleaseMockModeEnabled();
     (void)kdockw::diagnosticReleaseMockApiUrl();
     (void)kdockw::diagnosticReleaseOpenLogPath();
-    (void)kdockw::diagnosticProductionEnvironmentPath();
+    (void)kdockw::diagnosticPlasmaConfigHome();
     (void)kdockw::diagnosticDownloadsDirectory();
     (void)kdockw::diagnosticUpdateIntervalSeconds();
     (void)kdockw::diagnosticUpdateRetrySeconds();
     kdockw::IconDiagnostics::prepareProcessEnvironment();
-    kdockw::clearDiagnosticLaunchEnvironment();
     aboutData = kdockw::Application::makeAboutData();
     // Pass 2: QApplication has removed its own options; anything left that
     // the parser does not know is an error.

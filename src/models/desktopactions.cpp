@@ -3,8 +3,6 @@
 
 #include "desktopactions.h"
 
-#include "utils/launchenvironment.h"
-
 #include <KDesktopFile>
 #include <KIO/ApplicationLauncherJob>
 #include <KNotificationJobUiDelegate>
@@ -15,6 +13,9 @@
 #include <optional>
 
 namespace kdockw
+{
+
+namespace
 {
 
 // Same resolution as Plasma's task manager (Backend::jumpListActions):
@@ -43,6 +44,8 @@ KService::Ptr serviceForLauncherUrl(const QUrl &launcherUrl)
     KService::Ptr service(new KService(path));
     return service->isValid() ? service : KService::Ptr();
 }
+
+} // namespace
 
 QList<KServiceAction> desktopActions(const QUrl &launcherUrl)
 {
@@ -81,7 +84,6 @@ void launchDesktopAction(const KServiceAction &action)
     // delegate reports launch errors.
     auto *job = new KIO::ApplicationLauncherJob(action);
     job->setUiDelegate(new KNotificationJobUiDelegate(KJobUiDelegate::AutoErrorHandlingEnabled));
-    LaunchEnvironment::ScopedProduction environment;
     job->start();
 }
 

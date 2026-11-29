@@ -3,6 +3,8 @@
 
 #include "dockview.h"
 
+#include "config/applicationconfig.h"
+
 #include "config/screensettings.h"
 #include "dockvisibilitycontroller.h"
 #include "kdockw.h"
@@ -427,7 +429,7 @@ void DockView::initialize(TaskManager::TasksModel *tasksModel,
         });
         m_performanceReportTimer->start();
 
-        if (qEnvironmentVariable("KDOCKW_OBJECT_CENSUS") == QLatin1String("1")) {
+        if (diagnosticObjectCensusEnabled()) {
             auto *censusTimer = new QTimer(this);
             censusTimer->setInterval(10000);
             connect(censusTimer, &QTimer::timeout, this, [this] {
@@ -761,7 +763,7 @@ void DockView::handleMediaHoverMarkerConnection()
 bool DockView::performanceDiagnosticsEnabled() const
 {
 #ifdef KDOCKW_DIAGNOSTIC_BUILD
-    return qEnvironmentVariable("KDOCKW_PERF_DIAGNOSTICS") == QLatin1String("1");
+    return m_performanceDiagnosticsEnabled;
 #else
     return false;
 #endif
