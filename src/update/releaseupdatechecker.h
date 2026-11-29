@@ -57,6 +57,8 @@ class ReleaseUpdateChecker final : public QObject
     Q_PROPERTY(QString lastSuccessfulCheck READ lastSuccessfulCheck NOTIFY lastSuccessfulCheckChanged)
     Q_PROPERTY(bool diagnosticMode READ diagnosticMode CONSTANT)
     Q_PROPERTY(QString diagnosticReleaseVersion READ diagnosticReleaseVersion NOTIFY diagnosticReleaseVersionChanged)
+    Q_PROPERTY(QString diagnosticFirstReleaseVersion READ diagnosticFirstReleaseVersion CONSTANT)
+    Q_PROPERTY(QString diagnosticNextReleaseVersion READ diagnosticNextReleaseVersion CONSTANT)
     Q_PROPERTY(QString diagnosticReleaseOpenLogPath READ diagnosticReleaseOpenLogPath CONSTANT)
 
 public:
@@ -94,6 +96,8 @@ public:
     [[nodiscard]] QString lastSuccessfulCheck() const;
     [[nodiscard]] bool diagnosticMode() const;
     [[nodiscard]] QString diagnosticReleaseVersion() const;
+    [[nodiscard]] QString diagnosticFirstReleaseVersion() const;
+    [[nodiscard]] QString diagnosticNextReleaseVersion() const;
     [[nodiscard]] QString diagnosticReleaseOpenLogPath() const;
 
     Q_INVOKABLE void checkManually();
@@ -165,6 +169,8 @@ private:
     QString m_latestVersion;
     QUrl m_latestUrl;
     QString m_diagnosticReleaseVersion = QStringLiteral("0.3.1");
+    QString m_diagnosticFirstReleaseVersion = QStringLiteral("0.3.1");
+    QString m_diagnosticNextReleaseVersion = QStringLiteral("0.3.2");
 };
 
 } // namespace kdockw

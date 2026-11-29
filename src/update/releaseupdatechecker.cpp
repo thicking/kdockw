@@ -3,6 +3,7 @@
 
 #include "releaseupdatechecker.h"
 
+#include "config/applicationconfig.h"
 #include "kdockw.h"
 #include "updatecheckschedule.h"
 
@@ -269,12 +270,12 @@ ReleaseUpdateChecker::ReleaseUpdateChecker(KDockWSettings *settings,
 #ifdef KDOCKW_DIAGNOSTIC_BUILD
     if (m_diagnosticTestMode
         && (m_apiEndpoint.host() == QLatin1String("127.0.0.1") || m_apiEndpoint.host() == QLatin1String("::1"))) {
-        const int interval = qEnvironmentVariableIntValue("KDOCKW_DIAGNOSTIC_UPDATE_INTERVAL_SECONDS");
-        const int retry = qEnvironmentVariableIntValue("KDOCKW_DIAGNOSTIC_UPDATE_RETRY_SECONDS");
-        if (interval >= 10 && interval <= 24 * 60 * 60) {
+        const int interval = diagnosticUpdateIntervalSeconds();
+        const int retry = diagnosticUpdateRetrySeconds();
+        if (interval > 0) {
             m_automaticIntervalSeconds = interval;
         }
-        if (retry >= 5 && retry <= 60 * 60) {
+        if (retry > 0) {
             m_transientRetrySeconds = retry;
         }
         if (m_automaticIntervalSeconds != kAutomaticCheckIntervalSeconds
@@ -284,6 +285,16 @@ ReleaseUpdateChecker::ReleaseUpdateChecker(KDockWSettings *settings,
         }
     }
 #endif
+    if (m_diagnosticTestMode) {
+        if (const auto parsed = parseVersion(m_installedVersion)) {
+            const qint64 patch = parsed->components[2].toLongLong();
+            m_diagnosticFirstReleaseVersion = QStringLiteral("%1.%2.%3")
+                                                  .arg(parsed->components[0], parsed->components[1], QString::number(patch + 1));
+            m_diagnosticReleaseVersion = m_diagnosticFirstReleaseVersion;
+            m_diagnosticNextReleaseVersion = QStringLiteral("%1.%2.%3")
+                                                 .arg(parsed->components[0], parsed->components[1], QString::number(patch + 2));
+        }
+    }
     if (QDBusConnection::systemBus().isConnected()) {
         QDBusConnection::systemBus().connect(QStringLiteral("org.freedesktop.login1"),
                                              QStringLiteral("/org/freedesktop/login1"),
@@ -418,6 +429,16 @@ QString ReleaseUpdateChecker::diagnosticReleaseVersion() const
     return m_diagnosticReleaseVersion;
 }
 
+QString ReleaseUpdateChecker::diagnosticFirstReleaseVersion() const
+{
+    return m_diagnosticFirstReleaseVersion;
+}
+
+QString ReleaseUpdateChecker::diagnosticNextReleaseVersion() const
+{
+    return m_diagnosticNextReleaseVersion;
+}
+
 QString ReleaseUpdateChecker::diagnosticReleaseOpenLogPath() const
 {
     return m_diagnosticReleaseOpenLogPath;
@@ -425,7 +446,8 @@ QString ReleaseUpdateChecker::diagnosticReleaseOpenLogPath() const
 
 void ReleaseUpdateChecker::setDiagnosticReleaseVersion(const QString &version)
 {
-    if (!m_diagnosticTestMode || (version != QLatin1String("0.3.1") && version != QLatin1String("0.3.2"))
+    if (!m_diagnosticTestMode
+        || (version != m_diagnosticFirstReleaseVersion && version != m_diagnosticNextReleaseVersion)
         || version == m_diagnosticReleaseVersion) {
         return;
     }
@@ -488,6 +510,12 @@ void ReleaseUpdateChecker::scheduleAutomaticCheck()
                                              checking(),
                                              m_automaticIntervalSeconds,
                                              m_transientRetrySeconds});
+#ifdef KDOCKW_DIAGNOSTIC_BUILD
+    if (m_diagnosticTestMode) {
+        qInfo() << "update schedule decision" << static_cast<int>(decision.action) << static_cast<int>(decision.reason)
+                << decision.dueAt << "now" << now;
+    }
+#endif
     if (decision.action == UpdateCheckAction::CheckNow) {
         startCheck(CheckOrigin::Automatic);
         if (!checking() && m_status == Failed) {
@@ -506,6 +534,11 @@ void ReleaseUpdateChecker::scheduleTimerUntil(const QDateTime &dueAt)
 {
     const qint64 remaining = QDateTime::currentDateTimeUtc().msecsTo(dueAt);
     const qint64 bounded = std::clamp<qint64>(remaining, 0, kMaximumScheduleTimerMs);
+#ifdef KDOCKW_DIAGNOSTIC_BUILD
+    if (m_diagnosticTestMode) {
+        qInfo() << "update schedule timer" << bounded << "ms due" << dueAt;
+    }
+#endif
     m_scheduleTimer.start(static_cast<int>(bounded));
 }
 

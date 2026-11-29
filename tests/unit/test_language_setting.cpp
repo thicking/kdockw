@@ -597,23 +597,23 @@ TEST_CASE("The settings window language selector shows real options and retransl
     QObject *diagnosticControls = aboutPage->findChild<QObject *>(QStringLiteral("diagnosticUpdateNotificationControls"));
     REQUIRE(diagnosticControls);
     CHECK(diagnosticControls->property("visible").toBool());
-    QObject *release031Button = aboutPage->findChild<QObject *>(QStringLiteral("testRelease031Button"));
-    QObject *release032Button = aboutPage->findChild<QObject *>(QStringLiteral("testRelease032Button"));
-    REQUIRE(release031Button);
-    REQUIRE(release032Button);
-    CHECK(release031Button->property("visible").toBool());
-    CHECK(release032Button->property("visible").toBool());
-    auto *release031Item = qobject_cast<QQuickItem *>(release031Button);
-    auto *release032Item = qobject_cast<QQuickItem *>(release032Button);
-    REQUIRE(release031Item);
-    REQUIRE(release032Item);
-    CHECK(release031Item->width() > 0.0);
-    CHECK(release032Item->width() > 0.0);
+    QObject *releaseFirstButton = aboutPage->findChild<QObject *>(QStringLiteral("testReleaseFirstButton"));
+    QObject *releaseNextButton = aboutPage->findChild<QObject *>(QStringLiteral("testReleaseNextButton"));
+    REQUIRE(releaseFirstButton);
+    REQUIRE(releaseNextButton);
+    CHECK(releaseFirstButton->property("visible").toBool());
+    CHECK(releaseNextButton->property("visible").toBool());
+    auto *releaseFirstItem = qobject_cast<QQuickItem *>(releaseFirstButton);
+    auto *releaseNextItem = qobject_cast<QQuickItem *>(releaseNextButton);
+    REQUIRE(releaseFirstItem);
+    REQUIRE(releaseNextItem);
+    CHECK(releaseFirstItem->width() > 0.0);
+    CHECK(releaseNextItem->width() > 0.0);
 #else
     CHECK_FALSE(QFile::exists(QStringLiteral(":/qml/settings/DiagnosticUpdateNotificationControls.qml")));
     CHECK_FALSE(aboutPage->findChild<QObject *>(QStringLiteral("diagnosticUpdateNotificationControls")));
-    CHECK_FALSE(aboutPage->findChild<QObject *>(QStringLiteral("testRelease031Button")));
-    CHECK_FALSE(aboutPage->findChild<QObject *>(QStringLiteral("testRelease032Button")));
+    CHECK_FALSE(aboutPage->findChild<QObject *>(QStringLiteral("testReleaseFirstButton")));
+    CHECK_FALSE(aboutPage->findChild<QObject *>(QStringLiteral("testReleaseNextButton")));
 #endif
     QVariantMap aboutData = aboutPage->property("aboutData").toMap();
     CHECK(aboutData.value(QStringLiteral("shortDescription")).toString() == QLatin1String("KDE Dock for Wayland"));

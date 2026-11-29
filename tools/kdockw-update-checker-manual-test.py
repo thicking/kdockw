@@ -62,6 +62,7 @@ PROCESS_ENVIRONMENT_SETTLE_SECONDS = 0.05
 PROCESS_INSPECTION_POLL_SECONDS = 0.005
 MOCK_SCENARIO_ENV = "KDOCKW_UPDATE_CHECKER_MOCK_SCENARIO_FILE"
 MOCK_RELEASE_ENV = "KDOCKW_UPDATE_CHECKER_MOCK_RELEASE"
+MOCK_NEXT_ENV = "KDOCKW_UPDATE_CHECKER_MOCK_NEXT"
 MOCK_EQUAL_ENV = "KDOCKW_UPDATE_CHECKER_MOCK_EQUAL"
 MOCK_REQUEST_LOCK = threading.Lock()
 MOCK_REQUEST_COUNT = 0
@@ -362,10 +363,13 @@ class ReleasesHandler(BaseHTTPRequestHandler):
 
         scenario = mock_scenario()
         if scenario is None:
-            # Preserve the original two-fixture selector used by the manual
-            # notification test and its regression suite.
-            version = self.headers.get("X-KDockW-Diagnostic-Release", "0.3.1")
-            if version not in {"0.3.1", "0.3.2"}:
+            # Preserve the two-fixture selector used by the manual notification
+            # test, while allowing a caller to supply versions above the
+            # installed candidate.
+            release_version = os.environ.get(MOCK_RELEASE_ENV, "0.3.1")
+            next_version = os.environ.get(MOCK_NEXT_ENV, "0.3.2")
+            version = self.headers.get("X-KDockW-Diagnostic-Release", release_version)
+            if version not in {release_version, next_version, "0.3.1", "0.3.2"}:
                 self.send_error(400)
                 return
             etag = f'"kdockw-local-{version}"'
@@ -384,6 +388,7 @@ class ReleasesHandler(BaseHTTPRequestHandler):
             request_index = MOCK_REQUEST_COUNT
 
         release_version = os.environ.get(MOCK_RELEASE_ENV, "0.3.1")
+        next_version = os.environ.get(MOCK_NEXT_ENV, "0.3.2")
         equal_version = os.environ.get(MOCK_EQUAL_ENV, "0.3.0")
         print(f"[local mock] GET {API_PATH}: scenario={scenario} request={request_index}", flush=True)
 
@@ -437,7 +442,12 @@ class ReleasesHandler(BaseHTTPRequestHandler):
             self.wfile.write(body)
             return
 
-        version = equal_version if scenario == "up-to-date" else release_version
+        if scenario == "up-to-date":
+            version = equal_version
+        elif scenario == "next":
+            version = next_version
+        else:
+            version = release_version
         etag = f'"kdockw-scenario-{scenario}-{version}"'
         if scenario == "etag" and self.headers.get("If-None-Match") == etag:
             self.send_response(304)
@@ -515,6 +525,7 @@ def run_mock_server(
     port_file: Path,
     scenario_file: Path | None,
     release_version: str | None,
+    next_version: str | None,
     equal_version: str | None,
 ) -> int:
     """Serve the loopback mock for another diagnostic launcher process."""
@@ -522,6 +533,8 @@ def run_mock_server(
         os.environ[MOCK_SCENARIO_ENV] = str(scenario_file.expanduser().resolve())
     if release_version:
         os.environ[MOCK_RELEASE_ENV] = release_version
+    if next_version:
+        os.environ[MOCK_NEXT_ENV] = next_version
     if equal_version:
         os.environ[MOCK_EQUAL_ENV] = equal_version
 
@@ -552,14 +565,21 @@ def main() -> int:
     parser.add_argument("--serve-only", action="store_true", help="serve the loopback release mock without launching KDockW")
     parser.add_argument("--port-file", type=Path, help="write the mock's loopback port to this file")
     parser.add_argument("--scenario-file", type=Path, help="scenario name file read for each request")
-    parser.add_argument("--release-version", help="release version served by scenario responses")
-    parser.add_argument("--equal-version", help="already-installed version served for up-to-date")
+    parser.add_argument("--release-version", help="first release version served by scenario responses")
+    parser.add_argument("--next-version", help="next newer release version served by the next scenario")
+    parser.add_argument("--equal-version", help="older or equal version served for up-to-date")
     args = parser.parse_args()
 
     if args.serve_only:
         if args.port_file is None:
             parser.error("--serve-only requires --port-file")
-        return run_mock_server(args.port_file, args.scenario_file, args.release_version, args.equal_version)
+        return run_mock_server(
+            args.port_file,
+            args.scenario_file,
+            args.release_version,
+            args.next_version,
+            args.equal_version,
+        )
 
     binary = args.binary.expanduser().resolve()
     state_dir = args.state_dir.expanduser().resolve()

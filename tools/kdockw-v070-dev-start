@@ -56,6 +56,9 @@ mock_port_file=""
 mock_scenario_file=""
 mock_open_log=""
 mock_api_url=""
+mock_release_version=""
+mock_next_version=""
+mock_equal_version=""
 
 fail() { printf 'KDockW v%s launcher refused: %s\n' "$candidate_version" "$1" >&2; exit 1; }
 [[ "$candidate_numeric_version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] || fail "candidate version must be numeric x.y.z"
@@ -171,6 +174,24 @@ if [[ "$profile_name" == update-checker-review ]]; then
         "$(dirname -- "$mock_open_log")" || fail "could not create the update-checker mock state directories"
     if [[ ! -f "$mock_scenario_file" ]]; then
         printf 'success\n' >"$mock_scenario_file" || fail "could not create the update-checker scenario file"
+    fi
+    mock_major="${candidate_numeric_version%%.*}"
+    mock_rest="${candidate_numeric_version#*.}"
+    mock_minor="${mock_rest%%.*}"
+    mock_patch="${mock_rest#*.}"
+    [[ "$mock_major" =~ ^[0-9]+$ && "$mock_minor" =~ ^[0-9]+$ && "$mock_patch" =~ ^[0-9]+$ ]] \
+        || fail "could not compute diagnostic mock versions from ${candidate_numeric_version}"
+    mock_patch_value=$((10#$mock_patch))
+    mock_release_version="${mock_major}.${mock_minor}.$((mock_patch_value + 1))"
+    mock_next_version="${mock_major}.${mock_minor}.$((mock_patch_value + 2))"
+    if ((mock_patch_value > 0)); then
+        mock_equal_version="${mock_major}.${mock_minor}.$((mock_patch_value - 1))"
+    elif ((10#$mock_minor > 0)); then
+        mock_equal_version="${mock_major}.$((10#$mock_minor - 1)).0"
+    elif ((10#$mock_major > 0)); then
+        mock_equal_version="$((10#$mock_major - 1)).0.0"
+    else
+        mock_equal_version="0.0.0"
     fi
     rm -f -- "$mock_port_file"
 fi
@@ -490,8 +511,14 @@ cmp -s "$production_config" "$config_backup" \
 kdockw_git_metadata "$repo_root"
 
 mkdir -p "$state_dir" "$(dirname -- "$config_file")" "$(dirname -- "$log_file")" \
-    "$runtime_data_home/applications" "$runtime_cache_home"
+    "$runtime_data_home/applications" "$runtime_data_home/knotifications6" "$runtime_cache_home"
 mkdir -p "$diagnostic_xdg_config_home"
+install -m 0644 "${build_dir}/stage/share/applications/com.thicking.kdockw.desktop" \
+    "$runtime_data_home/applications/com.thicking.kdockw.desktop" \
+    || fail "could not install the diagnostic Desktop Entry identity"
+install -m 0644 "${build_dir}/stage/share/knotifications6/kdockw.notifyrc" \
+    "$runtime_data_home/knotifications6/kdockw.notifyrc" \
+    || fail "could not install the diagnostic KNotification catalog"
 kdockw_seed_icon_theme_if_missing "$source_config_home" "$diagnostic_xdg_config_home" \
     || fail "could not safely initialize the isolated profile icon theme"
 source_config_file="${source_config_home}/kdockwrc"
@@ -552,11 +579,13 @@ if [[ "$release_mock" == true ]]; then
     systemd-run --user --no-block --collect --unit="$mock_service" \
         --property=Type=exec \
         --setenv="KDOCKW_UPDATE_CHECKER_MOCK_SCENARIO_FILE=${mock_scenario_file}" \
-        --setenv=KDOCKW_UPDATE_CHECKER_MOCK_RELEASE=0.8.1 \
-        --setenv=KDOCKW_UPDATE_CHECKER_MOCK_EQUAL=0.8.0 \
+        --setenv="KDOCKW_UPDATE_CHECKER_MOCK_RELEASE=${mock_release_version}" \
+        --setenv="KDOCKW_UPDATE_CHECKER_MOCK_NEXT=${mock_next_version}" \
+        --setenv="KDOCKW_UPDATE_CHECKER_MOCK_EQUAL=${mock_equal_version}" \
         python3 "${script_dir}/kdockw-update-checker-manual-test.py" --serve-only \
         --port-file "$mock_port_file" --scenario-file "$mock_scenario_file" \
-        --release-version 0.8.1 --equal-version 0.8.0 \
+        --release-version "$mock_release_version" --next-version "$mock_next_version" \
+        --equal-version "$mock_equal_version" \
         || { stop_release_mock; fail "could not start the update-checker mock service"; }
     for _ in {1..50}; do
         [[ -s "$mock_port_file" ]] && break
@@ -572,7 +601,8 @@ if [[ "$release_mock" == true ]]; then
         fail "update-checker mock published an invalid port"
     fi
     mock_api_url="http://127.0.0.1:${mock_port}/repos/thicking/kdockw/releases"
-    printf 'Update-checker mock: %s (scenario file %s)\n' "$mock_api_url" "$mock_scenario_file"
+    printf 'Update-checker mock: %s (scenario file %s; versions %s, %s; up-to-date %s)\n' \
+        "$mock_api_url" "$mock_scenario_file" "$mock_release_version" "$mock_next_version" "$mock_equal_version"
 fi
 
 launch_id="$(date -u +%Y%m%dT%H%M%S.%N)-$$"
@@ -661,6 +691,7 @@ if [[ ":${manager_data_dirs}:" == *":${data_home}:"* ]]; then
 else
     runtime_data_dirs="${data_home}:${manager_data_dirs}"
 fi
+runtime_data_dirs="${build_dir}/stage/share:${runtime_data_dirs}"
 env DBUS_SESSION_BUS_ADDRESS="$dbus_address" XDG_DATA_HOME="$data_home" \
     XDG_DATA_DIRS="$manager_data_dirs" XDG_CACHE_HOME="$manager_cache_home" kbuildsycoca6 >/dev/null \
     || fail "could not register the diagnostic Desktop Entry in the KWin-visible user Sycoca"
@@ -714,6 +745,10 @@ fi
 if [[ "$wayland_debug" == true ]]; then
     [[ -z "$qt_logging_rules" ]] || qt_logging_rules+=';'
     qt_logging_rules+='qt.qpa.wayland.input.debug=true'
+fi
+if [[ "$profile_name" == update-checker-review ]]; then
+    [[ -z "$qt_logging_rules" ]] || qt_logging_rules+=';'
+    qt_logging_rules+='kf.notifications.debug=true'
 fi
 if [[ -n "$qt_logging_rules" ]]; then
     model_logging_args+=(--setenv="QT_LOGGING_RULES=${qt_logging_rules}")

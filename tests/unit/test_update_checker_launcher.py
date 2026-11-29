@@ -219,7 +219,8 @@ class DesktopMetadataTests(unittest.TestCase):
             environment = {
                 launcher.MOCK_SCENARIO_ENV: str(scenario),
                 launcher.MOCK_RELEASE_ENV: "0.8.1",
-                launcher.MOCK_EQUAL_ENV: "0.8.0",
+                launcher.MOCK_NEXT_ENV: "0.8.2",
+                launcher.MOCK_EQUAL_ENV: "0.7.0",
             }
             with mock.patch.dict(os.environ, environment):
                 server, thread = launcher.start_local_release_mock()
@@ -234,7 +235,12 @@ class DesktopMetadataTests(unittest.TestCase):
                     scenario.write_text("up-to-date\n", encoding="utf-8")
                     with urlopen(request, timeout=2) as response:
                         payload = response.read().decode("utf-8")
-                    self.assertIn('"tag_name":"kdockw-v0.8.0"', payload)
+                    self.assertIn('"tag_name":"kdockw-v0.7.0"', payload)
+
+                    scenario.write_text("next\n", encoding="utf-8")
+                    with urlopen(request, timeout=2) as response:
+                        payload = response.read().decode("utf-8")
+                    self.assertIn('"tag_name":"kdockw-v0.8.2"', payload)
                 finally:
                     server.shutdown()
                     server.server_close()

@@ -402,6 +402,8 @@ TEST_CASE("Diagnostic update mock selects 0.3.1 and 0.3.2 and records the safe r
     QSignalSpy notificationSpy(&checker, &kdockw::ReleaseUpdateChecker::newReleaseAvailable);
     CHECK(checker.diagnosticMode());
     CHECK(checker.diagnosticReleaseVersion() == QLatin1String("0.3.1"));
+    CHECK(checker.diagnosticFirstReleaseVersion() == QLatin1String("0.3.1"));
+    CHECK(checker.diagnosticNextReleaseVersion() == QLatin1String("0.3.2"));
 
     checker.checkManually();
     QTRY_COMPARE_WITH_TIMEOUT(checker.latestReleaseVersion(), QStringLiteral("0.3.1"), 5000);
@@ -438,6 +440,34 @@ TEST_CASE("Diagnostic update mock selects 0.3.1 and 0.3.2 and records the safe r
     TemporarySettings config;
     kdockw::ReleaseUpdateChecker checker(&config.settings, QStringLiteral("0.3.0"));
     CHECK_FALSE(checker.diagnosticMode());
+#endif
+}
+
+TEST_CASE("Diagnostic mock versions are computed above the installed version", "[updates][diagnostic]")
+{
+#ifdef KDOCKW_DIAGNOSTIC_BUILD
+    TemporarySettings config;
+    kdockw::ReleaseUpdateChecker checker(&config.settings,
+                                         QStringLiteral("0.8.0-dev"),
+                                         QUrl(QStringLiteral("http://127.0.0.1:1/repos/thicking/kdockw/releases")),
+                                         nullptr,
+                                         5000,
+                                         true,
+                                         {});
+    CHECK(checker.diagnosticFirstReleaseVersion() == QLatin1String("0.8.1"));
+    CHECK(checker.diagnosticNextReleaseVersion() == QLatin1String("0.8.2"));
+    CHECK(checker.diagnosticReleaseVersion() == QLatin1String("0.8.1"));
+
+    checker.setDiagnosticReleaseVersion(QStringLiteral("0.8.2"));
+    CHECK(checker.diagnosticReleaseVersion() == QLatin1String("0.8.2"));
+    CHECK(checker.diagnosticFirstReleaseVersion() == QLatin1String("0.8.1"));
+
+    checker.setDiagnosticReleaseVersion(QStringLiteral("0.8.1"));
+    CHECK(checker.diagnosticReleaseVersion() == QLatin1String("0.8.1"));
+    checker.setDiagnosticReleaseVersion(QStringLiteral("0.8.3"));
+    CHECK(checker.diagnosticReleaseVersion() == QLatin1String("0.8.1"));
+#else
+    SUCCEED("Dynamic diagnostic versions are compiled only into diagnostic builds");
 #endif
 }
 

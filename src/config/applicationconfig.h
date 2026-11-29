@@ -92,6 +92,32 @@ inline QString diagnosticReleaseOpenLogPath()
 #endif
 }
 
+inline int diagnosticUpdateIntervalSeconds()
+{
+#ifdef KDOCKW_DIAGNOSTIC_BUILD
+    static const int seconds = [] {
+        const int value = qEnvironmentVariableIntValue("KDOCKW_DIAGNOSTIC_UPDATE_INTERVAL_SECONDS");
+        return value >= 10 && value <= 24 * 60 * 60 ? value : 0;
+    }();
+    return seconds;
+#else
+    return 0;
+#endif
+}
+
+inline int diagnosticUpdateRetrySeconds()
+{
+#ifdef KDOCKW_DIAGNOSTIC_BUILD
+    static const int seconds = [] {
+        const int value = qEnvironmentVariableIntValue("KDOCKW_DIAGNOSTIC_UPDATE_RETRY_SECONDS");
+        return value >= 5 && value <= 60 * 60 ? value : 0;
+    }();
+    return seconds;
+#else
+    return 0;
+#endif
+}
+
 inline void clearDiagnosticLaunchEnvironment()
 {
 #ifdef KDOCKW_DIAGNOSTIC_BUILD

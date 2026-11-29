@@ -28,23 +28,23 @@ Column {
         spacing: Kirigami.Units.smallSpacing
 
         QQC2.Button {
-            objectName: "testRelease031Button"
-            text: i18n("Check mock release 0.3.1")
+            objectName: "testReleaseFirstButton"
+            text: i18n("Check mock release %1", UpdateChecker.diagnosticFirstReleaseVersion)
             width: parent.width
             enabled: !UpdateChecker.checking
             onClicked: {
-                UpdateChecker.setDiagnosticReleaseVersion("0.3.1")
+                UpdateChecker.setDiagnosticReleaseVersion(UpdateChecker.diagnosticFirstReleaseVersion)
                 UpdateChecker.checkManually()
             }
         }
 
         QQC2.Button {
-            objectName: "testRelease032Button"
-            text: i18n("Check mock release 0.3.2")
+            objectName: "testReleaseNextButton"
+            text: i18n("Check mock release %1", UpdateChecker.diagnosticNextReleaseVersion)
             width: parent.width
             enabled: !UpdateChecker.checking
             onClicked: {
-                UpdateChecker.setDiagnosticReleaseVersion("0.3.2")
+                UpdateChecker.setDiagnosticReleaseVersion(UpdateChecker.diagnosticNextReleaseVersion)
                 UpdateChecker.checkManually()
             }
         }
