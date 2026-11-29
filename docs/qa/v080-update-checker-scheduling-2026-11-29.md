@@ -169,7 +169,7 @@ stopped for the switch.
 
 The main v0.8.0 candidate was started as profile `update-checker-review` with
 `--fresh-update-state`, GNU Build ID
-`91be4b0e9ccb2b9546c2e113680313716bbf73a2`. Source, stage and running executable
+`5bfcc65b386d4cec16c2e2aff3c1f57b9f2962dc`. Source, stage and running executable
 Build IDs matched; the running executable was byte-identical to the stage. The mock listened only on loopback and the shortened diagnostic
 schedule (60 s interval, 15 s retry) was logged.
 
@@ -200,14 +200,17 @@ Observed:
   and the Desktop Entry) was recovered by the next start: the exact Desktop
   Entry was removed, both stale records were archived, and the new candidate
   started.
-- The scenario sequence above ran on the intermediate GNU Build ID
-  `3310255aedfe3d3e37fabe9eb0fe55a4135162f8`. Commit `8985eb1` then added only
-  the diagnostic-environment cleanup; the final candidate was rebuilt as
-  `91be4b0e9ccb2b9546c2e113680313716bbf73a2`, restarted with
+- The scenario sequence above ran on an intermediate build from the feature
+  commits. Commit `8985eb1` added diagnostic-environment cleanup and `4b01ebc`
+  fixed HTTP-date `Retry-After` parsing. The final candidate was rebuilt as
+  `5bfcc65b386d4cec16c2e2aff3c1f57b9f2962dc`, restarted with
   `--fresh-update-state`, and its startup check repeated successfully.
+- The literal `GMT` HTTP-date form is covered by a C++ regression test; a
+  standalone Qt check confirmed the normalized form parses to the expected UTC
+  instant.
 - The final candidate is running profile `update-checker-review`, scenario
   `success`, GNU Build ID
-  `91be4b0e9ccb2b9546c2e113680313716bbf73a2`; production configuration remains
+  `5bfcc65b386d4cec16c2e2aff3c1f57b9f2962dc`; production configuration remains
   `967e381669bc67e6ef89dc7830f1b7870594f7de574a448e637b271ca6258e54`.
 
 ## Commits
@@ -217,6 +220,7 @@ Observed:
 - `3a7c2e9` — `fix(tools): harden diagnostic launcher session lifecycle`
 - `2c96bd3` — `docs: document update checker scheduling and launcher reliability`
 - `8985eb1` — `fix(update): clear diagnostic schedule overrides`
+- `4b01ebc` — `fix(update): parse GMT Retry-After dates`
 - final docs/QA commit — `docs: record final update checker verification`
 
 ## Flaky-test evidence
@@ -234,10 +238,10 @@ Assertions and the failure contract were not weakened.
 
 | Check | Result | Log |
 | --- | --- | --- |
-| Production Release build | PASS | `build-prod-final.log` |
-| Diagnostic Release build and install | PASS | `build-diag-final.log` |
-| Production CTest | **285/285 passed** | `ctest-prod-final.log` |
-| Diagnostic CTest | **289/289 passed** | `ctest-diag-final.log` |
+| Production Release build | PASS | `build-prod-final3.log` |
+| Diagnostic Release build and install | PASS | `build-diag-final3.log` |
+| Production CTest | **285/285 passed** | `ctest-prod-final3.log` |
+| Diagnostic CTest | **289/289 passed** | `ctest-diag-final3.log` |
 | Update-checker unit tests, diagnostic | 150 assertions / 26 cases pass | terminal run |
 | Update-checker unit tests, production | 138 assertions / 26 cases pass | terminal run |
 | Launcher Python suite | 18/18 pass | `launcher-group-3.log` |
@@ -259,7 +263,7 @@ diagnostic-only cases.
 ## Final candidate
 
 - Version: `0.8.0-dev`
-- GNU Build ID: `91be4b0e9ccb2b9546c2e113680313716bbf73a2`
+- GNU Build ID: `5bfcc65b386d4cec16c2e2aff3c1f57b9f2962dc`
 - Source/stage Build IDs match; stage and running executable are byte-identical.
 - Profile: `update-checker-review`
 - Scenario: `success`, loopback mock only
