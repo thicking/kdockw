@@ -42,6 +42,8 @@ KDockW accepts a drop only after its backend has validated every URL and
 started the job. The following are not valid trash sources:
 
 - non-`file:` schemes (`applications:`, `trash:`, remote or virtual URLs);
+- relative `file:` URLs; only absolute local paths are accepted, because KIO
+  resolves the job in the worker process context;
 - `file:` URLs with a remote host (`file://server/...`);
 - missing paths, except broken symlinks, which KIO can still move;
 - `.desktop` files whose containing directory is one of the

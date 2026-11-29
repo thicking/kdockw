@@ -9,8 +9,8 @@ Target: `main`
 Review base: `36e30d0` (`feat/v0.8.0-adaptive-dock-sizing`)
 Review branch: `review/v080-trash-pr8`
 Worktree: `/home/stout/Documents/vibecoding/kdockw/.agent-work/worktrees/trash-pr8-review`
-Status: **owner accepted 8/8; independent review Request Changes (R5 error
-UI)**; integration is blocked pending a decision/fix. PR #8 remains open and
+Status: **owner accepted 8/8; R5 fixed and independently re-tested**; final
+owner confirmation and integration are pending. PR #8 remains open and
 unmodified on GitHub.
 
 ## Owner acceptance — 2026-11-29
@@ -23,9 +23,17 @@ accepted the interface, connection logic and functionality. Accepted build:
 - Production CTest: **284/284**
 - Diagnostic CTest: **288/288**
 
+After the R5 fix the candidate was rebuilt as `0.8.0-dev`, GNU Build ID
+`428ef8d4d6f1b4b8659f15b02acd60826278dfb6`; Production **284/284** and
+Diagnostic **288/288** (clean rerun). The owner's 8/8 acceptance applies to the
+UI/behavior; final confirmation of this rebuilt error-path binary is pending.
+
 ## Independent review — 2026-11-29
 
-Result: **Request Changes**. One confirmed Medium defect remains (R5).
+Initial result: **Request Changes** for one confirmed Medium defect (R5).
+R5 was fixed in `4117d2a` and re-tested; the current result is **PASS** for the
+code in the review branch. Final owner acceptance of the rebuilt candidate is
+still required.
 
 - Reviewed the original `f3432a5` diff and every follow-up commit against the
   actual source, not only the previous report.
@@ -35,23 +43,28 @@ Result: **Request Changes**. One confirmed Medium defect remains (R5).
 - Independently re-ran the full suites: Production **284/284**, Diagnostic
   **288/288**.
 - R1–R8 remain as recorded below; no new functional defect was found.
-- **R5 residual defect (Medium): KIO errors are silent.** `DeleteOrTrashJob`
-  installs a plain `KJobUiDelegate(AutoErrorHandlingEnabled)` when no delegate
-  is supplied. Its `showErrorMessage()` in KCoreAddons 6.24 only executes
-  `qWarning() << job->errorString()`; it does **not** open a dialog. A local
-  probe using the same job and an access-denied source confirmed that the
-  failure was logged but no error UI appeared. `TrashState::moveToTrash()` and
-  `emptyTrash()` therefore rely on an error path that is invisible to the user.
-  Cancellation is different: `ERR_USER_CANCELED` is emitted directly and no
-  error dialog is expected; no false success notification is sent.
-- Recommended fix (not applied): set an error-capable UI delegate such as
-  `KDialogJobUiDelegate(KJobUiDelegate::AutoHandlingEnabled, nullptr)` or the
-  KIO default widget delegate on both jobs, then verify a failing trash/empty
-  operation shows a standard KIO message box. Keep `DefaultConfirmation`, the
-  `WidgetsAskUserActionHandler` confirmation behavior and the success
-  notification semantics.
-- The full test suites do not cover this failure UI; the probe is the direct
-  evidence.
+- **R5 defect (Medium, fixed in `4117d2a`): KIO errors were silent.**
+  `DeleteOrTrashJob` installs a plain `KJobUiDelegate(AutoErrorHandlingEnabled)`
+  when no delegate is supplied. Its `showErrorMessage()` in KCoreAddons 6.24
+  only executes `qWarning() << job->errorString()`; it does **not** open a
+  dialog. A local probe using the real `TrashState` and an access-denied source
+  confirmed that the failure was logged but no error UI appeared before the
+  fix.
+- The fix connects each job's `result` signal and shows the standard KDE
+  `KMessageBox` for real failures, skipping `ERR_USER_CANCELED` and
+  `KilledJobError`. A failing-move probe after the fix showed exactly one
+  visible `QDialog` titled "Trash". A failing-empty probe using an isolated
+  read-only bind mount in a user/mount namespace also showed exactly one
+  visible dialog; no sudo and no real trash were used. Cancellation produces
+  no dialog and no success notification.
+- The full test suites do not cover this failure UI; the real-`TrashState`
+  probe is the direct evidence (
+  `.agent-work/tmp/trashstate-probe/move.log`,
+  `trashstate-move-error-final.png`).
+- Former documentation drift was corrected: `docs/kde/trash.md` and
+  `docs/architecture/built-in-dock-widgets.md` now describe the validated drop
+  rules, the native dock menu, the Overflow QML menu, error reporting, the
+  asynchronous contract and the one-instance rule.
 - `git diff --check`, `scripts/check_docs_seo.py`, RU catalog generation,
   `msgfmt`, PM Compass validation and Obsidian schema lint pass.
 - Worktree LFS state: `git lfs` is not on `PATH`, although the configured
@@ -380,7 +393,7 @@ Local hardening commits:
 | R2 | High | **Fixed** | `zoomLayoutSpecs()` now marks Trash as magnifiable, matching `allZoomLayoutSpecs()` and the effective icon size. |
 | R3 | High/Medium | **Fixed** | Only local user files, directories, symlinks and non-installed `.desktop` files are accepted; application-menu, installed-entry, remote, virtual and mixed requests are rejected before KIO starts. |
 | R4 | Medium | **Fixed** | Loading keeps the first valid Trash descriptor and ignores later UUIDs while preserving its ID and slot. |
-| R5 | Medium | **Fixed** | KIO results refresh state, duplicate Empty Trash jobs are suppressed, and success is reported only after a successful result; errors and cancellation use KIO's standard UI. |
+| R5 | Medium | **Fixed** | Result refresh, duplicate-empty suppression, visible KDE error reporting, success only on an actually empty state, and a move/empty concurrency guard are implemented and probed. |
 | R6 | Medium/Low | **Accepted UX** | No new settings page, custom icons, menu items or widget-manager changes. Native dock menu and Manage Widgets remain unchanged. |
 | R7 | Low | **Not reproduced / no change** | `KDirWatch` follows normal rewrites and atomic `trashrc` replacement. No polling was added; sleep/re-show was not reproduced. |
 | R8 | Low | **Not a defect** | The diagnostic candidate keeps an isolated Trash store and profile `trashrc`; the real user trash remains untouched. |
@@ -465,22 +478,24 @@ second presentation row.
 
 ### R5 — KIO reliability
 
-File: `src/models/trashstate.cpp:163-191`.
+Files: `src/models/trashstate.cpp:139-218`.
 
-- Move jobs refresh state on `KJob::result`; no global lock is introduced.
+- Move jobs are tracked in `m_moveJobs`; `emptyTrash()` refuses to start while
+  any move is active, and `moveToTrash()` refuses while an empty job is active.
+  A non-blocking `Trash: busy` notification explains the wait. Independent
+  move jobs are still allowed to run in parallel.
 - `emptyTrash()` keeps a `QPointer<KJob>`, ignores a second request while the
   first is running, refreshes state on completion, and emits
-  `Trash: emptied` only on `KJob::NoError`.
-- Cancellation is left to KIO; `ERR_USER_CANCELED` produces no success
-  notification and no error dialog.
-- **Unresolved:** failures are not shown in the UI. The plain
-  `KJobUiDelegate` created by `DeleteOrTrashJob` only logs
-  `job->errorString()`; it does not open a dialog. See the independent-review
-  section. A `KDialogJobUiDelegate`/KIO default widget delegate is needed.
+  `Trash: emptied` only on `KJob::NoError` **and** a refreshed empty state.
+- Real failures are reported with `KMessageBox::error`; cancellation
+  (`ERR_USER_CANCELED`) and `KilledJobError` are silent. No false success is
+  sent.
 - `open()` keeps the existing `OpenUrlJob` UI delegate and job lifetime.
 
 Undo support remains in `DeleteOrTrashJob`. The confirmation policy remains
-`DefaultConfirmation`; system KDE settings were not changed.
+`DefaultConfirmation`; system KDE settings were not changed. The KIO trash
+protocol permits two worker instances (`maxInstances: 2`), so the move/empty
+guard avoids relying on unspecified cross-worker ordering.
 
 ### R7 — State freshness
 
@@ -490,14 +505,49 @@ state changes without a manual refresh. Normal KIO rewrites, Dolphin moves and
 restores were exercised live. Sleep/resume and dock re-show were not
 reproduced as a failure, so no polling or additional refresh path was added.
 
+### R5 probe evidence — 2026-11-29
+
+The probe compiles and uses the real `src/models/trashstate.cpp` (not a mock):
+
+- **Before fix:** `kio-error-probe` with an access-denied source logged
+  `Доступ … запрещён` and showed no dialog (`kio-error-probe4.png`).
+- **After fix, failing move:** `trashstate_probe move` returned true, logged the
+  KIO failure, and showed exactly one visible `QDialog` titled «Trash»;
+  `DIALOGS 1` (`trashstate-move-error-final.png`, `move-final.log`).
+- **Successful move:** `trashstate_probe move-ok` returned true, produced no
+  dialog and placed the file in the isolated Trash (`move-ok.log`).
+- **Successful empty:** `trashstate_probe empty-live` removed the fixture and
+  sent the success path with no error dialog (`empty-live-final.log`).
+- **Failing empty:** a private user/mount namespace bind-mounted an isolated
+  Trash read-only. `trashstate_probe empty-existing` failed to delete the
+  fixture and showed exactly one visible `QDialog` titled «Trash»
+  (`trashstate-empty-error-ro.png`, `empty-ro.log`). No sudo and no real trash
+  were used. This verifies the shared empty result handler directly.
+- **Cancellation:** the earlier live dock-menu cancel kept the fixture and
+  full icon; the new handler explicitly skips `ERR_USER_CANCELED`.
+- **Concurrency:** KIO `trash.json` has `maxInstances: 2`; the widget now
+  blocks empty while move jobs are active and blocks moves while an empty job
+  is active. Independent moves remain parallel. No data loss was reproduced.
+- **Relative URL:** `tests/unit/test_trash_state.cpp` rejects
+  `file:relative` even when the file exists relative to CWD; absolute local
+  paths still pass.
+
 ### Tests
 
 Final review-branch runs after the hardening and QML menu changes:
 
 - Production CTest: **284/284 passed**.
-- Diagnostic CTest: **288/288 passed**.
+- Diagnostic CTest: **288/288 passed** on the clean rerun.
+- The first diagnostic full run after the fix had one unrelated failure,
+  `kdockw_update_checker_launcher_tests`, with an environment mismatch
+  (`KDOCKW_DIAGNOSTIC_CONFIG`, `KDOCKW_DIAGNOSTIC_RELEASE_MOCK`,
+  `XDG_DATA_DIRS`, `XDG_RUNTIME_DIR`). The test passed in isolation and the
+  complete diagnostic rerun passed 288/288. This is recorded as test
+  instability, not a product pass.
 - All Trash unit/model/QML/overflow tests pass; no tests were weakened,
   skipped or removed.
+- Logs: `ctest-prod-r5fix.log`, `ctest-diag-r5fix.log` (first run, with the
+  isolated launcher-test failure), `ctest-diag-r5fix-rerun.log` (288/288).
 - Russian catalog builds and is staged; the overflow menu uses the translated
   `Открыть`, `Очистить корзину`, `Управление виджетами…`, `Параметры…` and
   `Выйти из KDockW` strings.
@@ -538,7 +588,9 @@ real hidden suffix. The normal profile was not rewritten.
 - Version: `0.8.0-dev`
 - Stage/running binary:
   `.agent-work/worktrees/trash-pr8-review/build/v080-diagnostic-release/stage/bin/kdockw`
-- GNU Build ID: `4548463353ef583de798621dec726be1c82ea5fc`
+- GNU Build ID: `428ef8d4d6f1b4b8659f15b02acd60826278dfb6` for the R5-fixed
+  candidate; the owner-accepted UI build was
+  `4548463353ef583de798621dec726be1c82ea5fc`.
 - Profile: `trash-pr8-review`; isolated `XDG_CONFIG_HOME`, `XDG_DATA_HOME` and
   `XDG_CACHE_HOME`.
 - The stage and running executable are byte-identical; the source build has the
@@ -629,8 +681,9 @@ Recommended sequence (do not execute before owner approval):
 5. Cherry-pick the hardening and documentation commits with provenance:
 
    ```bash
-   git cherry-pick -x 79ba70c f3fef24 f868b4f ee32b6e 248a69d 24e9191
-   git cherry-pick -x "$(git rev-parse review/v080-trash-pr8)"  # final docs commit
+   git cherry-pick -x 79ba70c f3fef24 f868b4f ee32b6e 248a69d 24e9191 8a83c9e e320afa 4117d2a
+   FINAL_DOCS=$(git log -1 --format=%H --grep='^docs: record Trash R5 fix and final review$' review/v080-trash-pr8)
+   git cherry-pick -x "$FINAL_DOCS"
    ```
 
    The final branch must contain `f3432a5` and the hardening commits, but not a
@@ -680,11 +733,12 @@ Risks and checks:
 
 ## Recommendation
 
-**Request Changes.** R1–R4 are fixed and the owner accepted the visible widget
-8/8, but the independent review found a confirmed R5 reliability gap: failed
-trash/empty operations are only written to the application log, not shown in a
-KIO error dialog. Fix the UI delegate (or provide equivalent standard KIO error
-reporting), re-run the full suites and a failing-operation check, then use the
-GitHub merge plan above so PR #8 is marked **Merged** without publishing
-unprepared code to `main`. Documentation drift, the `file:relative` edge case
-and the unavailable `clang-format` tool remain non-blocking.
+**PASS / accept for v0.8.0 integration**, subject to the owner's final
+confirmation of the rebuilt candidate. R1–R5 are fixed and probed, R6 is
+accepted UX, R7 is not reproduced and R8 is confirmed isolation. Production is
+284/284 and Diagnostic is 288/288 on the clean rerun; the one diagnostic
+first-run failure was isolated to an unrelated launcher-test environment
+mismatch and passed both isolated and full reruns. Documentation drift and the
+relative-URL gap are closed; `clang-format` remains NOT VERIFIED because the
+tool is unavailable. Use the GitHub merge plan above so PR #8 is marked
+**Merged** without publishing unprepared code to `main`.

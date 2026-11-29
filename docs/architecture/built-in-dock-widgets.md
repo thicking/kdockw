@@ -98,11 +98,22 @@ separately tested layout allocation contract.
 - Left-click and Enter open `trash:/` in the file manager. Right-click shows
   its own native menu (Open, Empty Trash, then the KDockW submenu); Empty Trash
   is disabled while the trash is empty and uses KDE's standard confirmation.
-- It is the only built-in widget that is a file-drop target. Files, folders,
-  and `.desktop` files dropped on it move to the trash through
-  `KIO::DeleteOrTrashJob`, which records the move for Undo; they are never
-  pinned as launchers or Folder Stacks. Plasma task drags carry no files and
-  are rejected.
+  The same actions are available from an in-scene QML menu for the Overflow
+  Stack, because a native menu can be stacked below that popup surface.
+- It is the only built-in widget that is a file-drop target. Only absolute
+  local files, directories, symlinks and user `.desktop` files outside the XDG
+  application directories are accepted. Installed application entries,
+  `applications:`/`trash:`/remote/virtual URLs, relative `file:` URLs, missing
+  paths and paths inside the home Trash are rejected. A mixed multi-file drop
+  is rejected as a whole.
+- Accepted files move through `KIO::DeleteOrTrashJob`, which records the move
+  for Undo; they are never pinned as launchers or Folder Stacks. Plasma task
+  drags carry no files and are rejected.
+- KIO failures are shown with the standard KDE `KMessageBox` because
+  `DeleteOrTrashJob`'s default delegate does not display subjob errors. The
+  success notification is sent only after `KJob::NoError` **and** a refreshed
+  empty state. Active move jobs block Empty Trash and an active empty job
+  blocks new moves; independent move jobs still run in parallel.
 
 ## Application Launcher backend contract
 

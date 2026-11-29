@@ -34,6 +34,9 @@ carried forward from the Krema-based development period.
 - Downloads Stack folder icons now follow the active system icon theme, and the Folder and Custom icon styles match the size of other dock icons on every dock edge, with automatic sizing, and during magnification.
 - Fixed the Trash widget not magnifying with other icons. It now uses the same effective icon size, automatic sizing and horizontal or vertical dock geometry as an application icon.
 - Loading a saved configuration with more than one Trash widget now keeps the first one and ignores duplicate hand-edited entries.
+- Trash now shows a standard KDE error message when moving a file or emptying the trash fails, instead of only writing the failure to the application log.
+- Emptying the Trash no longer reports success while the trash is still full, and it cannot overlap with a file move that is still in progress.
+- Rejected relative and non-local file drops on the Trash instead of allowing KIO to resolve them in a different directory.
 
 ## [0.7.2] - 2026-11-25
 
