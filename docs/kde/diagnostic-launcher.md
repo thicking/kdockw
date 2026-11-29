@@ -190,7 +190,8 @@ production build ignores these variables and keeps the standard KIO backend.
 safe files (plain, spaces, Unicode, nested folder, user `.desktop`, safe
 symlinks and a broken symlink), an empty store and a target outside the fixture
 root for escape testing. `status` prints both trees; `paths` prints the values
-for scripts. The reset command refuses to remove the diagnostic root itself.
+for scripts; `lock-store` / `unlock-store` make the store read-only for a safe
+move/empty error test. The reset command refuses to remove the diagnostic root itself.
 
 If the paths are missing, relative, symlinked or overlap a production Trash or
 user data location, the diagnostic backend is unavailable. Move, Empty and Open

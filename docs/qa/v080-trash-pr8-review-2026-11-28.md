@@ -886,3 +886,16 @@ drag `note.txt`, `with spaces.txt`, `привет.txt`, `folder`, `link-to-note`
 outside target; try a file outside the fixture root (must be refused); verify
 Empty Trash empties only the diagnostic store; open must show the diagnostic
 store, not the real Trash.
+
+Safe failure fixture:
+
+```sh
+cd /home/stout/Documents/vibecoding/kdockw/.agent-work/worktrees/trash-hardening-integration
+tools/kdockw-v080-trash-fixtures lock-store --profile trash-widget-review
+# Try a drop or Empty Trash: exactly one diagnostic error should appear.
+tools/kdockw-v080-trash-fixtures unlock-store --profile trash-widget-review
+```
+
+`lock-store` changes only the diagnostic store's `files` directory to mode
+0500. It never touches the real Trash. `reset` restores the normal mode and
+fixtures.

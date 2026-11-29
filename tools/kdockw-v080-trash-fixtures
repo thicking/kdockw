@@ -19,13 +19,13 @@ command="reset"
 fail() { printf 'KDockW Trash fixtures refused: %s\n' "$1" >&2; exit 1; }
 
 usage() {
-    printf 'Usage: %s [reset|status|paths] [--profile NAME]\n' "$0" >&2
+    printf 'Usage: %s [reset|status|paths|lock-store|unlock-store] [--profile NAME]\n' "$0" >&2
     exit 2
 }
 
 while (($#)); do
     case "$1" in
-        reset|status|paths) command="$1"; shift ;;
+        reset|status|paths|lock-store|unlock-store) command="$1"; shift ;;
         --profile)
             (($# >= 2)) || fail "--profile requires a name"
             profile_name="$2"
@@ -57,10 +57,21 @@ case "$command" in
         ;;
     status)
         printf 'fixtures=%s\nstore=%s\n' "$fixtures" "$store"
+        printf 'store mode: %s\n' "$(stat -c '%a' "$store/files" 2>/dev/null || printf missing)"
         printf 'fixture files:\n'
         find "$fixtures" -maxdepth 3 -printf '  %y %p\n' 2>/dev/null | sort || true
         printf 'trash store files:\n'
         find "$store/files" -maxdepth 3 -printf '  %y %p\n' 2>/dev/null | sort || true
+        ;;
+    lock-store)
+        [[ -d "$store/files" ]] || fail "Trash store is missing; run reset first"
+        chmod 0500 "$store/files"
+        printf 'Trash store locked read-only for a safe failure test: %s\n' "$store/files"
+        ;;
+    unlock-store)
+        [[ -d "$store/files" ]] || fail "Trash store is missing; run reset first"
+        chmod 0700 "$store/files"
+        printf 'Trash store unlocked: %s\n' "$store/files"
         ;;
     reset)
         [[ "$fixtures" != "$diagnostic_root" && "$store" != "$diagnostic_root" ]] \

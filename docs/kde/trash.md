@@ -128,7 +128,8 @@ The diagnostic backend:
   global Empty Trash path.
 
 `tools/kdockw-v080-trash-fixtures reset --profile trash-widget-review` creates
-safe fixtures and an empty store; `status` shows both. The reset command refuses
+safe fixtures and an empty store; `status` shows both; `lock-store` /
+`unlock-store` create a safe read-only failure case. The reset command refuses
 to remove the diagnostic root itself. The diagnostic backend is intended for
 trusted local acceptance data; a hostile same-UID writer could still race a
 path between validation and a same-filesystem rename, but it cannot reach the
