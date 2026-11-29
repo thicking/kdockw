@@ -357,13 +357,15 @@ KDOCKW_GEOMETRY_TRACE= (absent)
 KDOCKW_PREVIEW_CAPTURE_MODE= (absent)
 ```
 
-The probe output is in
-`.agent-work/tmp/env-launch-probe/.` and the production environment record is
+The probe output is recorded in
+`.agent-work/logs/update-checker-scheduling/kio-app-env-probe.log`; the
+production environment record is
 `diagnostics/v080-dev/launcher-state/production-environment`.
 
 Restored stable `/usr/bin/kdockw` (`/proc/<pid>/environ`) contained only the
 production `XDG_DATA_DIRS`; `XDG_CONFIG_HOME`, `XDG_DATA_HOME`,
-`XDG_CACHE_HOME` and all `KDOCKW_*` variables were absent.
+`XDG_CACHE_HOME` and all `KDOCKW_*` variables were absent. The capture is
+`.agent-work/logs/update-checker-scheduling/final-stable-env.txt`.
 
 ### Defect 2 — rate-limit message clipped
 
@@ -408,6 +410,7 @@ Production config SHA-256 remained unchanged:
 - `89626b2` — `fix(tools): restore production environment for launched apps`
 - `6897aeb` — `fix(settings): wrap the rate-limit status message`
 - `70022f7` — `docs: record diagnostic environment and rate-limit fixes`
+- `8dc9d51` — `docs: finalize environment and rate-limit verification`
 - `6dd8b82` — `fix(update): honor diagnostic version selection`
 - `19d2eb2` — `i18n(update): localize dynamic mock release buttons`
 - final docs/QA commit — `docs: record final update checker verification`
