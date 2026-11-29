@@ -149,7 +149,11 @@ snapshot around KIO application/URL launches and removes all `KDOCKW_*`
 variables. Pinned and new-instance actions resolve their `KService` in
 `DockActions` and start the KIO job there; delegating to LibTaskManager
 `requestNewInstance` would create the job after the guard returns. Existing
-window activation does not launch a process. `XDG_RUNTIME_DIR` is preserved.
+window activation does not launch a process. Downloads Stack file opens and
+Folder Stack directory opens use the installed `kdockw-open-url-helper`
+started with the production environment, because `KIO::OpenUrlJob` also forks
+asynchronously after `start()`. Internal Trash/KIO operations stay in the
+candidate process with the diagnostic environment. `XDG_RUNTIME_DIR` is preserved.
 
 The launcher determines the production config home from the user manager, a
 verified `KDOCKW_PLASMA_CONFIG_HOME`, a non-diagnostic inherited value, or

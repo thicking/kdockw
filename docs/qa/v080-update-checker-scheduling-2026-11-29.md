@@ -169,7 +169,7 @@ stopped for the switch.
 
 The main v0.8.0 candidate was started as profile `update-checker-review` with
 `--fresh-update-state`, GNU Build ID
-`4553840d4364c4825abfdaa5dc296149043bd950`. Source, stage and running executable
+`07dbcc547e4ed4ba5f22b7234dc11a7c361c90e2`. Source, stage and running executable
 Build IDs matched; the running executable was byte-identical to the stage. The mock listened only on loopback and the shortened diagnostic
 schedule (60 s interval, 15 s retry) was logged.
 
@@ -203,14 +203,14 @@ Observed:
 - The scenario sequence above ran on an intermediate build from the feature
   commits. Commit `8985eb1` added diagnostic-environment cleanup and `4b01ebc`
   fixed HTTP-date `Retry-After` parsing. The final candidate was rebuilt as
-  `4553840d4364c4825abfdaa5dc296149043bd950`, restarted with
+  `07dbcc547e4ed4ba5f22b7234dc11a7c361c90e2`, restarted with
   `--fresh-update-state`, and its startup check repeated successfully.
 - The literal `GMT` HTTP-date form is covered by a C++ regression test; a
   standalone Qt check confirmed the normalized form parses to the expected UTC
   instant.
 - The final candidate is running profile `update-checker-review`, scenario
   `success`, GNU Build ID
-  `4553840d4364c4825abfdaa5dc296149043bd950`; production configuration remains
+  `07dbcc547e4ed4ba5f22b7234dc11a7c361c90e2`; production configuration remains
   `967e381669bc67e6ef89dc7830f1b7870594f7de574a448e637b271ca6258e54`.
 
 ## Diagnostic notification follow-up — 2026-11-29
@@ -287,7 +287,7 @@ notification was seen, and neither diagnostic button produced one.
   the scenario to `success` or `next` resumes normal checks.
 - Final HEAD: the current branch HEAD; the implementation/verification commits
   are listed below. Candidate GNU Build ID:
-  `4553840d4364c4825abfdaa5dc296149043bd950`.
+  `07dbcc547e4ed4ba5f22b7234dc11a7c361c90e2`.
 
 ## Diagnostic environment isolation follow-up — 2026-11-29
 
@@ -338,6 +338,12 @@ KDOCKW_PREVIEW_CAPTURE_MODE=cpu-only
   `KIO::ApplicationLauncherJob` itself under the production guard, instead of
   delegating to LibTaskManager's delayed job. Existing-window activation still
   uses `requestActivate`; drag/open requests use the same guarded job with URLs.
+- `KIO::OpenUrlJob` also continues asynchronously after `start()` and leaked the
+  diagnostic environment for Downloads Stack files and folder opens. Those paths
+  now launch the installed `kdockw-open-url-helper` through a `QProcess` with the
+  production environment. The helper performs `OpenUrlJob` in its own process;
+  internal Trash/KIO jobs remain in the candidate process and keep the diagnostic
+  environment.
 - A reference-counted `ScopedProduction` guard is held around the synchronous
   `KIO::ApplicationLauncherJob`/`KIO::OpenUrlJob` start calls and around
   `QDesktopServices::openUrl`. `QProcess`-based `pactl` helpers use the same
@@ -380,6 +386,20 @@ through `DockActions::activate()`, not through a direct job:
 - environment: `XDG_CONFIG_HOME`, `XDG_DATA_HOME`, `XDG_CACHE_HOME` absent;
   production `XDG_DATA_DIRS`; `KDOCKW_*` absent; `XDG_RUNTIME_DIR=/run/user/1000`.
 - log: `.agent-work/logs/update-checker-scheduling/dock-actions-env-probe.log`.
+
+OpenUrl helper probe (temporary default app, production XDG paths in the test
+fixture):
+
+```text
+XDG_CONFIG_HOME=.../prod/prod-config
+XDG_DATA_HOME=.../prod/prod-data
+XDG_CACHE_HOME=.../prod/prod-cache
+XDG_DATA_DIRS=/usr/share
+KDOCKW_GEOMETRY_TRACE= (absent)
+KDOCKW_PREVIEW_CAPTURE_MODE= (absent)
+```
+
+Log: `.agent-work/logs/update-checker-scheduling/openurl-helper-env-probe.log`.
 
 The same handler is used by a real pinned icon click; the remaining difference
 is that a real pointer click was not injected. The probe executable is
@@ -432,6 +452,7 @@ Production config SHA-256 remained unchanged:
 - `41a52fa` — `fix(update): make diagnostic notifications reproducible`
 - `89626b2` — `fix(tools): restore production environment for launched apps`
 - `dfe04f3` — `fix(tools): launch pinned applications with production environment`
+- `f214966` — `fix(tools): open URLs through a production-environment helper`
 - `5080fd0` — `docs: record pinned launch environment root cause`
 - `6897aeb` — `fix(settings): wrap the rate-limit status message`
 - `70022f7` — `docs: record diagnostic environment and rate-limit fixes`
@@ -455,10 +476,10 @@ Assertions and the failure contract were not weakened.
 
 | Check | Result | Log |
 | --- | --- | --- |
-| Production Release build | PASS | `build-prod-dock-final.log` |
-| Diagnostic Release build and install | PASS | `build-diag-dock-final.log` |
-| Production CTest | **286/286 passed** | `ctest-prod-pinned-final.log` |
-| Diagnostic CTest | **291/291 passed** | `ctest-diag-pinned-final.log` |
+| Production Release build | PASS | `build-prod-helper-final.log` |
+| Diagnostic Release build and install | PASS | `build-diag-helper-final.log` |
+| Production CTest | **286/286 passed** | `ctest-prod-helper-final.log` |
+| Diagnostic CTest | **291/291 passed** | `ctest-diag-helper-final.log` |
 | Update-checker unit tests, diagnostic | 159 assertions / 27 cases pass | terminal run |
 | Update-checker unit tests, production | 139 assertions / 27 cases pass | terminal run |
 | Launcher Python suite | 18/18 pass | `launcher-group-3.log` |
@@ -483,7 +504,7 @@ diagnostic-only cases.
 ## Final candidate
 
 - Version: `0.8.0-dev`
-- GNU Build ID: `4553840d4364c4825abfdaa5dc296149043bd950`
+- GNU Build ID: `07dbcc547e4ed4ba5f22b7234dc11a7c361c90e2`
 - Source/stage Build IDs match; stage and running executable are byte-identical.
 - Profile: `update-checker-review`
 - Scenario: `rate-limit`, loopback mock only, ready for the owner's visual
