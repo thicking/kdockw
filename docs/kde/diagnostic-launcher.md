@@ -19,6 +19,8 @@ and profile names, then delegate to the shared v0.7 launcher implementation.
 | Explicit KDockW config | `diagnostics/v080-dev/profiles/<profile>/kdockwrc` via `KDOCKW_DIAGNOSTIC_CONFIG` |
 | Diagnostic log | `diagnostics/v080-dev/logs/kdockw.log` |
 | Release-open action log | `diagnostics/v080-dev/profiles/<profile>/opened-release-urls.log` |
+| Diagnostic Trash fixtures | `diagnostics/v080-dev/profiles/<profile>/trash-fixtures/` |
+| Diagnostic Trash store | `diagnostics/v080-dev/profiles/<profile>/trash-store/` |
 | Production backup | `diagnostics/v080-dev/backups/kdockwrc.production[.<profile>]` |
 | Worktree-local restore record | `diagnostics/v080-dev/launcher-state/restore-state` |
 | Shared active-session record | `${XDG_STATE_HOME:-$HOME/.local/state}/kdockw-diagnostic-session/active-session` |
@@ -176,6 +178,26 @@ qdbus6 org.freedesktop.Notifications /org/freedesktop/Notifications \
 
 The diagnostic log then records the canonical release URL.
 
+## Diagnostic Trash backend
+
+Every diagnostic session receives `KDOCKW_DIAGNOSTIC_TRASH=1`, an absolute
+fixture root and an absolute store path under its profile. The Trash widget
+therefore never uses the production KIO trash, `trashrc`, home Trash or
+mounted-volume `.Trash-$uid` stores while the diagnostic candidate runs. The
+production build ignores these variables and keeps the standard KIO backend.
+
+`tools/kdockw-v080-trash-fixtures reset --profile trash-widget-review` creates
+safe files (plain, spaces, Unicode, nested folder, user `.desktop`, safe
+symlinks and a broken symlink), an empty store and a target outside the fixture
+root for escape testing. `status` prints both trees; `paths` prints the values
+for scripts. The reset command refuses to remove the diagnostic root itself.
+
+If the paths are missing, relative, symlinked or overlap a production Trash or
+user data location, the diagnostic backend is unavailable. Move, Empty and Open
+then fail closed with a diagnostic message; they never fall back to production
+Trash. The backend opens `<store>/files/`, not `trash:/`. A diagnostic session
+without both paths is refused rather than silently using production storage.
+
 ## User application environment
 
 The candidate and every application it launches share the normal user-manager
@@ -249,6 +271,13 @@ owner's production configuration.
 diagnostic config is used, that the bootstrap switches are cached, and that
 `clearDiagnosticLaunchEnvironment()` removes only `KDOCKW_*` while preserving
 custom XDG and user variables.
+
+`tests/unit/test_trash_state.cpp` covers the production/diagnostic backend
+split, fixture-root escape, symlink targets, fail-closed invalid paths,
+`file://localhost` normalization, duplicate-free error presentation and
+reentrant result accounting. `tests/unit/test_kdockw_v080_launcher_reliability.sh`
+checks that the diagnostic unit receives the fixture/store paths and that the
+diagnostic backend contains no KIO trash operation.
 
 `tests/integration/test_wayland_launch_environment.cpp` is the live async
 regression. It opens a real Wayland surface, obtains a real KWin activation

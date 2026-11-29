@@ -751,3 +751,138 @@ mismatch and passed both isolated and full reruns. Documentation drift and the
 relative-URL gap are closed; `clang-format` remains NOT VERIFIED because the
 tool is unavailable. Use the GitHub merge plan above so PR #8 is marked
 **Merged** without publishing unprepared code to `main`.
+
+---
+
+## Final hardening after independent architecture review — 2026-11-29
+
+The owner accepted the widget UI and behavior 8/8. This follow-up keeps that
+interface and addresses the independent review findings against the current
+v0.8.0 architecture. It does not modify PR #8, Issue #6 or the installed
+stable v0.7.2.
+
+### Integration candidate
+
+- Main v0.8.0 base: `7eb16f935447079b471112468891bc4d29955678`.
+- Trash review branch: `review/v080-trash-pr8`, HEAD
+  `edc2fbe6cade2a4f65b21fcbaeba4a6ee7b095e4`.
+- Common base: `36e30d0b3fb3cb5647ccaefe8694210948f4f158`.
+- Integration branch: `integration/v080-trash-hardening`.
+- Integration worktree:
+  `.agent-work/worktrees/trash-hardening-integration/`.
+- Three-way merge commit: `23d2f9ed23ff3cddf0be185531264fb0350434d9`.
+- The review branch and main v0.8.0 are both ancestors of the merge.
+- The original author/commit `f3432a5` and all hardening commits remain in
+  history; no tree copy or history rewrite was used.
+
+### Merge conflicts
+
+Only `ROADMAP.md` and `ROADMAP.ru.md` conflicted. Both branches had updated the
+Update Checker and Trash milestone lines from different baselines. Resolution
+kept the current v0.8.0 architecture, marked Update Checker `done` after owner
+acceptance, kept Trash in `review`, and added the integration/safe-diagnostic
+status. All source, test, localization, changelog and documentation changes
+merged automatically.
+
+### Finding status
+
+| ID | Status | Final resolution |
+| --- | --- | --- |
+| R1 Overflow | Fixed | Trash remains in the overflow hidden suffix and popup with live icon/actions. |
+| R2 Magnification | Fixed | `zoomLayoutSpecs()` and `allZoomLayoutSpecs()` both magnify Trash. |
+| R3 Drop validation | Fixed + hardened | Production accepts only absolute local user files/dirs/symlinks/user `.desktop`; `file://localhost` is normalized; diagnostic sources must stay inside the explicit fixture root. |
+| R4 Duplicate config | Fixed | Loading keeps the first Trash descriptor and ignores later UUIDs. |
+| R5 Error/KIO lifetime | Fixed + reentrancy fix | Result accounting is completed before queued `KMessageBox`; move and empty are symmetric; cancel/killed silent; success only after a confirmed empty state. |
+| R6 Menu/custom icon | Accepted UX | No new settings or menu items; accepted interface unchanged. |
+| R7 State freshness | No change | `KDirWatch` still follows atomic `trashrc` replacement; no polling added. |
+| R8 Diagnostic trash | **Replaced by safe backend** | Diagnostic operations no longer use a redirected global `XDG_DATA_HOME` or KIO trash. An explicit fixture/store backend is fail-closed and never calls production Trash. |
+| Sol HIGH: Trash isolation | Fixed | Diagnostic backend never calls KIO trash or `trash:/`; it moves only inside the fixture root and empties only `<store>/files`. |
+| Sol MEDIUM: reentrancy | Fixed | Finished jobs are removed and state refreshed before queued error presentation; no `KJob` pointer survives the result handler. |
+| Sol MEDIUM: `file://localhost` | Fixed | Localhost authority is cleared before `toLocalFile()`; remote hosts remain rejected. |
+| Sol LOW: Undo in Dolphin | Documentation corrected | `DeleteOrTrashJob` records an in-process KIO undo command. Cross-process Ctrl+Z in Dolphin is not published or claimed. The diagnostic backend has no production Undo and fixtures are restored with the reset helper. |
+
+### Production / diagnostic boundary
+
+Production keeps `KIO::DeleteOrTrashJob`, standard confirmation, `trashrc`,
+`trash:/` opening, KIO error reporting and in-process Undo recording.
+
+The diagnostic launcher sets `KDOCKW_DIAGNOSTIC_TRASH=1` plus absolute
+`KDOCKW_DIAGNOSTIC_TRASH_FIXTURE_ROOT` and
+`KDOCKW_DIAGNOSTIC_TRASH_STORE` for every profile. A diagnostic session without
+safe paths is unavailable; move/empty/open fail with a diagnostic message and
+never fall back to production. The backend:
+
+- rejects relative paths, `..` traversal, remote-host `file:` URLs, duplicate
+  sources, symlinked roots, symlinked parents outside the root and paths under
+  the home Trash/config/data/cache locations;
+- permits a symlink inside the fixture as a link object and never follows its
+  target;
+- uses same-filesystem `QFile::rename`, rolls back already moved entries on a
+  partial failure, and never copies across filesystems;
+- opens `<store>/files` instead of `trash:/`;
+- empties only the contents of `<store>/files` and keeps the store root.
+
+The trust model is trusted local acceptance data. A hostile same-UID writer
+could still race a path between validation and the rename, but the backend
+cannot reach production Trash through KIO and has no global Empty Trash path.
+
+### Undo check
+
+The KF6 6.24 sources show `DeleteOrTrashJob` calls
+`FileUndoManager::recordJob(Trash, ...)`. `FileUndoManager::self()` is a
+process-global singleton and its undo stack lives in the calling process.
+Registering a D-Bus object on the caller's session-bus connection does not
+publish that stack as another application's Ctrl+Z command. KDockW therefore
+documents restore-from-Trash rather than promising Dolphin Undo. No code for a
+new global undo system was added. Cross-process Undo remains **NOT VERIFIED /
+not supported**.
+
+### Final verification — integration candidate
+
+| Check | Result | Evidence |
+| --- | --- | --- |
+| Production CTest | **302/302 passed** | `.agent-work/logs/trash-hardening/ctest-prod-final.log` |
+| Diagnostic CTest | **309 registered, 308 passed, 1 skipped, 0 failed** | `.agent-work/logs/trash-hardening/ctest-diag-final.log` |
+| Skipped test | `kdockw_wayland_launch_environment` (opt-in live Wayland) | passed separately |
+| Trash-targeted tests | 16/16 in Production and Diagnostic | `ctest-prod-trash-final.log`, `ctest-diag-trash-final.log` |
+| Live Wayland launch | PASS | `.agent-work/logs/trash-hardening/live-wayland-launch.log` |
+| Launcher reliability | PASS | `test_kdockw_v080_launcher_reliability.sh` |
+| `msgfmt --check` | PASS | terminal |
+| `git diff --check` | PASS | terminal |
+| Docs SEO | PASS | terminal |
+| PM Compass | critical=0, warning=0 | terminal |
+| Obsidian schema | 0 violations | tool result |
+| Production destructive KIO integration | **NOT VERIFIED** | no VM/mount-isolated environment used |
+| DEB/RPM package builds | **NOT VERIFIED** | not built in this stage |
+| `clang-format` | **NOT VERIFIED** | executable unavailable |
+
+The baseline main v0.8.0 was 286 Production / 293 Diagnostic. The integration
+adds 16 Trash-specific tests (the review history plus the diagnostic backend,
+reentrancy and URL cases), giving 302 / 309. No existing test was weakened,
+skipped or removed. Diagnostic has one opt-in live test skipped by default; it
+passed separately.
+
+Final candidate:
+
+- Version: `0.8.0-dev`
+- GNU Build ID: `776c9a152a363ebed5b73228441056ea902a5f5b`
+- Integration worktree:
+  `.agent-work/worktrees/trash-hardening-integration/`
+- Profile: `trash-widget-review`
+- Diagnostic backend: active
+- Fixture root:
+  `diagnostics/v080-dev/profiles/trash-widget-review/trash-fixtures`
+- Store: `diagnostics/v080-dev/profiles/trash-widget-review/trash-store`
+- Normal KDE environment; no diagnostic XDG overrides.
+- Production config SHA-256:
+  `48d3d333052880d8726e091fe38821f4e070e27bcccba5f6955c8fa0e05d8416`
+  (unchanged by the candidate; the backup matches).
+- Stop/restore:
+  `.agent-work/worktrees/trash-hardening-integration/tools/kdockw-v080-dev-stop-and-restore`
+
+The final owner acceptance must exercise the live widget with the safe fixtures:
+drag `note.txt`, `with spaces.txt`, `привет.txt`, `folder`, `link-to-note`,
+`link-outside` and `broken-link`; verify the stored link does not affect the
+outside target; try a file outside the fixture root (must be refused); verify
+Empty Trash empties only the diagnostic store; open must show the diagnostic
+store, not the real Trash.

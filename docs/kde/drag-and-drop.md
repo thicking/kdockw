@@ -45,11 +45,18 @@ started the job. The following are not valid trash sources:
 - relative `file:` URLs; only absolute local paths are accepted, because KIO
   resolves the job in the worker process context;
 - `file:` URLs with a remote host (`file://server/...`);
+- `file://localhost/...` is normalized to the equivalent absolute
+  `file:///...` path before decoding, so it follows the same local-path rules;
 - missing paths, except broken symlinks, which KIO can still move;
 - `.desktop` files whose containing directory is one of the
   `QStandardPaths::ApplicationsLocation` entries, because those are installed
   application entries rather than user documents;
 - paths inside the home trash directory.
+
+A diagnostic session adds one stricter rule: the source must resolve inside
+`KDOCKW_DIAGNOSTIC_TRASH_FIXTURE_ROOT`, and the destination is the explicit
+diagnostic store rather than KIO trash. A diagnostic drop never calls
+`trash:/`, `DeleteOrTrashJob` or the production Empty Trash backend.
 
 Regular local files, directories, symlinks, and user `.desktop` files outside
 the application directories are accepted. If any URL in a multi-file drop is
