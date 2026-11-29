@@ -62,7 +62,9 @@ public:
     /// The launcher/QA tests can replace the modal error presenter. The
     /// production path always uses KMessageBox.
     using ErrorPresenter = std::function<void(const QString &)>;
+    using ConfirmationPresenter = std::function<bool()>;
     void setErrorPresenterForTesting(ErrorPresenter presenter);
+    void setConfirmationPresenterForTesting(ConfirmationPresenter presenter);
 
 Q_SIGNALS:
     void emptyChanged();
@@ -75,6 +77,7 @@ private:
     void handleEmptyResult(QPointer<KJob> job, int error, const QString &errorText);
     void queueTrashError(const QString &message);
     void queueTrashBusy();
+    bool confirmDiagnosticTrashEmpty();
 
     KDirWatch *m_watch = nullptr;
     QList<QPointer<KJob>> m_moveJobs;
@@ -83,8 +86,11 @@ private:
     std::unique_ptr<DiagnosticTrashBackend> m_diagnosticBackend;
 #endif
     ErrorPresenter m_errorPresenter;
+    ConfirmationPresenter m_confirmationPresenter;
     bool m_empty = true;
     bool m_busyNoticeQueued = false;
+    bool m_emptyConfirmationOpen = false;
+    bool m_errorNoticeOpen = false;
 };
 
 } // namespace kdockw

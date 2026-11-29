@@ -3,10 +3,13 @@
 
 #include "models/trashstate.h"
 
+#include "app/application.h"
+
 #include <catch2/catch_test_macros.hpp>
 
 #include <KConfig>
 #include <KConfigGroup>
+#include <KLocalizedString>
 #include <KJob>
 #include <KIO/Global>
 
@@ -208,6 +211,7 @@ public:
 
     ~ScopedDiagnosticTrash()
     {
+        unlockStore();
         restore("KDOCKW_DIAGNOSTIC_TRASH", m_previousTrash, m_hadTrash);
         restore("KDOCKW_DIAGNOSTIC_TRASH_FIXTURE_ROOT", m_previousFixture, m_hadFixture);
         restore("KDOCKW_DIAGNOSTIC_TRASH_STORE", m_previousStore, m_hadStore);
@@ -240,6 +244,25 @@ public:
     }
 
     void setStorePath(const QString &path) { qputenv("KDOCKW_DIAGNOSTIC_TRASH_STORE", path.toUtf8()); }
+
+    bool lockStore()
+    {
+        return QFile::setPermissions(m_storeRoot + QStringLiteral("/files"),
+                                     QFileDevice::ReadOwner | QFileDevice::ExeOwner);
+    }
+
+    void unlockStore()
+    {
+        if (!m_storeRoot.isEmpty()) {
+            (void)QFile::setPermissions(m_storeRoot + QStringLiteral("/files"),
+                                        QFileDevice::ReadOwner | QFileDevice::WriteOwner | QFileDevice::ExeOwner);
+        }
+    }
+
+    QString writeStoreItem(const QString &name)
+    {
+        return writeFile(m_storeRoot + QStringLiteral("/files/") + name);
+    }
 
 private:
     static void restore(const char *name, const QByteArray &previous, bool wasSet)
@@ -423,6 +446,9 @@ TEST_CASE("Diagnostic Trash moves and empties only its isolated store", "[trash]
     CHECK_FALSE(trash.isEmpty());
     CHECK(diagnostic.storeEntries().size() == 1);
 
+    trash.setConfirmationPresenterForTesting([] {
+        return true;
+    });
     trash.emptyTrash();
     CHECK(trash.isEmpty());
     CHECK(diagnostic.storeEntries().isEmpty());
@@ -456,6 +482,9 @@ TEST_CASE("Diagnostic Trash rejects fixture-root escape and keeps symlink target
 
     // Emptying the diagnostic store must remove the stored link, never its
     // external target.
+    trash.setConfirmationPresenterForTesting([] {
+        return true;
+    });
     trash.emptyTrash();
     CHECK(trash.isEmpty());
     CHECK(QFileInfo::exists(outside));
@@ -568,4 +597,160 @@ TEST_CASE("Trash result accounting completes before error presentation", "[trash
     kdockw::TrashStateTestPeer::finishEmpty(trash, &killedEmpty, KJob::KilledJobError, QStringLiteral("killed"));
     QCoreApplication::processEvents();
     CHECK(messages.size() == 2);
+}
+
+TEST_CASE("Diagnostic Empty Trash requires confirmation and empties only after it", "[trash][diagnostic]")
+{
+#ifdef KDOCKW_DIAGNOSTIC_BUILD
+    ScopedDiagnosticTrash diagnostic;
+    REQUIRE(diagnostic.isValid());
+    kdockw::TrashState trash;
+    REQUIRE(trash.diagnosticBackendReady());
+    REQUIRE(!diagnostic.writeStoreItem(QStringLiteral("item.txt")).isEmpty());
+    trash.refresh();
+    REQUIRE_FALSE(trash.isEmpty());
+
+    int confirmations = 0;
+    trash.setConfirmationPresenterForTesting([&confirmations] {
+        ++confirmations;
+        return true;
+    });
+    trash.emptyTrash();
+    CHECK(confirmations == 1);
+    CHECK(trash.isEmpty());
+    CHECK(diagnostic.storeEntries().isEmpty());
+#else
+    SUCCEED("Diagnostic Trash backend is compiled only in diagnostic builds");
+#endif
+}
+
+TEST_CASE("Cancelling the diagnostic Empty Trash confirmation keeps the store", "[trash][diagnostic]")
+{
+#ifdef KDOCKW_DIAGNOSTIC_BUILD
+    ScopedDiagnosticTrash diagnostic;
+    REQUIRE(diagnostic.isValid());
+    kdockw::TrashState trash;
+    REQUIRE(!diagnostic.writeStoreItem(QStringLiteral("item.txt")).isEmpty());
+    trash.refresh();
+    REQUIRE_FALSE(trash.isEmpty());
+
+    int confirmations = 0;
+    trash.setConfirmationPresenterForTesting([&confirmations] {
+        ++confirmations;
+        return false;
+    });
+    trash.emptyTrash();
+    CHECK(confirmations == 1);
+    CHECK_FALSE(trash.isEmpty());
+    CHECK(diagnostic.storeEntries().size() == 1);
+#else
+    SUCCEED("Diagnostic Trash backend is compiled only in diagnostic builds");
+#endif
+}
+
+TEST_CASE("Diagnostic Empty Trash ignores a reentrant confirmation request", "[trash][diagnostic]")
+{
+#ifdef KDOCKW_DIAGNOSTIC_BUILD
+    ScopedDiagnosticTrash diagnostic;
+    REQUIRE(diagnostic.isValid());
+    kdockw::TrashState trash;
+    REQUIRE(!diagnostic.writeStoreItem(QStringLiteral("item.txt")).isEmpty());
+    trash.refresh();
+    REQUIRE_FALSE(trash.isEmpty());
+
+    int confirmations = 0;
+    trash.setConfirmationPresenterForTesting([&] {
+        ++confirmations;
+        // Simulate a queued/menu invocation while the modal confirmation is
+        // still open. It must not open a second dialog or empty twice.
+        trash.emptyTrash();
+        return true;
+    });
+    trash.emptyTrash();
+    CHECK(confirmations == 1);
+    CHECK(trash.isEmpty());
+    CHECK(diagnostic.storeEntries().isEmpty());
+#else
+    SUCCEED("Diagnostic Trash backend is compiled only in diagnostic builds");
+#endif
+}
+
+TEST_CASE("Diagnostic Empty Trash does not confirm an already empty store", "[trash][diagnostic]")
+{
+#ifdef KDOCKW_DIAGNOSTIC_BUILD
+    ScopedDiagnosticTrash diagnostic;
+    REQUIRE(diagnostic.isValid());
+    kdockw::TrashState trash;
+    REQUIRE(trash.isEmpty());
+
+    int confirmations = 0;
+    trash.setConfirmationPresenterForTesting([&confirmations] {
+        ++confirmations;
+        return true;
+    });
+    trash.emptyTrash();
+    CHECK(confirmations == 0);
+#else
+    SUCCEED("Diagnostic Trash backend is compiled only in diagnostic builds");
+#endif
+}
+
+TEST_CASE("Diagnostic Trash errors keep localized placeholders and never leak I18N markers", "[trash][i18n]")
+{
+#ifdef KDOCKW_DIAGNOSTIC_BUILD
+    ScopedDiagnosticTrash diagnostic;
+    REQUIRE(diagnostic.isValid());
+    kdockw::Application::applyLanguagePreference(QStringLiteral("ru"));
+
+    kdockw::TrashState trash;
+    REQUIRE(trash.diagnosticBackendReady());
+    QList<QString> messages;
+    trash.setErrorPresenterForTesting([&messages](const QString &message) {
+        messages.append(message);
+    });
+
+    const QString lockedFile = diagnostic.writeFixture(QStringLiteral("locked.txt"));
+    REQUIRE(!lockedFile.isEmpty());
+    REQUIRE(diagnostic.lockStore());
+    CHECK_FALSE(trash.moveToTrash({QUrl::fromLocalFile(lockedFile)}));
+    QCoreApplication::processEvents();
+    REQUIRE(messages.size() == 1);
+    CAPTURE(messages.constFirst());
+    CHECK(messages.constFirst().contains(QStringLiteral("Не удалось переместить")));
+    CHECK_FALSE(messages.constFirst().contains(QStringLiteral("I18N_ARGUMENT_MISSING")));
+    CHECK(QFileInfo::exists(lockedFile));
+    diagnostic.unlockStore();
+
+    messages.clear();
+    REQUIRE(!diagnostic.writeStoreItem(QStringLiteral("stored.txt")).isEmpty());
+    trash.refresh();
+    REQUIRE_FALSE(trash.isEmpty());
+    trash.setConfirmationPresenterForTesting([] {
+        return true;
+    });
+    REQUIRE(diagnostic.lockStore());
+    trash.emptyTrash();
+    QCoreApplication::processEvents();
+    REQUIRE(messages.size() == 1);
+    CAPTURE(messages.constFirst());
+    CHECK(messages.constFirst().contains(QStringLiteral("Не удалось удалить")));
+    CHECK_FALSE(messages.constFirst().contains(QStringLiteral("I18N_ARGUMENT_MISSING")));
+    diagnostic.unlockStore();
+
+    // English source strings must also substitute the same placeholder.
+    kdockw::Application::applyLanguagePreference(QStringLiteral("en"));
+    messages.clear();
+    const QString englishFile = diagnostic.writeFixture(QStringLiteral("english.txt"));
+    REQUIRE(!englishFile.isEmpty());
+    REQUIRE(diagnostic.lockStore());
+    CHECK_FALSE(trash.moveToTrash({QUrl::fromLocalFile(englishFile)}));
+    QCoreApplication::processEvents();
+    REQUIRE(messages.size() == 1);
+    CHECK(messages.constFirst().contains(QStringLiteral("Could not move")));
+    CHECK_FALSE(messages.constFirst().contains(QStringLiteral("I18N_ARGUMENT_MISSING")));
+    diagnostic.unlockStore();
+    kdockw::Application::applyLanguagePreference(QStringLiteral("system"));
+#else
+    SUCCEED("Diagnostic Trash backend is compiled only in diagnostic builds");
+#endif
 }

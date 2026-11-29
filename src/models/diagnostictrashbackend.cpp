@@ -334,13 +334,12 @@ bool DiagnosticTrashBackend::moveToTrash(const QList<QUrl> &urls, QString *error
 
         QFile sourceFile(source);
         if (!sourceFile.rename(destination)) {
-            QString message = i18n("Could not move a diagnostic fixture to Trash: %1")
-                                  .arg(sourceFile.errorString());
+            QString message = i18n("Could not move a diagnostic fixture to Trash: %1", sourceFile.errorString());
             for (auto it = moved.crbegin(); it != moved.crend(); ++it) {
                 QFile rollback(it->destination);
                 if (!rollback.rename(it->source)) {
                     message += QLatin1Char(' ')
-                        + i18n("Rollback also failed for: %1").arg(it->source);
+                        + i18n("Rollback also failed for: %1", it->source);
                 }
             }
             if (error) {
@@ -385,8 +384,7 @@ bool DiagnosticTrashBackend::removeEntry(const QString &path, QString *error)
         QFile file(path);
         if (!file.remove()) {
             if (error) {
-                *error = i18n("Could not delete a diagnostic Trash entry: %1")
-                             .arg(file.errorString());
+                *error = i18n("Could not delete a diagnostic Trash entry: %1", file.errorString());
             }
             return false;
         }
@@ -401,7 +399,7 @@ bool DiagnosticTrashBackend::removeEntry(const QString &path, QString *error)
     }
     if (!QDir().rmdir(path)) {
         if (error) {
-            *error = i18n("Could not remove a diagnostic Trash directory: %1").arg(path);
+            *error = i18n("Could not remove a diagnostic Trash directory: %1", path);
         }
         return false;
     }

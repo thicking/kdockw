@@ -2608,6 +2608,10 @@ msgid "Empty Trash"
 msgstr "Очистить корзину"
 
 #: src/models/trashstate.cpp
+msgid "Empty the diagnostic Trash? Only the test items in the diagnostic store will be removed."
+msgstr "Очистить диагностическую корзину? Будут удалены только тестовые элементы в диагностическом хранилище."
+
+#: src/models/trashstate.cpp
 msgid "Trash Emptied"
 msgstr "Корзина очищена"
 

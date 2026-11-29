@@ -11,7 +11,9 @@
 #include <KIO/JobUiDelegateFactory>
 #include <KIO/OpenUrlJob>
 #include <KLocalizedString>
+#include <KGuiItem>
 #include <KMessageBox>
+#include <KStandardGuiItem>
 #include <KNotification>
 
 #include <QDir>
@@ -189,6 +191,33 @@ void TrashState::setErrorPresenterForTesting(ErrorPresenter presenter)
     m_errorPresenter = std::move(presenter);
 }
 
+void TrashState::setConfirmationPresenterForTesting(ConfirmationPresenter presenter)
+{
+    m_confirmationPresenter = std::move(presenter);
+}
+
+bool TrashState::confirmDiagnosticTrashEmpty()
+{
+    if (m_emptyConfirmationOpen || m_errorNoticeOpen) {
+        return false;
+    }
+    m_emptyConfirmationOpen = true;
+    bool confirmed = false;
+    if (m_confirmationPresenter) {
+        confirmed = m_confirmationPresenter();
+    } else {
+        confirmed = KMessageBox::warningContinueCancel(
+                        nullptr,
+                        i18n("Empty the diagnostic Trash? Only the test items in the diagnostic store will be removed."),
+                        i18n("Trash"),
+                        KGuiItem(i18n("Empty Trash")),
+                        KStandardGuiItem::cancel())
+            == KMessageBox::Continue;
+    }
+    m_emptyConfirmationOpen = false;
+    return confirmed;
+}
+
 void TrashState::queueTrashError(const QString &message)
 {
     if (message.isEmpty()) {
@@ -196,12 +225,19 @@ void TrashState::queueTrashError(const QString &message)
     }
     QMetaObject::invokeMethod(
         this,
-        [this, message] {
-            if (m_errorPresenter) {
-                m_errorPresenter(message);
+        [this, self = QPointer<TrashState>(this), message] {
+            if (!self) {
                 return;
             }
-            KMessageBox::error(nullptr, message, i18n("Trash"));
+            m_errorNoticeOpen = true;
+            if (m_errorPresenter) {
+                m_errorPresenter(message);
+            } else {
+                KMessageBox::error(nullptr, message, i18n("Trash"));
+            }
+            if (self) {
+                m_errorNoticeOpen = false;
+            }
         },
         Qt::QueuedConnection);
 }
@@ -284,6 +320,9 @@ bool TrashState::moveToTrash(const QList<QUrl> &urls)
 {
 #ifdef KDOCKW_DIAGNOSTIC_BUILD
     if (m_diagnosticBackend) {
+        if (m_errorNoticeOpen) {
+            return false;
+        }
         QString error;
         if (!m_diagnosticBackend->moveToTrash(urls, &error)) {
             queueTrashError(error);
@@ -339,6 +378,12 @@ void TrashState::emptyTrash()
 {
 #ifdef KDOCKW_DIAGNOSTIC_BUILD
     if (m_diagnosticBackend) {
+        if (m_errorNoticeOpen || m_emptyConfirmationOpen || m_diagnosticBackend->isEmpty()) {
+            return;
+        }
+        if (!confirmDiagnosticTrashEmpty()) {
+            return;
+        }
         QString error;
         if (!m_diagnosticBackend->emptyTrash(&error)) {
             queueTrashError(error);

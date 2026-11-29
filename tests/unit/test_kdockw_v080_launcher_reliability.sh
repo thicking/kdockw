@@ -266,6 +266,10 @@ grep -q 'DeleteOrTrashJob' "$trash_state" \
     || fail "production Trash path lost the KIO DeleteOrTrashJob"
 grep -q 'OpenUrlJob(kTrashUrl' "$trash_state" \
     || fail "production Trash path lost the standard trash:/ open"
+grep -q 'KIO::AskUserActionInterface::EmptyTrash' "$trash_state" \
+    || fail "production Trash path lost the KIO EmptyTrash action"
+grep -q 'KIO::AskUserActionInterface::DefaultConfirmation' "$trash_state" \
+    || fail "production Trash path lost KDE's standard confirmation"
 [[ -x "${repo_root}/tools/kdockw-v080-trash-fixtures" ]] \
     || fail "diagnostic Trash fixture helper is missing"
 
