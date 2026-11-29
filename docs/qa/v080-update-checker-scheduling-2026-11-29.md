@@ -169,7 +169,7 @@ stopped for the switch.
 
 The main v0.8.0 candidate was started as profile `update-checker-review` with
 `--fresh-update-state`, GNU Build ID
-`e0f27deef0bf166d1baae33ca5d1c26de75bd8a0`. Source, stage and running executable
+`4553840d4364c4825abfdaa5dc296149043bd950`. Source, stage and running executable
 Build IDs matched; the running executable was byte-identical to the stage. The mock listened only on loopback and the shortened diagnostic
 schedule (60 s interval, 15 s retry) was logged.
 
@@ -203,14 +203,14 @@ Observed:
 - The scenario sequence above ran on an intermediate build from the feature
   commits. Commit `8985eb1` added diagnostic-environment cleanup and `4b01ebc`
   fixed HTTP-date `Retry-After` parsing. The final candidate was rebuilt as
-  `e0f27deef0bf166d1baae33ca5d1c26de75bd8a0`, restarted with
+  `4553840d4364c4825abfdaa5dc296149043bd950`, restarted with
   `--fresh-update-state`, and its startup check repeated successfully.
 - The literal `GMT` HTTP-date form is covered by a C++ regression test; a
   standalone Qt check confirmed the normalized form parses to the expected UTC
   instant.
 - The final candidate is running profile `update-checker-review`, scenario
   `success`, GNU Build ID
-  `e0f27deef0bf166d1baae33ca5d1c26de75bd8a0`; production configuration remains
+  `4553840d4364c4825abfdaa5dc296149043bd950`; production configuration remains
   `967e381669bc67e6ef89dc7830f1b7870594f7de574a448e637b271ca6258e54`.
 
 ## Diagnostic notification follow-up — 2026-11-29
@@ -287,7 +287,7 @@ notification was seen, and neither diagnostic button produced one.
   the scenario to `success` or `next` resumes normal checks.
 - Final HEAD: the current branch HEAD; the implementation/verification commits
   are listed below. Candidate GNU Build ID:
-  `e0f27deef0bf166d1baae33ca5d1c26de75bd8a0`.
+  `4553840d4364c4825abfdaa5dc296149043bd950`.
 
 ## Diagnostic environment isolation follow-up — 2026-11-29
 
@@ -296,10 +296,16 @@ notification was seen, and neither diagnostic button produced one.
 The diagnostic launcher intentionally sets `XDG_CONFIG_HOME`, `XDG_DATA_HOME`,
 `XDG_CACHE_HOME`, `XDG_DATA_DIRS` and several `KDOCKW_*` variables in the
 candidate process so its config, cache, mock releases and KIO trash are
-isolated. KDockW's user-application launch paths used
-`KIO::ApplicationLauncherJob`, `KIO::OpenUrlJob` and `QDesktopServices`, all of
-which fork from the candidate process. Konsole therefore inherited the
-diagnostic environment.
+isolated.
+
+The previous investigation missed the actual pinned-app path. A click on a
+pinned icon enters `DockActions::activate()`, which called
+`TaskManager::TasksModel::requestNewInstance()`. LibTaskManager's `runApp()`
+constructs and starts its own `KIO::ApplicationLauncherJob` **after**
+`DockActions` returns. The short `ScopedProduction` guard had already been
+destroyed, so Konsole inherited the diagnostic environment. The isolated
+`ApplicationLauncherJob` probe passed because it started the job inside the
+same synchronous guard; it did not exercise the real pinned-app handler.
 
 The launcher then failed with
 `production KDockW config is unavailable` because the user systemd manager has
@@ -328,6 +334,10 @@ KDOCKW_PREVIEW_CAPTURE_MODE=cpu-only
 - `LaunchEnvironment` reads this record once before the diagnostic variables are
   cleared. For user launches it applies the production values, removes the
   original absence, and removes all `KDOCKW_*` variables.
+- `DockActions` now resolves the pinned launcher to a `KService` and starts the
+  `KIO::ApplicationLauncherJob` itself under the production guard, instead of
+  delegating to LibTaskManager's delayed job. Existing-window activation still
+  uses `requestActivate`; drag/open requests use the same guarded job with URLs.
 - A reference-counted `ScopedProduction` guard is held around the synchronous
   `KIO::ApplicationLauncherJob`/`KIO::OpenUrlJob` start calls and around
   `QDesktopServices::openUrl`. `QProcess`-based `pactl` helpers use the same
@@ -357,10 +367,23 @@ KDOCKW_GEOMETRY_TRACE= (absent)
 KDOCKW_PREVIEW_CAPTURE_MODE= (absent)
 ```
 
-The probe output is recorded in
-`.agent-work/logs/update-checker-scheduling/kio-app-env-probe.log`; the
-production environment record is
-`diagnostics/v080-dev/launcher-state/production-environment`.
+The direct KIO probe output is recorded in
+`.agent-work/logs/update-checker-scheduling/kio-app-env-probe.log`.
+
+The real pinned-app handler was reproduced with a temporary
+`kdockw-dock-probe.desktop` launcher added to a `DockModel` and activated
+through `DockActions::activate()`, not through a direct job:
+
+- child PID: `1288829`;
+- executable: `.agent-work/tmp/dock-launch-probe/build/dock-probe`;
+- time: `2026-11-29 18:53:34 +0500`;
+- environment: `XDG_CONFIG_HOME`, `XDG_DATA_HOME`, `XDG_CACHE_HOME` absent;
+  production `XDG_DATA_DIRS`; `KDOCKW_*` absent; `XDG_RUNTIME_DIR=/run/user/1000`.
+- log: `.agent-work/logs/update-checker-scheduling/dock-actions-env-probe.log`.
+
+The same handler is used by a real pinned icon click; the remaining difference
+is that a real pointer click was not injected. The probe executable is
+temporary and is not installed or pinned in the owner profile.
 
 Restored stable `/usr/bin/kdockw` (`/proc/<pid>/environ`) contained only the
 production `XDG_DATA_DIRS`; `XDG_CONFIG_HOME`, `XDG_DATA_HOME`,
@@ -408,6 +431,7 @@ Production config SHA-256 remained unchanged:
 - `4b01ebc` — `fix(update): parse GMT Retry-After dates`
 - `41a52fa` — `fix(update): make diagnostic notifications reproducible`
 - `89626b2` — `fix(tools): restore production environment for launched apps`
+- `dfe04f3` — `fix(tools): launch pinned applications with production environment`
 - `6897aeb` — `fix(settings): wrap the rate-limit status message`
 - `70022f7` — `docs: record diagnostic environment and rate-limit fixes`
 - `8dc9d51` — `docs: finalize environment and rate-limit verification`
@@ -430,10 +454,10 @@ Assertions and the failure contract were not weakened.
 
 | Check | Result | Log |
 | --- | --- | --- |
-| Production Release build | PASS | `build-prod-env4.log` |
-| Diagnostic Release build and install | PASS | `build-diag-env6.log` |
-| Production CTest | **286/286 passed** | `ctest-prod-env-final2.log` |
-| Diagnostic CTest | **291/291 passed** | `ctest-diag-env-final2.log` |
+| Production Release build | PASS | `build-prod-dock-final.log` |
+| Diagnostic Release build and install | PASS | `build-diag-dock-final.log` |
+| Production CTest | **286/286 passed** | `ctest-prod-pinned-final.log` |
+| Diagnostic CTest | **291/291 passed** | `ctest-diag-pinned-final.log` |
 | Update-checker unit tests, diagnostic | 159 assertions / 27 cases pass | terminal run |
 | Update-checker unit tests, production | 139 assertions / 27 cases pass | terminal run |
 | Launcher Python suite | 18/18 pass | `launcher-group-3.log` |
@@ -457,7 +481,7 @@ diagnostic-only cases.
 ## Final candidate
 
 - Version: `0.8.0-dev`
-- GNU Build ID: `e0f27deef0bf166d1baae33ca5d1c26de75bd8a0`
+- GNU Build ID: `4553840d4364c4825abfdaa5dc296149043bd950`
 - Source/stage Build IDs match; stage and running executable are byte-identical.
 - Profile: `update-checker-review`
 - Scenario: `rate-limit`, loopback mock only, ready for the owner's visual

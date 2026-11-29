@@ -146,7 +146,10 @@ launcher records the production values from the user systemd manager in
 `launcher-state/production-environment`, including explicit `unset:` records
 for variables that were originally absent. `LaunchEnvironment` applies that
 snapshot around KIO application/URL launches and removes all `KDOCKW_*`
-variables. `XDG_RUNTIME_DIR` is preserved.
+variables. Pinned and new-instance actions resolve their `KService` in
+`DockActions` and start the KIO job there; delegating to LibTaskManager
+`requestNewInstance` would create the job after the guard returns. Existing
+window activation does not launch a process. `XDG_RUNTIME_DIR` is preserved.
 
 The launcher determines the production config home from the user manager, a
 verified `KDOCKW_PLASMA_CONFIG_HOME`, a non-diagnostic inherited value, or
