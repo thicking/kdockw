@@ -264,6 +264,9 @@ notification was seen, and neither diagnostic button produced one.
   «Открыть выпуск», hints `desktop-entry=com.thicking.kdockw`,
   `x-kde-eventId=release-update`).
 - `0.8.2` D-Bus `Notify`: `notify-0.8.2-dbus.log`.
+- Actual visible Plasma notification for `0.8.1`:
+  `notify-0.8.1-visible.png` and `notify-0.8.1-visible-crop.png`; the capture
+  loop and contact sheet are under `notify-0.8.1-frames/`.
 - Actual visible Plasma notification for `0.8.2`:
   `notify-0.8.2-visible.png` and `notify-0.8.2-visible-crop.png`; the capture
   loop and contact sheet are under `notify-0.8.2-frames/`.
@@ -275,6 +278,12 @@ notification was seen, and neither diagnostic button produced one.
   check of the same `0.8.2`.
 - The corrected diagnostic schedule logged `59994 ms` and performed checks at
   60-second intervals.
+- Final owner-ready state: profile `update-checker-review`, scenario `success`,
+  `LastNotifiedReleaseVersion=0.8.1`; `0.8.2` is not marked as shown, so changing
+  the scenario to `next` produces the next notification and action test.
+- Final HEAD: `50cbb6b58b198e5a534c9a50ffd51abdedc8dad3` at the time of this
+  verification; the final documentation commit may be a docs-only descendant.
+  Candidate GNU Build ID: `244c1a16fb841ae91851e63a2314457f4325d94a`.
 
 ## Commits
 
