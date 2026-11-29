@@ -442,8 +442,13 @@ class ReleasesHandler(BaseHTTPRequestHandler):
             self.wfile.write(body)
             return
 
+        selector = self.headers.get("X-KDockW-Diagnostic-Release")
         if scenario == "up-to-date":
             version = equal_version
+        elif scenario in {"success", "next", "etag"} and selector in {release_version, next_version}:
+            # Let the diagnostic Settings buttons select either computed
+            # version while the scenario still controls the response kind.
+            version = selector
         elif scenario == "next":
             version = next_version
         else:

@@ -241,6 +241,15 @@ class DesktopMetadataTests(unittest.TestCase):
                     with urlopen(request, timeout=2) as response:
                         payload = response.read().decode("utf-8")
                     self.assertIn('"tag_name":"kdockw-v0.8.2"', payload)
+
+                    scenario.write_text("success\n", encoding="utf-8")
+                    selected = Request(
+                        f"http://127.0.0.1:{server.server_port}{launcher.API_PATH}",
+                        headers={"X-KDockW-Diagnostic-Release": "0.8.2"},
+                    )
+                    with urlopen(selected, timeout=2) as response:
+                        payload = response.read().decode("utf-8")
+                    self.assertIn('"tag_name":"kdockw-v0.8.2"', payload)
                 finally:
                     server.shutdown()
                     server.server_close()

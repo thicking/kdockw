@@ -104,8 +104,13 @@ mock request:
 | `success` | First computed release (for `0.8.0-dev`: `0.8.1`) |
 | `next` | Second computed release (for `0.8.0-dev`: `0.8.2`) |
 | `up-to-date` | Previous release (`0.7.0` for a `0.8.0-dev` candidate) |
-| `etag` | Serves the first computed release, then `304 Not Modified` after the ETag is cached |
+| `etag` | Serves the selected computed release, then `304 Not Modified` after the ETag is cached |
 | `temporary-error` | First request `503`, later requests the first computed release (recovery) |
+
+For `success`, `next` and `etag`, the diagnostic `X-KDockW-Diagnostic-Release`
+header selects either the first or the second computed version. The two
+Settings buttons therefore work without editing the scenario file; `next`
+remains the default second-version scenario.
 | `network-error` | Every request `503` |
 | `rate-limit` | `429` with `Retry-After: 60` and `X-RateLimit-Reset` |
 | `invalid-json` | HTTP 200 with malformed JSON |

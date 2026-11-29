@@ -249,6 +249,9 @@ notification was seen, and neither diagnostic button produced one.
 - Diagnostic versions are computed from the installed candidate:
   `0.8.0-dev` → first `0.8.1`, next `0.8.2`; `up-to-date` uses `0.7.0`.
 - The UI labels and object names use the computed first/next versions.
+- In `success`, `next` and `etag` scenarios the mock honors the selected
+  diagnostic version header, so the Settings buttons can request either
+  computed version without editing the scenario file.
 - The mock server has a `next` scenario for the second computed version.
 - The review profile copies staged `knotifications6/kdockw.notifyrc` and
   `applications/com.thicking.kdockw.desktop` into the isolated runtime data
