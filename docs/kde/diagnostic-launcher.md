@@ -1,38 +1,54 @@
 # Diagnostic Launcher and Session Lifecycle
 
-The v0.8.0 diagnostic launcher runs an isolated KDockW candidate against the
-real Plasma Wayland session without touching the installed stable dock or the
-production configuration. `tools/kdockw-v080-dev-start` and
+The v0.8.0 diagnostic launcher runs the staged KDockW candidate in the normal
+Plasma Wayland session. It does **not** replace the process-wide XDG paths.
+Only KDockW-owned diagnostic data and KDockW bootstrap switches are explicit;
+KService, icons, KNotification, KIO, Flatpak and every user application keep
+the installed desktop environment.
+
+`tools/kdockw-v080-dev-start` and
 `tools/kdockw-v080-dev-stop-and-restore` set the v0.8.0 version, build, service
 and profile names, then delegate to the shared v0.7 launcher implementation.
 
-## Paths
+## Paths and diagnostic storage
 
-| Purpose | Path |
+| Purpose | Path / mechanism |
 | --- | --- |
 | Isolated build and stage | `build/v080-diagnostic-release/` |
 | Diagnostic root | `diagnostics/v080-dev/` |
-| Per-profile config | `diagnostics/v080-dev/profiles/<profile>/kdockwrc` |
-| Per-profile XDG config | `diagnostics/v080-dev/profiles/<profile>/xdg-config/` |
+| Explicit KDockW config | `diagnostics/v080-dev/profiles/<profile>/kdockwrc` via `KDOCKW_DIAGNOSTIC_CONFIG` |
+| Diagnostic log | `diagnostics/v080-dev/logs/kdockw.log` |
+| Release-open action log | `diagnostics/v080-dev/profiles/<profile>/opened-release-urls.log` |
 | Production backup | `diagnostics/v080-dev/backups/kdockwrc.production[.<profile>]` |
 | Worktree-local restore record | `diagnostics/v080-dev/launcher-state/restore-state` |
 | Shared active-session record | `${XDG_STATE_HOME:-$HOME/.local/state}/kdockw-diagnostic-session/active-session` |
 | Shared lock and archive | same directory: `lock`, `archive/` |
+| KWin authorization entry | `<normal user data home>/applications/kdockw-v080-diagnostic-release.desktop` |
+| Diagnostic KGlobalAccel group | `kdockw-diagnostic` in the normal `kglobalshortcutsrc` |
+
+There is no separate diagnostic `XDG_CONFIG_HOME`, `XDG_DATA_HOME`,
+`XDG_CACHE_HOME` or `XDG_DATA_DIRS`. KDockW keeps no application-owned cache
+or state directory in v0.8.0: the config file is the only persistent KDockW
+state, and preview frames/caches are process-local. Shared KDE resources such
+as KService, the icon theme, the notification catalog and KWin's sycoca are
+read from the normal installed locations.
 
 The shared record is outside every Git worktree. Two launcher copies therefore
 see the same desktop-wide diagnostic session instead of believing that they
-each own it. Build, profile and runtime data remain worktree-local.
+each own it. Build, profile and diagnostic logs remain worktree-local.
 
 `KDOCKW_DIAGNOSTIC_SESSION_ROOT` redirects the shared record for tests.
 `KDOCKW_TEST_DIAGNOSTIC_ROOT` redirects the worktree-local diagnostic root.
 
 ## Start
 
-`--profile NAME` selects an isolated config and XDG config directory. Without
-it, the default `diagnostics/v080-dev/config/kdockwrc` is used. The launcher:
+`--profile NAME` selects an explicit diagnostic config. Without it, the
+default `diagnostics/v080-dev/config/kdockwrc` is used. The launcher:
 
 1. Takes the lock, validates the candidate build and the installed stable
    binary, and verifies the Plasma session through the user systemd manager.
+   Terminal XDG values are ignored for this check; the user manager is the
+   source of truth.
 2. Reads the shared active-session record. An active service or a running
    recorded candidate refuses the launch. A record whose service and candidate
    are both gone is recovered as a crashed/rebooted session: only the exact
@@ -45,15 +61,23 @@ it, the default `diagnostics/v080-dev/config/kdockwrc` is used. The launcher:
 4. Refreshes the isolated install tree, checks the ELF GNU Build ID, the
    Russian catalog and the generated KWin authorization Desktop Entry.
 5. Writes the versioned local and shared session records atomically, installs
-   the Desktop Entry, and starts a transient systemd user unit with the
-   isolated config, data, cache and profile environment.
+   the uniquely named Desktop Entry into the normal user data home, refreshes
+   sycoca, and starts a transient systemd user unit. The unit inherits the
+   user manager's normal KDE environment and receives only the explicit
+   diagnostic config path and KDockW bootstrap switches.
 
 The record contains the candidate and stable executables, Desktop Entry path
-and hash, runtime/data directories, service names, diagnostic root, backup
-path, profile, worktree, start time, and Git commit/branch/upstream metadata.
-Missing upstream is recorded as empty and is a normal local-branch state;
-detached HEAD is recorded as `DETACHED`. The launcher never creates an upstream
-or runs `push`.
+and hash, normal data home and data dirs, service names, diagnostic root,
+backup path, profile, worktree, start time, and Git commit/branch/upstream
+metadata. Missing upstream is recorded as empty and is a normal local-branch
+state; detached HEAD is recorded as `DETACHED`. The launcher never creates an
+upstream or runs `push`.
+
+`KDOCKW_GEOMETRY_TRACE`, `KDOCKW_PREVIEW_CAPTURE_MODE`, task/media
+diagnostics, mock endpoints, scheduler intervals and trace destinations are
+bootstrap switches. KDockW reads and caches them during startup and removes
+every `KDOCKW_*` variable before entering the event loop. Standard XDG values
+and user variables are never changed.
 
 ## Restore
 
@@ -71,8 +95,10 @@ Restore validates every recorded path and service name before acting. It:
    inspection.
 3. Removes only the owned Desktop Entry, refreshes the same user Sycoca, and
    archives the completed session and local records.
-4. Starts the installed stable binary unless it is already running. The stable
-   dock is never started on top of an existing instance.
+4. Starts the installed stable binary through the user manager unless it is
+   already running. No recorded environment is replayed: stable receives the
+   manager's normal KDE environment. The stable dock is never started on top of
+   an existing instance.
 
 The production configuration is never overwritten by restore; the backup is a
 safety copy, not a rollback source. This avoids restoring an old configuration
@@ -82,18 +108,27 @@ over a newer one.
 
 `--profile update-checker-review` enables a loopback-only Releases API mock (no
 request reaches GitHub) and runs a compact diagnostic schedule of 60 seconds
-between successful checks and 15 seconds for a transient retry. The candidate
-logs the shortened schedule; production builds ignore both environment
-variables and still use three hours and 15 minutes. Mock versions are computed
-from the candidate version, not hard-coded: `0.8.0` produces `0.8.1` and
-`0.8.2`, and `up-to-date` uses `0.7.0`.
+between successful checks and 15 seconds for a transient retry. Production
+builds ignore both interval variables and still use three hours and 15 minutes.
+Mock versions are computed from the candidate version, not hard-coded: `0.8.0`
+produces `0.8.1` and `0.8.2`, and `up-to-date` uses `0.7.0`.
 
-The launcher copies the staged `kdockw.notifyrc` and
-`com.thicking.kdockw.desktop` into the isolated runtime `XDG_DATA_HOME` and
-prepends the staged `share` directory to `XDG_DATA_DIRS`. The KNotification
-event ID is `release-update`; the Desktop Entry identity is
-`com.thicking.kdockw`. The profile also enables `kf.notifications.debug` so the
-actual `Calling notify on "Popup"` path is recorded in the candidate log.
+KNotification uses the normal installed
+`/usr/share/knotifications6/kdockw.notifyrc` and component name `kdockw`. The
+event ID is `release-update`. Plasma therefore displays the same component,
+icon and action semantics as the installed release without copying a private
+notification catalog or replacing the production one. The profile enables
+`kf.notifications.debug` so the actual `Calling notify on "Popup"` path is
+recorded in the candidate log.
+
+The unique Desktop Entry
+`kdockw-v080-diagnostic-release.desktop` grants the staged executable the KWin
+interfaces `org_kde_plasma_window_management`,
+`org_kde_plasma_activation_feedback` and `zkde_screencast_unstable_v1`. KWin's
+path-based lookup resolves it to the candidate executable, while the runtime
+desktop file name remains `com.thicking.kdockw` so the window identity, icon
+and grouping match the installed dock. The entry lives only for the diagnostic
+session and is removed after a SHA-256 ownership check.
 
 The scenario file
 `diagnostics/v080-dev/profiles/update-checker-review/scenario` is read for every
@@ -106,15 +141,15 @@ mock request:
 | `up-to-date` | Previous release (`0.7.0` for a `0.8.0-dev` candidate) |
 | `etag` | Serves the selected computed release, then `304 Not Modified` after the ETag is cached |
 | `temporary-error` | First request `503`, later requests the first computed release (recovery) |
-
-For `success`, `next` and `etag`, the diagnostic `X-KDockW-Diagnostic-Release`
-header selects either the first or the second computed version. The two
-Settings buttons therefore work without editing the scenario file; `next`
-remains the default second-version scenario.
 | `network-error` | Every request `503` |
 | `rate-limit` | `429` with `Retry-After: 60` and `X-RateLimit-Reset` |
 | `invalid-json` | HTTP 200 with malformed JSON |
 | `no-release` | HTTP 200 with an empty release list |
+
+For `success`, `next` and `etag`, the diagnostic
+`X-KDockW-Diagnostic-Release` header selects either the first or the second
+computed version. The two Settings buttons therefore work without editing the
+scenario file; `next` remains the default second-version scenario.
 
 Start a fresh scenario with:
 
@@ -140,27 +175,33 @@ The diagnostic log then records the canonical release URL.
 
 ## User application environment
 
-The candidate's own process keeps the isolated XDG paths and diagnostic
-switches. User applications launched from the dock must not inherit them. The
-launcher records the production values from the user systemd manager in
-`launcher-state/production-environment`, including explicit `unset:` records
-for variables that were originally absent. `LaunchEnvironment` applies that
-snapshot around KIO application/URL launches and removes all `KDOCKW_*`
-variables. Pinned and new-instance actions resolve their `KService` in
-`DockActions` and start the KIO job there; delegating to LibTaskManager
-`requestNewInstance` would create the job after the guard returns. Existing
-window activation does not launch a process. Downloads Stack file opens and
-Folder Stack directory opens use the installed `kdockw-open-url-helper`
-started with the production environment, because `KIO::OpenUrlJob` also forks
-asynchronously after `start()`. Internal Trash/KIO operations stay in the
-candidate process with the diagnostic environment. `XDG_RUNTIME_DIR` is preserved.
+The candidate and every application it launches share the normal user-manager
+KDE environment. There is no `ScopedProduction`, no temporary environment
+mutation around KIO jobs, and no `kdockw-open-url-helper`.
 
-The launcher determines the production config home from the user manager, a
-verified `KDOCKW_PLASMA_CONFIG_HOME`, a non-diagnostic inherited value, or
-`$HOME/.config`. Diagnostic paths are ignored, so a terminal contaminated by a
-previous candidate can start another profile without manual `unset`. Stable
-restore applies the same production environment with `/usr/bin/env`, including
-`-u` for variables that should be absent.
+Pinned applications, middle-click, New Instance, Desktop Actions, Application
+Catalog, Open With and drag/open-file requests use the upstream
+`TaskManager::TasksModel::requestActivate`, `requestNewInstance` and
+`requestOpenUrls` semantics. This preserves KActivities
+`ResourceInstance::notifyAccessed`, `preferred:` launcher URLs, startup
+feedback, the asynchronous Wayland activation token, window grouping, Flatpak
+and accessibility. Existing-window activation never launches a process.
+
+Downloads Stack opens files with `KIO::OpenUrlJob` and keeps
+`setRunExecutables(false)` and `setShowOpenOrExecuteDialog(false)`, so a
+downloaded executable or desktop file is never run implicitly. Folder Stack
+uses the same standard `OpenUrlJob` for directories and files. Release URL
+opening uses `QDesktopServices::openUrl`.
+
+### Destructive Trash safety
+
+The v0.8.0 diagnostic candidate has no Trash widget, no `trash:` URL and no
+`DeleteOrTrashJob`, `KIO::trash` or `emptyTrash` call. With normal XDG paths
+active, a diagnostic profile therefore has no path to the user's home trash or
+to mounted-volume `.Trash-$uid` stores. The launcher must stay fail-closed: do
+not add a Trash backend to a diagnostic profile until the separate Trash review
+implements its own isolated backend. The unmodified `review/v080-trash-pr8`
+branch is not run by this launcher.
 
 ## Failure recovery
 
@@ -183,6 +224,10 @@ restore applies the same production environment with `/usr/bin/env`, including
   left alone with the record preserved.
 - **Unwritable state or backup:** the launcher stops before installing the
   Desktop Entry or starting the candidate. Existing files are not removed.
+- **Contaminated terminal:** terminal XDG and KDOCKW values are not used for
+  the candidate. The transient unit inherits the user manager's environment,
+  and the launcher resolves the production config home from the manager, a
+  verified Plasma config home, or the non-diagnostic default.
 
 ## Tests
 
@@ -191,8 +236,27 @@ round-tripping, legacy seven-line records, malformed/incomplete records,
 backup reuse and rotation, active-backup protection, hash-checked Desktop Entry
 removal, missing upstream and detached HEAD, linked worktrees, lock contention,
 unique archive names, repeated no-op restores and corrupt-record preservation.
-It uses only temporary fixtures and never touches the owner's production
-configuration.
+It also asserts that the candidate systemd unit contains no XDG override, that
+the obsolete production-environment replay and OpenUrl helper are gone, that
+Downloads Stack keeps the no-executable guard, and that this branch has no
+destructive Trash path. It uses only temporary fixtures and never touches the
+owner's production configuration.
+
+`tests/unit/test_diagnostic_environment.cpp` proves that the explicit
+diagnostic config is used, that the bootstrap switches are cached, and that
+`clearDiagnosticLaunchEnvironment()` removes only `KDOCKW_*` while preserving
+custom XDG and user variables.
+
+`tests/integration/test_wayland_launch_environment.cpp` is the live async
+regression. It opens a real Wayland surface, obtains a real KWin activation
+token and launches a fixture through KIO. The fixture reports its actual
+environment; the test rejects any `KDOCKW_*` leak and requires the normal XDG
+values to match. It is opt-in because it opens a window:
+
+```sh
+KDOCKW_WAYLAND_INTEGRATION=1 ctest --test-dir build/v080-diagnostic-release \
+  -R kdockw_wayland_launch_environment
+```
 
 The live switching procedure is:
 

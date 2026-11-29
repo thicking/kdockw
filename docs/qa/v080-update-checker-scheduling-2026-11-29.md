@@ -569,3 +569,343 @@ tools/kdockw-v080-dev-start --profile update-checker-review --fresh-update-state
   candidate, preserving the existing safety rule instead of stopping arbitrary
   processes.
 - `clang-format` availability must be checked separately.
+
+---
+
+# 2026-11-29 — Diagnostic architecture refactor after independent review
+
+The candidate documented above did **not** pass the owner's manual
+acceptance. An independent architecture review (Codex Sol) reproduced the
+failure and identified the architectural cause. The notes below supersede that
+candidate; the earlier report remains as historical evidence.
+
+## Why the two previous fixes failed
+
+Both fixes treated the symptom as a synchronous environment-guard problem.
+
+| Attempt | Commit | What it did | Why it still failed |
+| --- | --- | --- | --- |
+| 1 | `89626b2` | Recorded the production environment and applied `ScopedProduction` around KIO launches | The guard ends when `start()` returns. With a real Wayland window, KIO waits for an activation token and forks later. |
+| 2 | `dfe04f3` | Resolved the pinned `KService` in `DockActions` and started `ApplicationLauncherJob` directly under the guard | Still synchronous around `start()`; the asynchronous KProcess/SystemdProcessRunner fork happens after the guard is destroyed. |
+| 2 | `033fc9b` | Moved `OpenUrlJob` into a separate helper process | Added a second architecture with its own lost UI delegate, activation context and exit-status handling, and was installed in production. |
+
+The confirmed path is:
+
+```text
+DockActions (or LibTaskManager)
+  -> KIO::ApplicationLauncherJob::start()
+  -> KIO registers an activation-token continuation and returns
+  -> guard/Scope exits and the diagnostic environment is restored
+  -> KWin returns the activation token
+  -> KProcess::setEnv() snapshots the now-diagnostic environment
+  -> SystemdProcessRunner puts those values into StartTransientUnit
+  -> the normal application receives diagnostic XDG and KDOCKW variables
+```
+
+Sol's probe reproduced the clean child without a window, the diagnostic child
+with a window and asynchronous token, and the clean child with a pre-supplied
+startup ID. The previous isolated probes were valid for their own code paths
+but did not exercise the real dock launch path.
+
+## New architecture
+
+The diagnostic instance now runs in the normal user-manager KDE environment.
+KDockW isolates only its own data explicitly:
+
+- The candidate receives `KDOCKW_DIAGNOSTIC_CONFIG` with an absolute profile
+  path and uses the existing `KSharedConfig::openConfig(path, SimpleConfig)`.
+- `KDOCKW_GEOMETRY_TRACE`, `KDOCKW_PREVIEW_CAPTURE_MODE`, mock endpoints,
+  scheduler intervals and trace destinations remain bootstrap switches. They
+  are read and cached during startup, then every `KDOCKW_*` variable is
+  removed before `exec()`.
+- `XDG_CONFIG_HOME`, `XDG_DATA_HOME`, `XDG_CACHE_HOME`, `XDG_DATA_DIRS` and
+  `XDG_RUNTIME_DIR` are not replaced. The candidate uses the same installed
+  KService, icon theme, notification catalog and Flatpak exports as stable.
+- The unique KWin authorization Desktop Entry is installed in the normal user
+  data home for the session only and removed after a SHA-256 ownership check.
+- KNotification uses the normal installed
+  `/usr/share/knotifications6/kdockw.notifyrc` and component `kdockw`.
+- Diagnostic global shortcuts use the `kdockw-diagnostic` KGlobalAccel group,
+  so a manual test cannot overwrite the installed release's user shortcuts.
+- `ScopedProduction`, `LaunchEnvironment`, the pinned direct-KService launch
+  and `kdockw-open-url-helper` were removed.
+- Pinned, new-instance, Desktop Action, Application Catalog and open-URL
+  requests use the upstream `TaskManager::TasksModel` methods again. This
+  restores KActivities `ResourceInstance::notifyAccessed`, `preferred:`
+  launcher URLs, startup feedback, activation tokens, grouping and Flatpak
+  semantics.
+- Downloads Stack/ Folder Stack use standard `KIO::OpenUrlJob`. Downloads keeps
+  `setRunExecutables(false)` and `setShowOpenOrExecuteDialog(false)`.
+- Stable restore starts `/usr/bin/kdockw` through the user manager with the
+  normal manager environment; no recorded environment is replayed.
+
+### Diagnostic storage inventory
+
+| Data | Location / isolation | Access |
+| --- | --- | --- |
+| KDockW config | `diagnostics/v080-dev/profiles/<profile>/kdockwrc` via explicit `KSharedConfig` path | read/write |
+| Diagnostic log | `diagnostics/v080-dev/logs/kdockw.log` via systemd stdout/stderr | write |
+| Release action log | profile `opened-release-urls.log` | append |
+| Session record and archive | shared state root, locked with `flock` | read/write |
+| Production backup | `diagnostics/v080-dev/backups/` | read/write |
+| KWin Desktop Entry | normal `<user data>/applications/kdockw-v080-diagnostic-release.desktop`, unique ID, hash-checked lifecycle | install/remove |
+| KGlobalAccel | normal `kglobalshortcutsrc`, separate `kdockw-diagnostic` group | KDE-managed |
+| KService / icons / notifyrc / sycoca | normal installed KDE locations | read-only |
+| Preview frames and model caches | process-local memory | no disk |
+| Diagnostic cache/state | none; KDockW has no application-owned cache or state directory | — |
+
+### Trash safety
+
+The v0.8.0 candidate has no Trash widget, no `trash:` URL and no
+`DeleteOrTrashJob`, `KIO::trash` or `emptyTrash` call. Removing the global
+`XDG_DATA_HOME` override therefore does not expose a diagnostic destructive
+Trash operation to the real home trash or to mounted-volume `.Trash-$uid`
+stores. The launcher test enforces that this remains true. A future Trash
+backend must land with its own isolated backend and must not rely on a
+temporary `XDG_DATA_HOME`; the unmodified `review/v080-trash-pr8` branch is not
+used by this launcher.
+
+## Evidence
+
+### Candidate process
+
+The final candidate runs with the normal KDE environment. Selected
+`/proc/<pid>/environ` values:
+
+```text
+XDG_DATA_DIRS=/home/stout/.local/share/flatpak/exports/share:/var/lib/flatpak/exports/share:/usr/local/share:/usr/share
+XDG_RUNTIME_DIR=/run/user/1000
+XDG_CONFIG_HOME=(absent)
+XDG_DATA_HOME=(absent)
+XDG_CACHE_HOME=(absent)
+KDOCKW_DIAGNOSTIC_CONFIG=.../profiles/update-checker-review/kdockwrc
+KDOCKW_GEOMETRY_TRACE=1
+KDOCKW_PREVIEW_CAPTURE_MODE=cpu-only
+```
+
+### Actual pinned handler with a real activation token
+
+A probe used `DockModel` + `DockActions::activate()` on a pinned
+`applications:kdockw-env-probe-fixture.desktop` entry, with a real Wayland
+surface and an installed KWin authorization entry. The actual child process
+reported:
+
+```text
+XDG_CONFIG_HOME=(absent)
+XDG_DATA_HOME=(absent)
+XDG_CACHE_HOME=(absent)
+XDG_DATA_DIRS=/home/stout/.local/share/flatpak/exports/share:/var/lib/flatpak/exports/share:/usr/local/share:/usr/share
+XDG_RUNTIME_DIR=/run/user/1000
+KDOCKW_GEOMETRY_TRACE=(absent)
+KDOCKW_PREVIEW_CAPTURE_MODE=(absent)
+XDG_ACTIVATION_TOKEN=kwin-341
+```
+
+Log: `.agent-work/logs/update-checker-scheduling/dock-actions-normal-env-probe.log`.
+
+This is the `DockActions -> TasksModel::requestNewInstance -> LibTaskManager`
+path, not an isolated `ApplicationLauncherJob` probe. The real token proves the
+asynchronous continuation was exercised.
+
+### Committed live async regression
+
+`tests/integration/test_wayland_launch_environment.cpp` opens a real Wayland
+surface, installs a temporary KWin authorization entry, launches a fixture
+through KIO and rejects any `KDOCKW_*` leak or XDG mismatch. It requires a real
+`kwin-*` activation token. Result:
+
+```text
+PASS: asynchronous Wayland launch preserved the normal XDG environment and no KDOCKW_* leaked
+```
+
+Log: `.agent-work/logs/update-checker-scheduling/wayland-launch-environment-integration.log`.
+
+### Stable restore
+
+`tools/kdockw-v080-dev-stop-and-restore` stopped the old candidate and started
+`/usr/bin/kdockw` v0.7.2 through the user manager. Its environment contained the
+normal Flatpak/XDG data dirs, `XDG_RUNTIME_DIR=/run/user/1000`, and no diagnostic
+`XDG_*` or `KDOCKW_*` values. Log:
+`.agent-work/logs/update-checker-scheduling/normal-env-restore-before-launch.log`.
+
+### Production configuration
+
+The production config changed between the previous report and this run because
+the owner's stable v0.7.2 performed its normal automatic update check on
+startup:
+
+```text
+before this refactor: 967e381669bc67e6ef89dc7830f1b7870594f7de574a448e637b271ca6258e54
+stable after restore: 48d3d333052880d8726e091fe38821f4e070e27bcccba5f6955c8fa0e05d8416
+```
+
+The diff contains only `LastAutomaticUpdateAttempt`, `LastSuccessfulUpdateCheck`
+and `ReleasesApiETag`; no diagnostic path, profile or `KDOCKW_*` value is
+present. The new hash is the baseline for this refactor. Starting the
+diagnostic candidate did not change it again.
+
+## Regression tests
+
+- `tests/unit/test_diagnostic_environment.cpp` — explicit config, cached
+  bootstrap switches, `KDOCKW_*` removal, XDG and user-variable preservation.
+- `tests/unit/test_kdockw_v080_launcher_reliability.sh` — no XDG override in
+  the candidate unit, no production-environment replay, no OpenUrl helper,
+  Downloads no-executable guard, no destructive Trash path, plus the retained
+  state/backup/restore/lock coverage.
+- `tests/integration/test_wayland_launch_environment.cpp` — live real-window
+  async KWin token and child environment.
+- The previous launch-environment unit test was removed together with
+  `LaunchEnvironment`; it tested the discarded contract.
+- The Python update-checker launcher tests now assert that the normal XDG
+  values are preserved and only the explicit diagnostic config/mock paths are
+  added.
+
+## Remaining limitations
+
+- A physical owner pointer click on Konsole is still required for final manual
+  acceptance. The agent reproduced the same `DockActions::activate()` handler
+  with a real Wayland token, but that is not a pointer click.
+- A live Settings screenshot and the full rate-limit text still require the
+  owner's visual check.
+- `clang-format` is unavailable: **NOT VERIFIED**.
+- The live async integration test opens a small window and is opt-in; it is not
+  part of a default headless CTest run.
+
+## Final verification of the refactor
+
+| Check | Result | Evidence |
+| --- | --- | --- |
+| Production Release build | PASS | `.agent-work/logs/update-checker-scheduling/build-prod-final-arch.log` |
+| Diagnostic Release build | PASS | `.agent-work/logs/update-checker-scheduling/build-diag-final-arch.log` |
+| Production CTest | 286/286 passed | `.agent-work/logs/update-checker-scheduling/ctest-prod-final-arch.log` |
+| Diagnostic CTest | 292/293 passed; the opt-in live Wayland test was skipped in the default run and passed separately | `.agent-work/logs/update-checker-scheduling/ctest-diag-final-arch.log` |
+| Launcher Python suite | 18/18 passed | `kdockw_update_checker_launcher_tests` |
+| Live async Wayland regression | PASS, real `kwin-*` token | `.agent-work/logs/update-checker-scheduling/wayland-launch-ctest-final.log` |
+| Pinned `DockActions` probe | PASS, real `kwin-341` token | `.agent-work/logs/update-checker-scheduling/dock-actions-normal-env-probe.log` |
+| Diagnostic explicit-config test | PASS | `kdockw_diagnostic_environment_tests` |
+| Diagnostic fail-closed test | PASS (`WILL_FAIL`) | `kdockw_diagnostic_config_required` |
+| Stable restore environment | PASS | `.agent-work/logs/update-checker-scheduling/normal-env-restore-before-launch.log` |
+| `msgfmt --check` | PASS | terminal |
+| `git diff --check` | PASS | terminal |
+| Docs SEO | PASS | terminal |
+| PM Compass | critical=0, warning=0 | terminal |
+| Obsidian schema | 0 violations | tool result |
+| DEB/RPM package builds | **NOT VERIFIED** — not built in this stage | — |
+| `clang-format` | **NOT VERIFIED** — executable unavailable | — |
+
+The diagnostic test count changed from 291 to 293:
+`kdockw_launch_environment_tests` was removed with `LaunchEnvironment` (-1);
+`kdockw_diagnostic_environment_tests` (+1), the live
+`kdockw_wayland_launch_environment` (+1) and the fail-closed
+`kdockw_diagnostic_config_required` (+1) were added. Production stays at 286
+because the new tests are diagnostic-only.
+
+## Owner acceptance checklist for the refactored candidate
+
+The candidate must be running in `update-checker-review`; the safe fixtures are
+under `.agent-work/tmp/downloads-fixture/`. Do not run destructive Trash tests.
+
+```sh
+cd /home/stout/Documents/vibecoding/kdockw
+
+# Final candidate is started by the agent. After testing:
+tools/kdockw-v080-dev-stop-and-restore
+
+# To start again:
+tools/kdockw-v080-dev-start --profile update-checker-review --fresh-update-state
+```
+
+1. Close the old Konsole windows. Start a new Konsole from the pinned dock
+   icon. Record its PID and start time, then inspect the environment:
+
+   ```sh
+   pid=<new-konsole-pid>
+   tr '\0' '\n' < /proc/$pid/environ | \
+     grep -E '^(XDG_|KDOCKW_)' | sort
+   ```
+
+   Expected: the normal user `XDG_DATA_DIRS` and
+   `XDG_RUNTIME_DIR=/run/user/1000`; no diagnostic `XDG_CONFIG_HOME`,
+   `XDG_DATA_HOME`, `XDG_CACHE_HOME`, `KDOCKW_GEOMETRY_TRACE` or
+   `KDOCKW_PREVIEW_CAPTURE_MODE`.
+
+2. Start Dolphin, the browser and one Flatpak application from the dock.
+   Check the same environment in each child process.
+3. Open a file and a folder from the Downloads Stack. The file must open in
+   the default application, not execute. The folder must open in Dolphin.
+4. Check startup feedback, window focus and task grouping for pinned apps,
+   new instances and middle-click.
+5. Set the scenario to `next` and wait for the next check (or press “Check for
+   updates”). Confirm one Plasma notification for `0.8.2` and that the same
+   version is not announced twice. Invoke its Open action and confirm the
+   release URL is logged in
+   `diagnostics/v080-dev/profiles/update-checker-review/opened-release-urls.log`.
+6. Set the scenario to `rate-limit`, wait for the retry deadline and open
+   Settings → About. Confirm the full Russian rate-limit explanation and the
+   next allowed check time are visible without clipping.
+7. Run `tools/kdockw-v080-dev-stop-and-restore`. Confirm:
+   `/usr/bin/kdockw` v0.7.2 is running, its environment is the normal KDE
+   environment, the diagnostic Desktop Entry and mock service are gone, and
+   `~/.config/kdockwrc` is unchanged.
+8. Start `downloads-stack-review` with the safe fixture, confirm the candidate
+   runs in the normal environment, then restore stable again.
+9. Report the accepted result. Do not mark the task done before this check.
+
+## Final candidate after live profile switching
+
+The final candidate was installed from the refactor code and started from a
+terminal deliberately carrying the old diagnostic `XDG_CONFIG_HOME`,
+`XDG_DATA_HOME`, `XDG_CACHE_HOME`, `XDG_DATA_DIRS`, `KDOCKW_GEOMETRY_TRACE` and
+`KDOCKW_PREVIEW_CAPTURE_MODE` values. The launcher used the user manager's
+normal environment and printed:
+
+```text
+Ignoring inherited diagnostic XDG_CONFIG_HOME; production config home: /home/stout/.config
+```
+
+- Version: `0.8.0-dev`
+- GNU Build ID: `58c17a9303152753287a997188340297235ff282`
+- Stage binary SHA-256: `dcd6647f8afbd26d64d03b1a32c27055e8d0ff3fad71aed41a65adddf2a2011e`
+- Source/stage Build ID match; no `kdockw-open-url-helper` is installed.
+- Code HEAD for the binary: `15fdf457e0bf20c67a6b8c3db9b1103779982f5e` (the
+  documentation commit follows).
+- Profile: `update-checker-review`; scenario: `rate-limit`.
+- Service `kdockw-v080-diagnostic-release.service` and the loopback mock are
+  active.
+- `LastSuccessfulUpdateCheck=2026-11-29T16:08:40.160Z`,
+  `LastNotifiedReleaseVersion=0.8.1`,
+  `ReleaseApiRetryAfter=2026-11-29T16:10:40.211Z`.
+- `KNotification` delivered `appName=KDockW`, desktop-entry hint
+  `com.thicking.kdockw`.
+- KGlobalAccel contains the separate `[kdockw-diagnostic]` group.
+- The KWin entry exists only for this session:
+  `~/.local/share/applications/kdockw-v080-diagnostic-release.desktop`.
+
+Profile switch sequence, all from the contaminated terminal:
+
+1. `update-checker-review` candidate, normal environment.
+2. Stop/restore: `/usr/bin/kdockw` v0.7.2, normal XDG, no `KDOCKW_*`, mock
+   stopped, owned Desktop Entry removed, session archived.
+3. `downloads-stack-review` with
+   `--downloads-dir .agent-work/tmp/downloads-fixture`, normal environment.
+4. Stop/restore: stable v0.7.2, normal environment, session archived.
+5. Final `update-checker-review` candidate, normal environment.
+
+Logs:
+
+- `.agent-work/logs/update-checker-scheduling/final-switch-restore-1.log`
+- `.agent-work/logs/update-checker-scheduling/final-switch-start-update-checker-1.log`
+- `.agent-work/logs/update-checker-scheduling/final-switch-restore-2.log`
+- `.agent-work/logs/update-checker-scheduling/final-switch-start-downloads.log`
+- `.agent-work/logs/update-checker-scheduling/final-switch-restore-3.log`
+- `.agent-work/logs/update-checker-scheduling/final-switch-start-update-checker-final.log`
+- `.agent-work/logs/update-checker-scheduling/candidate-env-final.log`
+- `.agent-work/logs/update-checker-scheduling/stable-env-after-restore-1.log`
+- `.agent-work/logs/update-checker-scheduling/stable-env-after-restore-2.log`
+- `.agent-work/logs/update-checker-scheduling/stable-env-after-restore-3.log`
+
+The production config SHA-256 was
+`48d3d333052880d8726e091fe38821f4e070e27bcccba5f6955c8fa0e05d8416` before the
+switches and remains identical after the final candidate start. Its mtime is
+still the stable v0.7.2 startup update-check time. The earlier historical
+baseline `967e3816…` is retained only as pre-refactor evidence.
