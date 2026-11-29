@@ -432,6 +432,7 @@ Production config SHA-256 remained unchanged:
 - `41a52fa` — `fix(update): make diagnostic notifications reproducible`
 - `89626b2` — `fix(tools): restore production environment for launched apps`
 - `dfe04f3` — `fix(tools): launch pinned applications with production environment`
+- `5080fd0` — `docs: record pinned launch environment root cause`
 - `6897aeb` — `fix(settings): wrap the rate-limit status message`
 - `70022f7` — `docs: record diagnostic environment and rate-limit fixes`
 - `8dc9d51` — `docs: finalize environment and rate-limit verification`
@@ -474,7 +475,8 @@ Assertions and the failure contract were not weakened.
 | `clang-format` | **NOT VERIFIED** — executable unavailable | — |
 
 The final full-suite counts are 286/286 Production and 291/291 Diagnostic,
-against the pre-change baseline of 274/274 and 278/278. The increase is the new
+against the pre-task baseline of 286/286 and 291/291; the earlier v0.8.0
+scheduling baseline was 274/274 and 278/278. The increase is the new
 update-checker scheduling cases, the launcher reliability test and the
 diagnostic-only cases.
 
