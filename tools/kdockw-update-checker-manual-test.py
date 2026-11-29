@@ -16,6 +16,7 @@ import shutil
 import subprocess
 import sys
 import threading
+import time
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 
@@ -53,6 +54,27 @@ LAUNCHED_PROCESS_ENVIRONMENT_KEYS = frozenset(
         "KDOCKW_DIAGNOSTIC_RELEASE_OPEN_LOG",
     }
 )
+# /proc/<pid>/environ is transiently empty while exec installs the new address
+# space. Inspect it with a bounded wait for a concrete, stable result instead
+# of a single racy read or an arbitrary fixed sleep.
+PROCESS_INSPECTION_TIMEOUT_SECONDS = 2.0
+PROCESS_ENVIRONMENT_SETTLE_SECONDS = 0.05
+PROCESS_INSPECTION_POLL_SECONDS = 0.005
+MOCK_SCENARIO_ENV = "KDOCKW_UPDATE_CHECKER_MOCK_SCENARIO_FILE"
+MOCK_RELEASE_ENV = "KDOCKW_UPDATE_CHECKER_MOCK_RELEASE"
+MOCK_EQUAL_ENV = "KDOCKW_UPDATE_CHECKER_MOCK_EQUAL"
+MOCK_REQUEST_LOCK = threading.Lock()
+MOCK_REQUEST_COUNT = 0
+
+
+def mock_scenario() -> str | None:
+    path = os.environ.get(MOCK_SCENARIO_ENV)
+    if not path:
+        return None
+    try:
+        return (Path(path).read_text(encoding="utf-8").strip().lower() or "success")
+    except OSError:
+        return "success"
 
 
 def running_kdockw_pids() -> list[int]:
@@ -73,16 +95,14 @@ def require_no_running_kdockw(pids: list[int]) -> None:
         raise RuntimeError("another KDockW is already running (PID(s): " + ", ".join(map(str, pids)) + ")")
 
 
-def verify_launched_process(pid: int, binary: Path, expected_environment: Mapping[str, str]) -> None:
-    """Verify executable and only the required session/mock vars via /proc."""
+def inspect_process(pid: int) -> tuple[Path, dict[str, str]]:
+    """Read the final executable and allowlisted environment of one process."""
     proc = Path(f"/proc/{pid}")
     try:
         actual_binary = (proc / "exe").resolve()
         raw_environment = (proc / "environ").read_bytes()
     except OSError as error:
         raise RuntimeError(f"cannot inspect diagnostic process {pid}: {error}") from error
-    if actual_binary != binary:
-        raise RuntimeError(f"started process {pid} has unexpected executable: {actual_binary}")
 
     actual: dict[str, str] = {}
     for item in raw_environment.split(b"\0"):
@@ -92,6 +112,47 @@ def verify_launched_process(pid: int, binary: Path, expected_environment: Mappin
         name = key.decode("ascii", errors="ignore")
         if name in LAUNCHED_PROCESS_ENVIRONMENT_KEYS:
             actual[name] = value.decode("utf-8", errors="replace")
+    return actual_binary, actual
+
+
+def verify_launched_process(pid: int, binary: Path, expected_environment: Mapping[str, str]) -> None:
+    """Verify the final executable and required session/mock vars via /proc.
+
+    A process that has just called exec can briefly expose an empty or stale
+    environ before the kernel finishes installing the new one. Wait for a
+    stable, fully populated observation; a genuine mismatch still fails after
+    the bounded timeout.
+    """
+    deadline = time.monotonic() + PROCESS_INSPECTION_TIMEOUT_SECONDS
+    stable_mismatch_since: float | None = None
+    actual_binary = Path()
+    actual: dict[str, str] = {}
+
+    while True:
+        actual_binary, actual = inspect_process(pid)
+        mismatched = [
+            name for name in LAUNCHED_PROCESS_ENVIRONMENT_KEYS
+            if name in expected_environment and actual.get(name) != expected_environment[name]
+        ]
+        binary_matches = actual_binary == binary
+        if binary_matches and not mismatched:
+            return
+
+        now = time.monotonic()
+        environment_is_populated = all(name in actual for name in expected_environment)
+        if binary_matches and environment_is_populated:
+            if stable_mismatch_since is None:
+                stable_mismatch_since = now
+            elif now - stable_mismatch_since >= PROCESS_ENVIRONMENT_SETTLE_SECONDS:
+                break
+        else:
+            stable_mismatch_since = None
+        if now >= deadline:
+            break
+        time.sleep(PROCESS_INSPECTION_POLL_SECONDS)
+
+    if actual_binary != binary:
+        raise RuntimeError(f"started process {pid} has unexpected executable: {actual_binary}")
     mismatched = [
         name for name in LAUNCHED_PROCESS_ENVIRONMENT_KEYS
         if name in expected_environment and actual.get(name) != expected_environment[name]
@@ -283,25 +344,7 @@ def diagnostic_process_environment(
 class ReleasesHandler(BaseHTTPRequestHandler):
     server_version = "KDockWLocalReleasesMock/1.0"
 
-    def do_GET(self) -> None:  # noqa: N802 - BaseHTTPRequestHandler API
-        if self.path != API_PATH:
-            self.send_error(404)
-            return
-
-        version = self.headers.get("X-KDockW-Diagnostic-Release", "0.3.1")
-        if version not in {"0.3.1", "0.3.2"}:
-            self.send_error(400)
-            return
-
-        etag = f'"kdockw-local-{version}"'
-        print(f"[local mock] GET {API_PATH}: returning {version}", flush=True)
-        if self.headers.get("If-None-Match") == etag:
-            self.send_response(304)
-            self.send_header("ETag", etag)
-            self.send_header("Content-Length", "0")
-            self.end_headers()
-            return
-
+    def _send_release(self, version: str, etag: str) -> None:
         body = make_release(version)
         self.send_response(200)
         self.send_header("Content-Type", "application/vnd.github+json; charset=utf-8")
@@ -310,6 +353,99 @@ class ReleasesHandler(BaseHTTPRequestHandler):
         self.send_header("Connection", "close")
         self.end_headers()
         self.wfile.write(body)
+
+    def do_GET(self) -> None:  # noqa: N802 - BaseHTTPRequestHandler API
+        global MOCK_REQUEST_COUNT
+        if self.path != API_PATH:
+            self.send_error(404)
+            return
+
+        scenario = mock_scenario()
+        if scenario is None:
+            # Preserve the original two-fixture selector used by the manual
+            # notification test and its regression suite.
+            version = self.headers.get("X-KDockW-Diagnostic-Release", "0.3.1")
+            if version not in {"0.3.1", "0.3.2"}:
+                self.send_error(400)
+                return
+            etag = f'"kdockw-local-{version}"'
+            print(f"[local mock] GET {API_PATH}: returning {version}", flush=True)
+            if self.headers.get("If-None-Match") == etag:
+                self.send_response(304)
+                self.send_header("ETag", etag)
+                self.send_header("Content-Length", "0")
+                self.end_headers()
+                return
+            self._send_release(version, etag)
+            return
+
+        with MOCK_REQUEST_LOCK:
+            MOCK_REQUEST_COUNT += 1
+            request_index = MOCK_REQUEST_COUNT
+
+        release_version = os.environ.get(MOCK_RELEASE_ENV, "0.3.1")
+        equal_version = os.environ.get(MOCK_EQUAL_ENV, "0.3.0")
+        print(f"[local mock] GET {API_PATH}: scenario={scenario} request={request_index}", flush=True)
+
+        if scenario in {"temporary-error", "recovery"} and request_index == 1:
+            body = b'{"message":"temporary mock failure"}'
+            self.send_response(503)
+            self.send_header("Content-Type", "application/json; charset=utf-8")
+            self.send_header("Content-Length", str(len(body)))
+            self.send_header("Connection", "close")
+            self.end_headers()
+            self.wfile.write(body)
+            return
+        if scenario == "network-error":
+            body = b'{"message":"temporary mock failure"}'
+            self.send_response(503)
+            self.send_header("Content-Type", "application/json; charset=utf-8")
+            self.send_header("Content-Length", str(len(body)))
+            self.send_header("Connection", "close")
+            self.end_headers()
+            self.wfile.write(body)
+            return
+        if scenario == "rate-limit":
+            body = b'{"message":"API rate limit exceeded"}'
+            retry_after = 60
+            self.send_response(429)
+            self.send_header("Content-Type", "application/json; charset=utf-8")
+            self.send_header("Retry-After", str(retry_after))
+            self.send_header("X-RateLimit-Remaining", "0")
+            self.send_header("X-RateLimit-Reset", str(int(time.time()) + retry_after))
+            self.send_header("Content-Length", str(len(body)))
+            self.send_header("Connection", "close")
+            self.end_headers()
+            self.wfile.write(body)
+            return
+        if scenario == "invalid-json":
+            body = b"not json"
+            self.send_response(200)
+            self.send_header("Content-Type", "application/json; charset=utf-8")
+            self.send_header("Content-Length", str(len(body)))
+            self.send_header("Connection", "close")
+            self.end_headers()
+            self.wfile.write(body)
+            return
+        if scenario == "no-release":
+            body = b"[]"
+            self.send_response(200)
+            self.send_header("Content-Type", "application/json; charset=utf-8")
+            self.send_header("Content-Length", str(len(body)))
+            self.send_header("Connection", "close")
+            self.end_headers()
+            self.wfile.write(body)
+            return
+
+        version = equal_version if scenario == "up-to-date" else release_version
+        etag = f'"kdockw-scenario-{scenario}-{version}"'
+        if scenario == "etag" and self.headers.get("If-None-Match") == etag:
+            self.send_response(304)
+            self.send_header("ETag", etag)
+            self.send_header("Content-Length", "0")
+            self.end_headers()
+            return
+        self._send_release(version, etag)
 
     def log_message(self, format_string: str, *args: object) -> None:
         # Keep the log limited to endpoint/status lines; never print request headers.
@@ -375,12 +511,55 @@ def run_diagnostic_session(
         signal.signal(signal.SIGTERM, old_sigterm_handler)
 
 
+def run_mock_server(
+    port_file: Path,
+    scenario_file: Path | None,
+    release_version: str | None,
+    equal_version: str | None,
+) -> int:
+    """Serve the loopback mock for another diagnostic launcher process."""
+    if scenario_file is not None:
+        os.environ[MOCK_SCENARIO_ENV] = str(scenario_file.expanduser().resolve())
+    if release_version:
+        os.environ[MOCK_RELEASE_ENV] = release_version
+    if equal_version:
+        os.environ[MOCK_EQUAL_ENV] = equal_version
+
+    server, thread = start_local_release_mock()
+    port_file = port_file.expanduser().resolve()
+    port_file.parent.mkdir(parents=True, exist_ok=True)
+    port_file.write_text(f"{server.server_port}\n", encoding="utf-8")
+    print(f"[local mock] listening on 127.0.0.1:{server.server_port}", flush=True)
+    old_sigterm_handler = signal.signal(signal.SIGTERM, terminate_on_sigterm)
+    try:
+        thread.join()
+    except KeyboardInterrupt:
+        pass
+    finally:
+        server.shutdown()
+        server.server_close()
+        thread.join(timeout=2)
+        port_file.unlink(missing_ok=True)
+        signal.signal(signal.SIGTERM, old_sigterm_handler)
+    return 0
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--binary", type=Path, default=DEFAULT_BINARY, help="diagnostic KDockW executable")
     parser.add_argument("--state-dir", type=Path, default=DEFAULT_STATE, help="private local diagnostic state directory")
     parser.add_argument("--reset-state", action="store_true", help="remove only this test's config and URL log before launch")
+    parser.add_argument("--serve-only", action="store_true", help="serve the loopback release mock without launching KDockW")
+    parser.add_argument("--port-file", type=Path, help="write the mock's loopback port to this file")
+    parser.add_argument("--scenario-file", type=Path, help="scenario name file read for each request")
+    parser.add_argument("--release-version", help="release version served by scenario responses")
+    parser.add_argument("--equal-version", help="already-installed version served for up-to-date")
     args = parser.parse_args()
+
+    if args.serve_only:
+        if args.port_file is None:
+            parser.error("--serve-only requires --port-file")
+        return run_mock_server(args.port_file, args.scenario_file, args.release_version, args.equal_version)
 
     binary = args.binary.expanduser().resolve()
     state_dir = args.state_dir.expanduser().resolve()

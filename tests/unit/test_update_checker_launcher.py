@@ -14,6 +14,7 @@ import tempfile
 import time
 import unittest
 from unittest import mock
+from urllib.error import HTTPError
 from urllib.request import Request, urlopen
 
 
@@ -134,6 +135,33 @@ class DesktopMetadataTests(unittest.TestCase):
             child.terminate()
             child.wait(timeout=2)
 
+    def test_verification_retries_a_transient_empty_environ(self) -> None:
+        binary = Path(sys.executable).resolve()
+        environment = {
+            "XDG_RUNTIME_DIR": "/run/user/1000",
+            "XDG_DATA_DIRS": "/tmp/isolated-data:/usr/share",
+            "KDOCKW_DIAGNOSTIC_CONFIG": "/tmp/isolated/kdockwrc",
+            "KDOCKW_DIAGNOSTIC_RELEASE_MOCK": "1",
+        }
+        responses = [(binary, {}), (binary, {}), (binary, dict(environment))]
+        with mock.patch.object(launcher, "inspect_process", side_effect=responses):
+            launcher.verify_launched_process(4242, binary, environment)
+
+    def test_verification_still_rejects_a_persistent_environment_mismatch(self) -> None:
+        binary = Path(sys.executable).resolve()
+        environment = {
+            "XDG_RUNTIME_DIR": "/run/user/1000",
+            "XDG_DATA_DIRS": "/tmp/isolated-data:/usr/share",
+            "KDOCKW_DIAGNOSTIC_CONFIG": "/tmp/isolated/kdockwrc",
+            "KDOCKW_DIAGNOSTIC_RELEASE_MOCK": "1",
+        }
+        with (
+            mock.patch.object(launcher, "inspect_process", return_value=(binary, {})),
+            mock.patch.object(launcher, "PROCESS_INSPECTION_TIMEOUT_SECONDS", 0.05),
+        ):
+            with self.assertRaisesRegex(RuntimeError, "KDOCKW_DIAGNOSTIC_CONFIG"):
+                launcher.verify_launched_process(4242, binary, environment)
+
     def test_direct_launch_preserves_standard_runtime_identity_and_plasma_environment(self) -> None:
         plasma_environment = {
             "XDG_DATA_DIRS": "/plasma/share:/usr/share",
@@ -183,6 +211,34 @@ class DesktopMetadataTests(unittest.TestCase):
                 with self.assertRaisesRegex(OSError, "port unavailable"):
                     launcher.run_diagnostic_session(Path("/tmp/kdockw"), Path(temp), True, session_environment)
             launch.assert_not_called()
+
+    def test_mock_scenario_file_switches_rate_limit_and_up_to_date(self) -> None:
+        with tempfile.TemporaryDirectory() as temp:
+            scenario = Path(temp) / "scenario"
+            scenario.write_text("rate-limit\n", encoding="utf-8")
+            environment = {
+                launcher.MOCK_SCENARIO_ENV: str(scenario),
+                launcher.MOCK_RELEASE_ENV: "0.8.1",
+                launcher.MOCK_EQUAL_ENV: "0.8.0",
+            }
+            with mock.patch.dict(os.environ, environment):
+                server, thread = launcher.start_local_release_mock()
+                try:
+                    request = Request(f"http://127.0.0.1:{server.server_port}{launcher.API_PATH}")
+                    with self.assertRaises(HTTPError) as raised:
+                        urlopen(request, timeout=2)
+                    self.assertEqual(raised.exception.code, 429)
+                    self.assertEqual(raised.exception.headers["Retry-After"], "60")
+                    self.assertEqual(raised.exception.headers["X-RateLimit-Remaining"], "0")
+
+                    scenario.write_text("up-to-date\n", encoding="utf-8")
+                    with urlopen(request, timeout=2) as response:
+                        payload = response.read().decode("utf-8")
+                    self.assertIn('"tag_name":"kdockw-v0.8.0"', payload)
+                finally:
+                    server.shutdown()
+                    server.server_close()
+                    thread.join(timeout=2)
 
     def test_mock_api_serves_only_loopback_release_fixtures(self) -> None:
         server, thread = launcher.start_local_release_mock()
