@@ -85,6 +85,19 @@ if(KDOCKW_DIAGNOSTIC_BUILD)
     endif()
 endif()
 
+if(KDOCKW_DIAGNOSTIC_BUILD)
+    # A launcher-marked diagnostic session must fail closed when its explicit
+    # config path is missing, rather than reading the production kdockwrc.
+    add_test(NAME kdockw_diagnostic_config_required
+        COMMAND $<TARGET_FILE:kdockw>
+    )
+    set_tests_properties(kdockw_diagnostic_config_required PROPERTIES
+        ENVIRONMENT_MODIFICATION "KDOCKW_DIAGNOSTIC_SESSION=set:1;KDOCKW_DIAGNOSTIC_CONFIG=unset:;QT_QPA_PLATFORM=set:offscreen;WAYLAND_DISPLAY=unset:;DISPLAY=unset:"
+        WILL_FAIL TRUE
+        TIMEOUT 20
+    )
+endif()
+
 add_test(NAME kdockw_version_metadata
     COMMAND ${CMAKE_COMMAND}
         -DSOURCE_DIR=${CMAKE_SOURCE_DIR}

@@ -202,33 +202,55 @@ if kdockw_path_is_diagnostic "$prod_config" "$diagnostic_root" "$build_dir"; the
     fail "production config was classified as diagnostic"
 fi
 
-production_env_file="${test_root}/production-environment"
-manager_environment="XDG_CONFIG_HOME=${prod_config}
-XDG_DATA_HOME=${diagnostic_root}/runtime-data
-XDG_DATA_DIRS=/prod/share:/usr/share
-XDG_CACHE_HOME=${test_root}/prod-cache
-XDG_RUNTIME_DIR=/run/user/1000
-QT_LOGGING_RULES=/prod/logging.rules"
-kdockw_write_production_environment "$production_env_file" "$manager_environment" "$diagnostic_root" "$build_dir" \
-    || fail "production environment write"
-grep -qx "XDG_CONFIG_HOME=${prod_config}" "$production_env_file" || fail "production config home not recorded"
-grep -qx 'unset:XDG_DATA_HOME' "$production_env_file" || fail "diagnostic data home was not rejected"
-grep -qx 'XDG_DATA_DIRS=/prod/share:/usr/share' "$production_env_file" || fail "production data dirs not recorded"
-grep -qx 'XDG_RUNTIME_DIR=/run/user/1000' "$production_env_file" || fail "runtime dir was not preserved"
-grep -qx 'QT_LOGGING_RULES=/prod/logging.rules' "$production_env_file" || fail "logging rules not recorded"
+# The candidate must run in the normal user-manager KDE environment. Its
+# isolation is explicit: a diagnostic config file and profile-owned state, not
+# a process-wide XDG replacement that would leak into launched applications.
+launcher="${repo_root}/tools/kdockw-v070-dev-start"
+restore="${repo_root}/tools/kdockw-v070-dev-stop-and-restore"
+if grep -Eq 'setenv="XDG_(CONFIG|DATA|CACHE|RUNTIME)' "$launcher"; then
+    fail "diagnostic launcher still overrides a standard XDG path"
+fi
+candidate_unit="$(awk '/systemd-run --user --no-block --collect --unit="\$service"/{inside=1} inside{print} /"\$\{candidate_command\[@\]}"/{inside=0}' "$launcher")"
+[[ -n "$candidate_unit" ]] || fail "could not inspect the candidate systemd unit"
+if grep -q 'XDG_' <<<"$candidate_unit"; then
+    fail "candidate systemd unit still overrides a standard XDG path"
+fi
+if grep -q 'KDOCKW_DIAGNOSTIC_PRODUCTION_ENV_FILE' "$launcher" "$restore"; then
+    fail "obsolete production-environment replay is still present"
+fi
+if grep -q 'production_env_file' "$restore"; then
+    fail "restore still replays a recorded environment"
+fi
+grep -q 'KDOCKW_DIAGNOSTIC_CONFIG=' "$launcher" \
+    || fail "diagnostic launcher does not pass an explicit config file"
+grep -q 'KDE environment: inherited from the user manager' "$launcher" \
+    || fail "diagnostic launcher does not document the normal KDE environment"
+if grep -Eq 'restore_environment_(set|unset)|/usr/bin/env .*stable_binary' "$restore"; then
+    fail "restore wraps the stable binary in a diagnostic environment"
+fi
+grep -q 'systemd-run --user --no-block --collect --unit="$recorded_restore_service"' "$restore" \
+    || fail "restore does not start stable through the user manager"
 
-custom_config="${test_root}/custom-config"
-custom_data="${test_root}/custom-data"
-custom_cache="${test_root}/custom-cache"
-mkdir -p "$custom_config" "$custom_data" "$custom_cache"
-printf '[General]\n' >"$custom_config/kdockwrc"
-production_env_file="${test_root}/production-environment-custom"
-kdockw_write_production_environment "$production_env_file" $'XDG_RUNTIME_DIR=/run/user/1000' \
-    "$diagnostic_root" "$build_dir" "$test_root/home" "$custom_config" "$custom_data" "$custom_cache" \
-    || fail "production environment custom write"
-grep -qx "XDG_CONFIG_HOME=${custom_config}" "$production_env_file" || fail "custom config home not propagated"
-grep -qx "XDG_DATA_HOME=${custom_data}" "$production_env_file" || fail "custom data home not propagated"
-grep -qx "XDG_CACHE_HOME=${custom_cache}" "$production_env_file" || fail "custom cache home not propagated"
+# No diagnostic helper process remains in the build or install tree.
+if grep -Rqs 'kdockw-open-url-helper' "${repo_root}/src" "${repo_root}/CMakeLists.txt"; then
+    fail "removed OpenUrl helper is still referenced"
+fi
+if grep -Rqs 'ScopedProduction\|LaunchEnvironment::' "${repo_root}/src"; then
+    fail "removed environment guard is still referenced"
+fi
+
+# Downloads Stack must never execute a downloaded file implicitly.
+downloads_source="${repo_root}/src/models/downloadsstackmodel.cpp"
+grep -q 'setRunExecutables(false)' "$downloads_source" \
+    || fail "Downloads Stack lost the no-executable guard"
+grep -q 'setShowOpenOrExecuteDialog(false)' "$downloads_source" \
+    || fail "Downloads Stack lost the no-execute dialog guard"
+
+# This v0.8 branch has no destructive Trash backend; a diagnostic profile must
+# not gain one silently while normal user paths are active.
+if grep -RqsE 'trash:|DeleteOrTrashJob|KIO::trash|moveToTrash|emptyTrash' "${repo_root}/src"; then
+    fail "diagnostic-safe v0.8 branch unexpectedly contains destructive Trash operations"
+fi
 
 # A repeated restore with no recorded session is a safe no-op, not the
 # misleading "no restore state" failure.

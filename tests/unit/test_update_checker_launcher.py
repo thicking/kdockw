@@ -164,6 +164,9 @@ class DesktopMetadataTests(unittest.TestCase):
 
     def test_direct_launch_preserves_standard_runtime_identity_and_plasma_environment(self) -> None:
         plasma_environment = {
+            "XDG_CONFIG_HOME": "/plasma/config",
+            "XDG_DATA_HOME": "/plasma/data",
+            "XDG_CACHE_HOME": "/plasma/cache",
             "XDG_DATA_DIRS": "/plasma/share:/usr/share",
             "XDG_RUNTIME_DIR": "/run/user/1000",
             "WAYLAND_DISPLAY": "wayland-0",
@@ -172,11 +175,13 @@ class DesktopMetadataTests(unittest.TestCase):
             plasma_environment,
             Path("/tmp/isolated/kdockwrc"),
             Path("/tmp/isolated/open.log"),
-            Path("/tmp/isolated/data"),
             "http://127.0.0.1:12345/repos/thicking/kdockw/releases",
         )
         self.assertEqual(environment["XDG_RUNTIME_DIR"], "/run/user/1000")
-        self.assertEqual(environment["XDG_DATA_DIRS"], "/tmp/isolated/data:/plasma/share:/usr/share")
+        self.assertEqual(environment["XDG_CONFIG_HOME"], "/plasma/config")
+        self.assertEqual(environment["XDG_DATA_HOME"], "/plasma/data")
+        self.assertEqual(environment["XDG_CACHE_HOME"], "/plasma/cache")
+        self.assertEqual(environment["XDG_DATA_DIRS"], "/plasma/share:/usr/share")
         self.assertEqual(environment["KDOCKW_DIAGNOSTIC_CONFIG"], "/tmp/isolated/kdockwrc")
         self.assertEqual(environment["KDOCKW_DIAGNOSTIC_RELEASE_MOCK"], "1")
         self.assertEqual(environment["KDOCKW_DIAGNOSTIC_RELEASE_API_URL"], "http://127.0.0.1:12345/repos/thicking/kdockw/releases")

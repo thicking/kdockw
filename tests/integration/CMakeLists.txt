@@ -39,3 +39,29 @@ if(KWIN_WAYLAND_EXECUTABLE AND DBUS_RUN_SESSION_EXECUTABLE)
 else()
     message(STATUS "kwin_wayland or dbus-run-session not found: kdockw_integration_tests is built but not registered with CTest")
 endif()
+
+# Live asynchronous Wayland activation-token regression for the diagnostic
+# environment architecture. It opens a real surface and launches a fixture, so
+# it is opt-in and skips (77) outside an explicitly requested live run. Run it
+# inside the owner's Plasma Wayland session with:
+#   KDOCKW_WAYLAND_INTEGRATION=1 ctest -R kdockw_wayland_launch_environment
+if(KDOCKW_DIAGNOSTIC_BUILD)
+    add_executable(kdockw_wayland_launch_environment_test
+        test_wayland_launch_environment.cpp
+    )
+
+    target_link_libraries(kdockw_wayland_launch_environment_test PRIVATE
+        Qt6::Gui
+        kdockw_lib
+    )
+
+    add_test(NAME kdockw_wayland_launch_environment
+        COMMAND $<TARGET_FILE:kdockw_wayland_launch_environment_test>
+            ${CMAKE_CURRENT_SOURCE_DIR}/wayland-launch-fixture.sh
+    )
+    set_tests_properties(kdockw_wayland_launch_environment PROPERTIES
+        LABELS "integration;wayland"
+        TIMEOUT 30
+        SKIP_RETURN_CODE 77
+    )
+endif()
