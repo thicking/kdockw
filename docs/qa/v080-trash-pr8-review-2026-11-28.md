@@ -841,11 +841,11 @@ not supported**.
 
 | Check | Result | Evidence |
 | --- | --- | --- |
-| Production CTest | **302/302 passed** | `.agent-work/logs/trash-hardening/ctest-prod-final.log` |
-| Diagnostic CTest | **309 registered, 308 passed, 1 skipped, 0 failed** | `.agent-work/logs/trash-hardening/ctest-diag-final.log` |
+| Production CTest | **307/307 passed** | `.agent-work/logs/trash-hardening/ctest-prod-confirm-final.log` |
+| Diagnostic CTest | **314 registered, 313 passed, 1 skipped, 0 failed** | `.agent-work/logs/trash-hardening/ctest-diag-confirm-final.log` |
 | Skipped test | `kdockw_wayland_launch_environment` (opt-in live Wayland) | passed separately |
-| Trash-targeted tests | 16/16 in Production and Diagnostic | `ctest-prod-trash-final.log`, `ctest-diag-trash-final.log` |
-| Live Wayland launch | PASS | `.agent-work/logs/trash-hardening/live-wayland-launch.log` |
+| Trash-targeted tests | 21/21 in Production and Diagnostic | `ctest-prod-trash-confirm.log`, `ctest-diag-trash-confirm.log` |
+| Live Wayland launch | PASS | `.agent-work/logs/trash-hardening/live-wayland-confirm.log` |
 | Launcher reliability | PASS | `test_kdockw_v080_launcher_reliability.sh` |
 | `msgfmt --check` | PASS | terminal |
 | `git diff --check` | PASS | terminal |
@@ -857,8 +857,8 @@ not supported**.
 | `clang-format` | **NOT VERIFIED** | executable unavailable |
 
 The baseline main v0.8.0 was 286 Production / 293 Diagnostic. The integration
-adds 16 Trash-specific tests (the review history plus the diagnostic backend,
-reentrancy and URL cases), giving 302 / 309. No existing test was weakened,
+adds 21 Trash-specific tests (the review history, diagnostic backend,
+reentrancy, URL, confirmation and localization cases), giving 307 / 314. No existing test was weakened,
 skipped or removed. Diagnostic has one opt-in live test skipped by default; it
 passed separately.
 
@@ -866,7 +866,7 @@ Final candidate:
 
 - Version: `0.8.0-dev`
 - Integration HEAD at candidate start: `9c2ecf6c1c8c2505676057047eba0663dcdbc60f` (later documentation-only commits do not change the binary)
-- GNU Build ID: `776c9a152a363ebed5b73228441056ea902a5f5b`
+- GNU Build ID: `bdf820164a28d3a681a1f5a5b3e8dc0c41b1b4aa`
 - Integration worktree:
   `.agent-work/worktrees/trash-hardening-integration/`
 - Profile: `trash-widget-review`
@@ -900,3 +900,46 @@ tools/kdockw-v080-trash-fixtures unlock-store --profile trash-widget-review
 `lock-store` changes only the diagnostic store's `files` directory to mode
 0500. It never touches the real Trash. `reset` restores the normal mode and
 fixtures.
+
+### Owner acceptance follow-up — Empty confirmation and localization
+
+The owner's manual pass accepted display, magnification, move, Empty/Full,
+diagnostic open, symlink safety, outside-root rejection, error handling,
+Overflow Stack and context menu. Two defects remained:
+
+1. Diagnostic Empty Trash ran without confirmation.
+2. A move failure showed
+   `...: Не удалось открыть для вывода: Доступ запрещён(I18N_ARGUMENT_MISSING)`.
+
+Fixes:
+
+- Diagnostic Empty Trash now uses the standard KDE
+  `KMessageBox::warningContinueCancel` with an **Empty Trash** action. Cancel
+  leaves the store untouched. The confirmation is guarded by
+  `m_emptyConfirmationOpen`, so a reentrant menu/queued invocation cannot open a
+  second dialog. An open error message also blocks another destructive request.
+  Production still relies on the `DeleteOrTrashJob` `DefaultConfirmation`; no
+  second production dialog was added.
+- The marker came from `i18n("... %1").arg(value)`. KI18n sees the `%1` without
+  an argument and appends `I18N_ARGUMENT_MISSING` before `.arg()` runs. The
+  backend now uses `i18n("... %1", value)` directly for move, rollback and
+  delete errors.
+- New tests cover: confirmation required, cancel keeps items, no confirmation
+  for an already empty store, reentrant confirmation blocked, and RU/EN error
+  strings without `I18N_ARGUMENT_MISSING`.
+
+The full suite and final candidate are being rebuilt with these fixes.
+
+Manual checks for the two follow-up fixes:
+
+1. Put a fixture in the diagnostic Trash, choose **Empty Trash**. KDE's
+   confirmation must appear. Cancel: the item and Full icon remain. Confirm:
+   the store is emptied and the standard `Trash: emptied` notification appears.
+   Trigger Empty again while the confirmation is open: only one dialog.
+2. `tools/kdockw-v080-trash-fixtures lock-store --profile trash-widget-review`.
+   Drag `note.txt`: one error dialog, the message contains no
+   `I18N_ARGUMENT_MISSING`, and the file remains. Run Empty Trash, confirm:
+   one deletion error dialog, no marker, items remain.
+   `unlock-store` afterwards.
+3. Repeat step 2 with `Language=ru` and `Language=en` in the diagnostic config.
+   The same `%1` value must be substituted in both.

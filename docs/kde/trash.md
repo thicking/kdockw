@@ -62,6 +62,11 @@ message is presented outside the `KJob::result` stack. The KIO confirmation,
 `DefaultConfirmation` policy and in-process Undo record remain in
 `DeleteOrTrashJob`.
 
+Translated errors pass `%1` arguments directly to `i18n("... %1", value)`.
+Using `.arg()` after `i18n()` leaves KI18n without an argument and appends the
+technical `I18N_ARGUMENT_MISSING` marker. Move, rollback and delete failures all
+use the direct-argument form, covered by RU and EN regression tests.
+
 The success `Trash: emptied` notification is sent only when the job reports
 `KJob::NoError` and the refreshed `trashrc` state is actually empty. An error
 or cancellation never produces a success notification. The job remains
@@ -122,6 +127,10 @@ The diagnostic backend:
   any source inside the diagnostic store;
 - stores items under `<store>/files/`, keeps the store and fixture roots
   separate, and empties only the contents of `<store>/files/`;
+- asks for confirmation with the standard KDE `KMessageBox::warningContinueCancel`
+  before a diagnostic Empty Trash. Cancel leaves the store untouched; the
+  production KIO `DeleteOrTrashJob` confirmation is unchanged and is not
+  duplicated by the diagnostic dialog;
 - opens `<store>/files/` instead of `trash:/`, so Dolphin never receives the
   real Trash URL for a diagnostic operation;
 - does not read or write `trashrc`, does not call KIO trash workers, and has no
