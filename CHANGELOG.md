@@ -20,6 +20,7 @@ carried forward from the Krema-based development period.
 
 ### Improved
 
+- Automatic update checks now continue while the dock is running, run about every three hours after a successful check, resume after sleep, retry a temporary network failure after 15 minutes, and respect GitHub's rate-limit delays. A successful manual check also restarts the schedule, and the same release is never announced twice.
 - Curved Downloads Stack now places complete icon-and-label entries on one smooth radial arc. Icons and labels rotate progressively together around the icon center; Straight is perfectly level, Cards keeps a gentler orientation, and the whole composition is fitted to the available screen. Rotated names use high-quality Qt text rendering for crisp English and Russian labels.
 
 ### Fixed

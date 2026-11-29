@@ -76,7 +76,8 @@ Verified API documentation from actual KDE headers (`/usr/include/`).
 |----------|-------------|
 | [accessibility-guide.md](accessibility-guide.md) | KDE/Qt accessibility best practices — QML Accessible API, AT-SPI2, keyboard navigation |
 | [accessibility-audit.md](accessibility-audit.md) | KDockW accessibility audit baseline and implementation tracking |
-| [release-update-checker.md](release-update-checker.md) | Qt Network, ETag caching, stable release validation, and KNotifications integration |
+| [release-update-checker.md](release-update-checker.md) | Qt Network, ETag caching, stable release validation, three-hour scheduling, rate limits, resume handling, and KNotifications integration |
+| [diagnostic-launcher.md](diagnostic-launcher.md) | Diagnostic profile launcher, shared session lifecycle, backup rotation, crash recovery, and launcher regression tests |
 
 ### Settings Window
 

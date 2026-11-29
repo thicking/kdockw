@@ -2,10 +2,43 @@
 
 KDockW checks the public GitHub Releases API asynchronously through Qt Network.
 The singleton is owned by `Application`, so dock surfaces and the independent
-settings QML engine share one request and one result. The checker starts at
-most once at application startup and persists its automatic-attempt timestamp;
-manual checks bypass that 24-hour interval but never duplicate an in-flight
-request.
+settings QML engine share one request and one result.
+
+## Automatic schedule
+
+Automatic checks use one single-shot `QTimer`; there is no network polling.
+The next deadline is computed from persisted UTC timestamps:
+
+- The three-hour interval starts at `LastSuccessfulUpdateCheck`.
+- With no successful history, a check runs at startup.
+- A successful check restarts the three-hour interval.
+- A failed attempt is retried after 15 minutes, but never before the remaining
+  three-hour interval and never before a GitHub rate-limit deadline.
+- The later of the local retry deadline and the server deadline wins.
+- A successful manual check also updates `LastSuccessfulUpdateCheck` and
+  restarts the automatic interval.
+- Disabling automatic checks stops the timer; enabling them re-evaluates the
+  schedule immediately.
+
+A restart never grants a fresh interval because the success timestamp is read
+from `kdockwrc`. `LastAutomaticUpdateAttempt` is written for every check attempt
+(automatic or manual) and is kept for diagnostics and the persisted 15-minute
+backoff. It is not the source of the three-hour interval.
+
+The timer is bounded to one hour so a wall-clock jump is noticed without a
+request loop. Timestamps in the future, or server deadlines further than seven
+days ahead, are treated as recoverable clock skew rather than an indefinite
+block. In that case at most one check runs, after which normal scheduling
+resumes.
+
+## Wake and resume
+
+The checker subscribes to the system D-Bus signal
+`org.freedesktop.login1.Manager.PrepareForSleep(bool)` and re-evaluates the
+schedule on wake (`false`). A due check runs once; a check that is not due waits
+for the remaining time. Missed intervals are not queued, and an in-flight
+request is never duplicated. If logind or the system bus is unavailable, the
+timer and the startup evaluation remain the fallback.
 
 ## HTTP and cache rules
 
@@ -15,36 +48,54 @@ request.
 - Qt's transfer timeout is 15 seconds. The decoded response is capped at
   1 MiB, and only HTTP 200 or a cache-backed HTTP 304 is considered successful.
 - Requests include `If-None-Match` when a GitHub ETag is stored. A 304 reuses
-  the previously validated release result.
+  the previously validated release result and refreshes the successful-check
+  timestamp.
+- A temporary network or API error leaves the cached release, ETag and
+  successful-check timestamp intact.
 - Redirects are limited to the same origin. The API response's `html_url` is
   accepted only when it exactly matches the canonical KDockW release URL for
   its `kdockw-vX.Y.Z` tag.
-- HTTP 403/429 responses honor `Retry-After` or `X-RateLimit-Reset`; absent a
-  usable header, manual retries are held for one hour. Failures never advance
-  the successful-check timestamp.
 
-The local HTTP endpoint accepted by the C++ constructor exists for tests only;
-it is restricted to loopback. Automated tests do not contact GitHub.
+## Rate limits
+
+HTTP 429 is always a rate limit. HTTP 403 is treated as one only when GitHub
+signals it with `Retry-After`, `X-RateLimit-Remaining: 0`, a future
+`X-RateLimit-Reset`, or a rate-limit/abuse-detection message. An ordinary 403 is
+a failure, not a server deadline.
+
+`Retry-After` accepts both delta-seconds and an HTTP-date. The parser also reads
+`X-RateLimit-Reset` and keeps the later usable deadline. Without usable headers,
+the existing one-hour fallback applies. `X-RateLimit-Remaining: 0` on an
+otherwise successful response also stores the reset deadline.
+
+The deadline is persisted in `ReleaseApiRetryAfter`, so restarting the dock does
+not bypass it. Automatic checks wait for it. Manual checks are also refused
+while it is active, and Settings shows the reason and the earliest retry time
+instead of silently doing nothing.
 
 ## Release and version selection
 
 Only non-draft, non-prerelease tags matching `kdockw-vX.Y.Z` are candidates.
 Krema tags and malformed or unrelated tag names are ignored. Components are
-compared numerically, not lexicographically. Installed `X.Y.Z-dev` versions
-are treated as prereleases below the corresponding stable `X.Y.Z`, so the
-matching stable release is offered. Equal or older versions are not announced.
+compared numerically, not lexicographically. Installed `X.Y.Z-dev` versions are
+treated as prereleases below the corresponding stable `X.Y.Z`, so the matching
+stable release is offered. Equal or older versions are not announced.
 
 ## KDE notifications
 
-Notifications use KF6 KNotifications. The `kdockw.notifyrc` file
-defines the low-urgency popup event and is installed under
-`knotifications6/` using ECM's `${KDE_INSTALL_KNOTIFYRCDIR}`. The notification
-action opens only the canonical release URL. KDockW does not change Plasma's
-Do Not Disturb setting.
+Notifications use KF6 KNotifications. The `kdockw.notifyrc` file defines the
+low-urgency popup event and is installed under `knotifications6/` using ECM's
+`${KDE_INSTALL_KNOTIFYRCDIR}`. The notification action opens only the canonical
+release URL. KDockW does not change Plasma's Do Not Disturb setting.
+
+`LastNotifiedReleaseVersion` deduplicates announcements across successful 200
+responses, 304 responses, restarts, wake-ups and temporary API errors. A truly
+newer stable release produces one new notification.
 
 The UI preferences, latest validated release, ETag, successful check time,
-automatic attempt time, notification deduplication version, and rate-limit
-backoff use the existing KConfigXT `General` group in `kdockwrc`.
+attempt time, notification deduplication version, and rate-limit backoff use
+the existing KConfigXT `General` group in `kdockwrc`. No new user-visible
+interval setting was added.
 
 ## Manual KDE notification test
 
@@ -62,21 +113,20 @@ KService desktop entry with the exact diagnostic executable and KWin Wayland
 interfaces, then verifies that KService resolves it. It does not pass
 `--desktopfile`, so KDockW keeps its runtime Desktop ID `com.thicking.kdockw`.
 The candidate runs directly as a child process; it does not create a systemd
-unit. Its two fixtures are stable releases
-`kdockw-v0.3.1` and `kdockw-v0.3.2`; requests select one through a diagnostic
-header. The application uses a separate
-`diagnostics/update-checker-notification-e2e/kdockwrc`
-file for all settings and checker state, including ETag and notification
-deduplication. It does not redirect `XDG_CONFIG_HOME` or `XDG_DATA_HOME`, and
-does not change the user's `kdockwrc`. The launcher takes session and XDG
-paths from the active `plasmashell` process, using the user systemd manager as
-fallback; it never requires terminal XDG values to match. KService indexing
-and verification use that resolved session environment. The launcher adds one
-diagnostic data directory to the candidate process's `XDG_DATA_DIRS` so
-KNotifications can load the test `kdockw.notifyrc`; the shell and Plasma
-manager environments are not modified. Immediately after spawn, it verifies
-the diagnostic executable and an allowlist of session/mock variables through
-`/proc/<pid>` without printing their values.
+unit. Its two fixtures are stable releases `kdockw-v0.3.1` and `kdockw-v0.3.2`;
+requests select one through a diagnostic header. The application uses a
+separate `diagnostics/update-checker-notification-e2e/kdockwrc` file for all
+settings and checker state, including ETag and notification deduplication. It
+does not redirect `XDG_CONFIG_HOME` or `XDG_DATA_HOME`, and does not change the
+user's `kdockwrc`.
+
+The launcher takes session and XDG paths from the active `plasmashell` process,
+using the user systemd manager as fallback; it never requires terminal XDG
+values to match. Immediately after spawn, it verifies the diagnostic executable
+and an allowlist of session/mock variables through `/proc/<pid>`. Because
+`/proc/<pid>/environ` can be briefly empty while `exec` installs the new address
+space, verification waits for a stable, fully populated observation with a
+bounded timeout. It still fails on a persistent mismatch.
 
 In mock mode, the notification action is still a real KF6 KNotifications
 action, but opening the release is intercepted after canonical URL validation
@@ -95,3 +145,11 @@ python3 tools/kdockw-update-checker-manual-test.py --reset-state
 The reset option removes only this test's own config and action log. Exit the
 candidate with Ctrl+C in the launching terminal. The next run without
 `--reset-state` preserves the diagnostic deduplication history.
+
+For a reproducible schedule without waiting three hours, the diagnostic build
+and the unit tests use the loopback Releases API and controlled timestamps. The
+`update-checker-review` profile runs a 60-second interval and 15-second retry;
+those environment values are compiled into diagnostic builds only, require the
+loopback mock as well, and are logged by the checker. Production builds ignore
+them and always use three hours and 15 minutes. No hidden short-interval
+production setting exists.
