@@ -133,7 +133,15 @@ std::optional<QDateTime> parseServerRetryDeadline(QNetworkReply *reply, const QD
     if (isSeconds) {
         consider(now.addSecs(seconds));
     } else if (!retryAfter.isEmpty()) {
-        consider(QDateTime::fromString(QString::fromLatin1(retryAfter), Qt::RFC2822Date).toUTC());
+        // HTTP-date uses the IMF-fixdate form with a literal "GMT" zone.
+        // Qt's RFC 2822 parser expects a numeric zone, so normalize only that
+        // suffix before parsing.
+        QString retryDate = QString::fromLatin1(retryAfter);
+        if (retryDate.endsWith(QLatin1String(" GMT"), Qt::CaseInsensitive)) {
+            retryDate.chop(4);
+            retryDate += QLatin1String(" +0000");
+        }
+        consider(QDateTime::fromString(retryDate, Qt::RFC2822Date).toUTC());
     }
 
     bool resetOk = false;

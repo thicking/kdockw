@@ -693,7 +693,10 @@ TEST_CASE("Rate-limit 403 and Retry-After dates are persisted", "[updates][sched
         TemporarySettings config;
         LocalApi api;
         api.responseFactory = [](const QByteArray &, int) {
-            const QByteArray date = QDateTime::currentDateTimeUtc().addSecs(90).toString(Qt::RFC2822Date).toLatin1();
+            const QByteArray date = QDateTime::currentDateTimeUtc()
+                                        .addSecs(90)
+                                        .toString(QStringLiteral("ddd, dd MMM yyyy HH:mm:ss 'GMT'"))
+                                        .toLatin1();
             return LocalApi::httpResponse(429, QByteArrayLiteral("{}"), {{QByteArrayLiteral("Retry-After"), date}});
         };
         kdockw::ReleaseUpdateChecker checker(&config.settings, QStringLiteral("0.3.0"), api.url());
