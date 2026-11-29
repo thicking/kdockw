@@ -281,11 +281,13 @@ notification was seen, and neither diagnostic button produced one.
   check of the same `0.8.2`.
 - The corrected diagnostic schedule logged `59994 ms` and performed checks at
   60-second intervals.
-- Final owner-ready state: profile `update-checker-review`, scenario `success`,
-  `LastNotifiedReleaseVersion=0.8.1`; `0.8.2` is not marked as shown, so changing
-  the scenario to `next` produces the next notification and action test.
-- Final HEAD: `19d2eb23e22958eaa33849bcfc3f5969c2879e00`.
-  Candidate GNU Build ID: `e0f27deef0bf166d1baae33ca5d1c26de75bd8a0`.
+- Final owner-ready state: profile `update-checker-review`, scenario
+  `rate-limit`; `LastNotifiedReleaseVersion=0.8.1`, so `0.8.2` remains unmarked.
+  The rate-limit detail is populated with the full next allowed time; changing
+  the scenario to `success` or `next` resumes normal checks.
+- Final HEAD: the current branch HEAD; the implementation/verification commits
+  are listed below. Candidate GNU Build ID:
+  `e0f27deef0bf166d1baae33ca5d1c26de75bd8a0`.
 
 ## Diagnostic environment isolation follow-up — 2026-11-29
 
@@ -405,6 +407,7 @@ Production config SHA-256 remained unchanged:
 - `41a52fa` — `fix(update): make diagnostic notifications reproducible`
 - `89626b2` — `fix(tools): restore production environment for launched apps`
 - `6897aeb` — `fix(settings): wrap the rate-limit status message`
+- `70022f7` — `docs: record diagnostic environment and rate-limit fixes`
 - `6dd8b82` — `fix(update): honor diagnostic version selection`
 - `19d2eb2` — `i18n(update): localize dynamic mock release buttons`
 - final docs/QA commit — `docs: record final update checker verification`
