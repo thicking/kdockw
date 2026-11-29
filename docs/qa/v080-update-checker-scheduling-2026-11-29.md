@@ -833,7 +833,9 @@ tools/kdockw-v080-dev-start --profile update-checker-review --fresh-update-state
 2. Start Dolphin, the browser and one Flatpak application from the dock.
    Check the same environment in each child process.
 3. Open a file and a folder from the Downloads Stack. The file must open in
-   the default application, not execute. The folder must open in Dolphin.
+   the default application, not execute. The folder must open in Dolphin. The
+   final update-checker candidate uses the normal Downloads folder; the safe
+   fixture is exercised by the `downloads-stack-review` profile in step 8.
 4. Check startup feedback, window focus and task grouping for pinned apps,
    new instances and middle-click.
 5. Set the scenario to `next` and wait for the next check (or press “Check for
