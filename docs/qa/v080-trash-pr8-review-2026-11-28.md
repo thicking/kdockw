@@ -943,3 +943,31 @@ Manual checks for the two follow-up fixes:
    `unlock-store` afterwards.
 3. Repeat step 2 with `Language=ru` and `Language=en` in the diagnostic config.
    The same `%1` value must be substituted in both.
+
+## Official PR acceptance and v0.8.0 integration — 2026-11-29
+
+- Original PR: <https://github.com/thicking/kdockw/pull/8>
+- GitHub status: **MERGED**
+- Author: `svan71`
+- Original head: `f3432a54371aa95cfde45b569168381a3a4a9a84`
+- Integration target: `v080/trash-integration`, created from `origin/main`
+  `e33f7ca8ef7da693566aa218c61166eb81cac9a6` and published.
+- PR base was changed from `main` to `v080/trash-integration`; head, diff,
+  mergeability, author and green CI were re-checked before merge.
+- Merge strategy: **Create a merge commit** (no squash, no rebase).
+- GitHub merge commit:
+  `0627f260101c7760e1b2142586e212b2e18989fb`.
+- Merge commit parents: `e33f7ca8...` and `f3432a543...`.
+- Local merge of that official merge commit into
+  `integration/v080-trash-hardening`: `b04031a`.
+- The resulting tree is byte-for-byte the accepted integration tree
+  (`git diff 6442eaa` is empty for tracked functional files).
+- Ancestry verified for `f3432a5`, `0627f26`, `edc2fbe`, `6442eaa` and
+  `7eb16f9`.
+- `svan71` authorship and the original commit are preserved.
+- Issue #6 remains open because the PR targeted a non-default integration
+  branch; it is tied to the v0.8.0 release, not closed manually.
+- Post-merge tests: Production **307/307**, Diagnostic **314 registered,
+  313 passed, 1 skipped, 0 failed**, live Wayland PASS.
+- Main v0.8.0 branch was not published; the local integration into
+  `feat/v0.8.0-adaptive-dock-sizing` is recorded separately.
