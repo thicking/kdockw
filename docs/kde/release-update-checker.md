@@ -128,9 +128,19 @@ and an allowlist of session/mock variables through `/proc/<pid>`. Because
 space, verification waits for a stable, fully populated observation with a
 bounded timeout. It still fails on a persistent mismatch.
 
+Diagnostic mock versions are computed from the installed candidate rather
+than hard-coded: `0.8.0-dev` produces `0.8.1` and `0.8.2`. The `next` mock
+scenario serves the second version, so a notification and its action can be
+exercised again without weakening production version comparison or
+deduplication.
+
 In mock mode, the notification action is still a real KF6 KNotifications
 action, but opening the release is intercepted after canonical URL validation
-and appended to `opened-release-urls.log`. No browser is started. The launcher
+and appended to `opened-release-urls.log`. No browser is started. The
+`update-checker-review` launcher installs the staged `kdockw.notifyrc` and
+`com.thicking.kdockw.desktop` into the isolated `XDG_DATA_HOME` and adds the
+staged `share` directory to `XDG_DATA_DIRS`, so the event catalog and desktop
+identity do not depend on the installed stable version. The launcher
 refuses to run if another `kdockw` process exists. Do not run the test against
 a currently running dock; close it manually first, then run:
 

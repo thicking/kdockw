@@ -169,7 +169,7 @@ stopped for the switch.
 
 The main v0.8.0 candidate was started as profile `update-checker-review` with
 `--fresh-update-state`, GNU Build ID
-`5bfcc65b386d4cec16c2e2aff3c1f57b9f2962dc`. Source, stage and running executable
+`244c1a16fb841ae91851e63a2314457f4325d94a`. Source, stage and running executable
 Build IDs matched; the running executable was byte-identical to the stage. The mock listened only on loopback and the shortened diagnostic
 schedule (60 s interval, 15 s retry) was logged.
 
@@ -203,15 +203,78 @@ Observed:
 - The scenario sequence above ran on an intermediate build from the feature
   commits. Commit `8985eb1` added diagnostic-environment cleanup and `4b01ebc`
   fixed HTTP-date `Retry-After` parsing. The final candidate was rebuilt as
-  `5bfcc65b386d4cec16c2e2aff3c1f57b9f2962dc`, restarted with
+  `244c1a16fb841ae91851e63a2314457f4325d94a`, restarted with
   `--fresh-update-state`, and its startup check repeated successfully.
 - The literal `GMT` HTTP-date form is covered by a C++ regression test; a
   standalone Qt check confirmed the normalized form parses to the expected UTC
   instant.
 - The final candidate is running profile `update-checker-review`, scenario
   `success`, GNU Build ID
-  `5bfcc65b386d4cec16c2e2aff3c1f57b9f2962dc`; production configuration remains
+  `244c1a16fb841ae91851e63a2314457f4325d94a`; production configuration remains
   `967e381669bc67e6ef89dc7830f1b7870594f7de574a448e637b271ca6258e54`.
+
+## Diagnostic notification follow-up — 2026-11-29
+
+The owner reported that Settings showed the three-hour interval and a
+successful `0.8.1` check with `LastNotifiedReleaseVersion=0.8.1`, but no KDE
+notification was seen, and neither diagnostic button produced one.
+
+### Findings
+
+- The notification path itself was working. The candidate log contains
+  `Notify` records for KDockW from earlier starts, and a standalone
+  `KNotification` probe with event `release-update` produced a real Plasma
+  notification and a `org.freedesktop.Notifications.Notify` call.
+- The diagnostic buttons were not capable of producing a new notification:
+  they selected `0.3.1`/`0.3.2`, while the scenario mock ignored the selector
+  and always returned `0.8.1`. Once `LastNotifiedReleaseVersion` was `0.8.1`,
+  deduplication correctly suppressed another notification.
+- The isolated profile's `XDG_DATA_HOME` did not contain `knotifications6` or
+  the `com.thicking.kdockw` desktop entry. The event happened to resolve from
+  `/usr/share`, but the diagnostic run depended on the stable installation and
+  was not fully isolated.
+- A regression from `8985eb1` cleared `KDOCKW_DIAGNOSTIC_UPDATE_*` before
+  `ReleaseUpdateChecker` read them. The diagnostic profile therefore fell back
+  to a three-hour interval: the candidate log showed a `3600000 ms` timer
+  instead of 60 seconds. The values are now cached before the environment is
+  cleared; the corrected log shows `59994 ms`.
+- The exact reason the owner did not see the earlier startup popup cannot be
+  established from the available history. The notification server did receive
+  a KDockW notification; the reproducible defect was the stale diagnostic
+  version/selector and the schedule regression, not a missing KNotification
+  implementation.
+
+### Fixes
+
+- Diagnostic versions are computed from the installed candidate:
+  `0.8.0-dev` → first `0.8.1`, next `0.8.2`; `up-to-date` uses `0.7.0`.
+- The UI labels and object names use the computed first/next versions.
+- The mock server has a `next` scenario for the second computed version.
+- The review profile copies staged `knotifications6/kdockw.notifyrc` and
+  `applications/com.thicking.kdockw.desktop` into the isolated runtime data
+  home, prepends the staged `share` directory to `XDG_DATA_DIRS`, and enables
+  `kf.notifications.debug`.
+- Diagnostic interval/retry values are cached in `applicationconfig.h` before
+  `clearDiagnosticLaunchEnvironment()` and consumed by the checker.
+
+### Reproduced evidence
+
+- `0.8.1` D-Bus `Notify`: `.agent-work/logs/update-checker-scheduling/notify-0.8.1-dbus.log`
+  (summary «Доступна новая версия KDockW 0.8.1», actions `default` /
+  «Открыть выпуск», hints `desktop-entry=com.thicking.kdockw`,
+  `x-kde-eventId=release-update`).
+- `0.8.2` D-Bus `Notify`: `notify-0.8.2-dbus.log`.
+- Actual visible Plasma notification for `0.8.2`:
+  `notify-0.8.2-visible.png` and `notify-0.8.2-visible-crop.png`; the capture
+  loop and contact sheet are under `notify-0.8.2-frames/`.
+- Action: invoking notification id 64 with
+  `org.kde.NotificationManager.InvokeAction 64 default` wrote
+  `https://github.com/thicking/kdockw/releases/tag/kdockw-v0.8.2` to the
+  diagnostic release-action log.
+- No repeat: the KDockW `Notify` count stayed at 12 across a later automatic
+  check of the same `0.8.2`.
+- The corrected diagnostic schedule logged `59994 ms` and performed checks at
+  60-second intervals.
 
 ## Commits
 
@@ -221,6 +284,7 @@ Observed:
 - `2c96bd3` — `docs: document update checker scheduling and launcher reliability`
 - `8985eb1` — `fix(update): clear diagnostic schedule overrides`
 - `4b01ebc` — `fix(update): parse GMT Retry-After dates`
+- `41a52fa` — `fix(update): make diagnostic notifications reproducible`
 - final docs/QA commit — `docs: record final update checker verification`
 
 ## Flaky-test evidence
@@ -240,8 +304,8 @@ Assertions and the failure contract were not weakened.
 | --- | --- | --- |
 | Production Release build | PASS | `build-prod-final3.log` |
 | Diagnostic Release build and install | PASS | `build-diag-final3.log` |
-| Production CTest | **285/285 passed** | `ctest-prod-final3.log` |
-| Diagnostic CTest | **289/289 passed** | `ctest-diag-final3.log` |
+| Production CTest | **286/286 passed** | `ctest-prod-notify.log` |
+| Diagnostic CTest | **290/290 passed** | `ctest-diag-notify.log` |
 | Update-checker unit tests, diagnostic | 150 assertions / 26 cases pass | terminal run |
 | Update-checker unit tests, production | 138 assertions / 26 cases pass | terminal run |
 | Launcher Python suite | 18/18 pass | `launcher-group-3.log` |
@@ -255,7 +319,7 @@ Assertions and the failure contract were not weakened.
 | Obsidian schema lint | 0 violations | tool result |
 | `clang-format` | **NOT VERIFIED** — executable unavailable | — |
 
-The final full-suite counts are 285/285 Production and 289/289 Diagnostic,
+The final full-suite counts are 286/286 Production and 290/290 Diagnostic,
 against the pre-change baseline of 274/274 and 278/278. The increase is the new
 update-checker scheduling cases, the launcher reliability test and the
 diagnostic-only cases.
@@ -263,10 +327,12 @@ diagnostic-only cases.
 ## Final candidate
 
 - Version: `0.8.0-dev`
-- GNU Build ID: `5bfcc65b386d4cec16c2e2aff3c1f57b9f2962dc`
+- GNU Build ID: `244c1a16fb841ae91851e63a2314457f4325d94a`
 - Source/stage Build IDs match; stage and running executable are byte-identical.
 - Profile: `update-checker-review`
 - Scenario: `success`, loopback mock only
+- Final notification state: `LastNotifiedReleaseVersion=0.8.1`, so `0.8.2`
+  remains unannounced for the owner's manual check
 - Service: `kdockw-v080-diagnostic-release.service` active
 - Mock service active; production config SHA-256
   `967e381669bc67e6ef89dc7830f1b7870594f7de574a448e637b271ca6258e54`

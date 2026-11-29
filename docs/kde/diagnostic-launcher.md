@@ -84,7 +84,16 @@ over a newer one.
 request reaches GitHub) and runs a compact diagnostic schedule of 60 seconds
 between successful checks and 15 seconds for a transient retry. The candidate
 logs the shortened schedule; production builds ignore both environment
-variables and still use three hours and 15 minutes.
+variables and still use three hours and 15 minutes. Mock versions are computed
+from the candidate version, not hard-coded: `0.8.0` produces `0.8.1` and
+`0.8.2`, and `up-to-date` uses `0.7.0`.
+
+The launcher copies the staged `kdockw.notifyrc` and
+`com.thicking.kdockw.desktop` into the isolated runtime `XDG_DATA_HOME` and
+prepends the staged `share` directory to `XDG_DATA_DIRS`. The KNotification
+event ID is `release-update`; the Desktop Entry identity is
+`com.thicking.kdockw`. The profile also enables `kf.notifications.debug` so the
+actual `Calling notify on "Popup"` path is recorded in the candidate log.
 
 The scenario file
 `diagnostics/v080-dev/profiles/update-checker-review/scenario` is read for every
@@ -92,10 +101,11 @@ mock request:
 
 | Value | Mock response |
 | --- | --- |
-| `success` | Stable release `0.8.1` (newer than the `0.8.0-dev` candidate) |
-| `up-to-date` | Stable release `0.8.0`, equal to the candidate core |
-| `etag` | Serves `0.8.1`, then `304 Not Modified` after the ETag is cached |
-| `temporary-error` | First request `503`, later requests `0.8.1` (recovery) |
+| `success` | First computed release (for `0.8.0-dev`: `0.8.1`) |
+| `next` | Second computed release (for `0.8.0-dev`: `0.8.2`) |
+| `up-to-date` | Previous release (`0.7.0` for a `0.8.0-dev` candidate) |
+| `etag` | Serves the first computed release, then `304 Not Modified` after the ETag is cached |
+| `temporary-error` | First request `503`, later requests the first computed release (recovery) |
 | `network-error` | Every request `503` |
 | `rate-limit` | `429` with `Retry-After: 60` and `X-RateLimit-Reset` |
 | `invalid-json` | HTTP 200 with malformed JSON |
@@ -108,10 +118,20 @@ tools/kdockw-v080-dev-start --profile update-checker-review --fresh-update-state
 ```
 
 Edit the scenario file while the candidate runs. `success` and `etag` exercise
-the automatic timer; `rate-limit` shows the localized manual-check reason and
-the delayed automatic retry; `temporary-error` exercises the 15-second
-diagnostic retry and recovery. The release-action log is
+the automatic timer; `next` produces a second newer release and a second
+notification; `rate-limit` shows the localized manual-check reason and the
+delayed automatic retry; `temporary-error` exercises the 15-second diagnostic
+retry and recovery. The release-action log is
 `diagnostics/v080-dev/profiles/update-checker-review/opened-release-urls.log`.
+To exercise the notification action without a pointer, ask the Plasma
+notification server to invoke the recorded notification ID:
+
+```sh
+qdbus6 org.freedesktop.Notifications /org/freedesktop/Notifications \
+  org.kde.NotificationManager.InvokeAction <notification-id> default
+```
+
+The diagnostic log then records the canonical release URL.
 
 ## Failure recovery
 
