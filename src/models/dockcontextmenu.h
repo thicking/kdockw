@@ -25,6 +25,7 @@ struct ContextMenuAction
     QIcon icon;
     bool separator = false;
     std::function<void()> trigger;
+    bool enabled = true;
 };
 
 struct ContextMenuWindowAction
@@ -78,6 +79,16 @@ public:
     /// Show the native context menu for the task at @p index.
     Q_INVOKABLE void showForTask(int index);
     Q_INVOKABLE void showForDock();
+    /// Show the Trash widget menu: Open, Empty Trash, then the dock commands.
+    Q_INVOKABLE void showForTrash();
+
+    /// Emit the same dock commands for an in-scene QML menu. The Overflow
+    /// Stack uses these because a native QMenu can be hidden below its Wayland
+    /// surface.
+    Q_INVOKABLE void requestManageWidgets();
+    Q_INVOKABLE void requestSettings();
+    Q_INVOKABLE void requestAbout();
+    Q_INVOKABLE void requestQuit();
 
     [[nodiscard]] bool isOpen() const;
 

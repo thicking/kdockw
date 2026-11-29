@@ -300,13 +300,14 @@ TEST_CASE("Application Launcher and compact media participate in dock magnificat
     const auto spacer = kdockw::DockEntry::spacer(kdockw::DockWidgetSlot::Center, 32);
     const auto launcher = kdockw::DockEntry::applicationLauncher(kdockw::DockWidgetSlot::End);
     const auto media = kdockw::DockEntry::mediaPlayer(kdockw::DockWidgetSlot::End);
-    entries.setEntries({separator, spacer, launcher, media});
+    const auto trash = kdockw::DockEntry::trash(kdockw::DockWidgetSlot::End);
+    entries.setEntries({separator, spacer, launcher, media, trash});
 
     kdockw::DockPresentationModel model(&tasks, &entries);
     model.setMediaPlayerAvailable(true);
-    QTRY_COMPARE_WITH_TIMEOUT(model.rowCount(), 4, 2000);
+    QTRY_COMPARE_WITH_TIMEOUT(model.rowCount(), 5, 2000);
     const QVariantList specs = model.zoomLayoutSpecs(48);
-    REQUIRE(specs.size() == 4);
+    REQUIRE(specs.size() == 5);
     for (int row = 0; row < model.rowCount(); ++row) {
         const auto kind = model.data(model.index(row, 0), kdockw::DockPresentationModel::WidgetKindRole).toString();
         const auto spec = specs.at(row).toMap();
@@ -315,11 +316,26 @@ TEST_CASE("Application Launcher and compact media participate in dock magnificat
         CHECK(spec.value(QStringLiteral("size")).toDouble() == expectedSize);
         const bool expectedScalesWithIcon = kind == QLatin1String("separator")
             || kind == QLatin1String("applicationLauncher")
-            || kind == QLatin1String("mediaPlayer");
+            || kind == QLatin1String("mediaPlayer")
+            || kind == QLatin1String("trash");
         CHECK(spec.value(QStringLiteral("scalesWithIcon")).toBool() == expectedScalesWithIcon);
         CHECK(spec.value(QStringLiteral("canMagnify")).toBool()
-              == (kind == QLatin1String("applicationLauncher")
-                  || kind == QLatin1String("mediaPlayer")));
+              == (kind == QLatin1String("applicationLauncher") || kind == QLatin1String("mediaPlayer") || kind == QLatin1String("trash")));
+    }
+    const QVariantList allSpecs = model.allZoomLayoutSpecs(48);
+    REQUIRE(allSpecs.size() == 5);
+    for (int row = 0; row < model.rowCount(); ++row) {
+        const auto kind = model.data(model.index(row, 0), kdockw::DockPresentationModel::WidgetKindRole).toString();
+        const auto visibleSpec = specs.at(row).toMap();
+        const auto fullSpec = allSpecs.at(row).toMap();
+        CHECK(fullSpec.value(QStringLiteral("size")).toDouble()
+              == visibleSpec.value(QStringLiteral("size")).toDouble());
+        CHECK(fullSpec.value(QStringLiteral("canMagnify")).toBool()
+              == visibleSpec.value(QStringLiteral("canMagnify")).toBool());
+        if (kind == QLatin1String("trash")) {
+            CHECK(fullSpec.value(QStringLiteral("canMagnify")).toBool());
+            CHECK(fullSpec.value(QStringLiteral("scalesWithIcon")).toBool());
+        }
     }
     model.setMediaPlayerDisplayMode(1);
     CHECK_FALSE(model.zoomLayoutSpecs(48).at(3).toMap().value(QStringLiteral("canMagnify")).toBool());
@@ -402,25 +418,42 @@ TEST_CASE("Overflow rows skip decoration and preserve mixed interactive entries"
     const auto spacer = kdockw::DockEntry::spacer(kdockw::DockWidgetSlot::Center, 32);
     const auto launcher = kdockw::DockEntry::applicationLauncher(kdockw::DockWidgetSlot::End);
     const auto media = kdockw::DockEntry::mediaPlayer(kdockw::DockWidgetSlot::End);
-    entries.setEntries({separator, spacer, launcher, media});
+    const auto trash = kdockw::DockEntry::trash(kdockw::DockWidgetSlot::End);
+    entries.setEntries({separator, spacer, launcher, media, trash});
     kdockw::DockPresentationModel model(&tasks, &entries);
     model.setMediaPlayerAvailable(true);
-    QTRY_VERIFY_WITH_TIMEOUT(model.rowCount() >= 7, 2000);
+    QTRY_VERIFY_WITH_TIMEOUT(model.rowCount() >= 8, 2000);
 
     model.setVisibleLayout(0, true);
     auto *overflow = qobject_cast<kdockw::DockOverflowRowsModel *>(model.overflowRows());
     REQUIRE(overflow);
-    CHECK(overflow->rowCount() == 5); // 3 tasks + launcher + media
+    CHECK(overflow->rowCount() == 6); // 3 tasks + launcher + media + Trash
     QSet<QString> kinds;
+    int trashRows = 0;
     for (int row = 0; row < overflow->rowCount(); ++row) {
         const QVariantMap data = overflow->rowData(row);
         kinds.insert(data.value(QStringLiteral("entryType")).toString()
                      + QLatin1Char('/') + data.value(QStringLiteral("widgetKind")).toString());
+        if (data.value(QStringLiteral("widgetKind")).toString() == QLatin1String("trash")) {
+            ++trashRows;
+            CHECK(data.value(QStringLiteral("entryId")).toString() == trash.id);
+        }
     }
+    CHECK(trashRows == 1);
     CHECK_FALSE(kinds.contains(QStringLiteral("builtInWidget/separator")));
     CHECK_FALSE(kinds.contains(QStringLiteral("builtInWidget/spacer")));
     CHECK(kinds.contains(QStringLiteral("builtInWidget/applicationLauncher")));
     CHECK(kinds.contains(QStringLiteral("builtInWidget/mediaPlayer")));
+    CHECK(kinds.contains(QStringLiteral("builtInWidget/trash")));
+
+    // The overflow is a view only: restoring the full row keeps the same
+    // stable entry identity and never duplicates the widget.
+    model.setVisibleLayout(model.rowCount(), false);
+    CHECK_FALSE(model.overflowActive());
+    CHECK(overflow->rowCount() == 0);
+    const int trashIndex = model.dockIndexForEntryId(trash.id);
+    REQUIRE(trashIndex >= 0);
+    CHECK(model.entryIdForDockIndex(trashIndex) == trash.id);
 }
 
 TEST_CASE("Dock presentation follows TaskManager order when pinned and running zones are combined", "[dock-presentation][taskmanager-regression]")

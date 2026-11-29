@@ -13,6 +13,11 @@ QtObject {
     function callsTo(name) { return calls.filter(c => c.name === name) }
     function showForTask(i) { _record("showForTask", arguments) }
     function showForDock() { _record("showForDock", arguments) }
+    function showForTrash() { _record("showForTrash", arguments) }
+    function requestManageWidgets() { _record("requestManageWidgets", arguments); manageWidgetsRequested() }
+    function requestSettings() { _record("requestSettings", arguments) }
+    function requestAbout() { _record("requestAbout", arguments) }
+    function requestQuit() { _record("requestQuit", arguments) }
     function triggerManageWidgets() { manageWidgetsRequested() }
     // Production: true while the native menu is open. Tests set it directly.
     property bool open: false

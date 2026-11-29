@@ -34,6 +34,7 @@ Item {
             : model.widgetKind === "applicationLauncher" ? i18n("Application Launcher")
             : model.widgetKind === "mediaPlayer" ? i18n("Media Player")
             : model.widgetKind === "downloadsStack" ? i18n("Downloads")
+            : model.widgetKind === "trash" ? i18n("Trash")
             : i18n("Separator")) : display || ""
     readonly property bool isFolderStack: model.entryType === "folderStack"
     readonly property bool isOverflowStack: model.entryType === "overflowStack"
@@ -41,6 +42,8 @@ Item {
     readonly property bool isApplicationLauncher: isBuiltInWidget && model.widgetKind === "applicationLauncher"
     readonly property bool isMediaPlayer: isBuiltInWidget && model.widgetKind === "mediaPlayer"
     readonly property bool isDownloadsStack: isBuiltInWidget && model.widgetKind === "downloadsStack"
+    readonly property bool isTrash: isBuiltInWidget && model.widgetKind === "trash"
+    readonly property string trashIconName: DockModel.trashState.empty ? "user-trash" : "user-trash-full"
     readonly property bool usesDefaultLauncherIcon: isApplicationLauncher && !(model.iconIsCustom ?? false)
     readonly property string defaultLauncherIconName: {
         switch (DockModel.applicationLauncherState.style) {
@@ -55,6 +58,7 @@ Item {
     readonly property string iconName: isOverflowStack ? ""
         : isFolderStack ? (model.iconName || "folder")
         : isApplicationLauncher ? (usesDefaultLauncherIcon ? defaultLauncherIconName : (model.iconName || defaultLauncherIconName))
+        : isTrash ? trashIconName
         : isBuiltInWidget ? "" : DockModel.iconName(taskIndex)
     readonly property color launcherIconSurface: DockView.backgroundColor.a > 0
         ? BadgeTextColor.composite(DockView.backgroundColor, Kirigami.Theme.backgroundColor)
@@ -139,6 +143,7 @@ Item {
             return parts.join(", ")
         }
         if (isApplicationLauncher) return i18n("Open application launcher")
+        if (isTrash) return DockModel.trashState.empty ? i18n("Trash is empty") : i18n("Trash contains items")
         if (isBuiltInWidget) return model.widgetKind === "spacer" ? i18n("Dock spacer") : i18n("Dock separator")
         if (DockModel.isPinned(taskIndex)) parts.push(i18n("Pinned"))
         if (model.IsActive) parts.push(i18n("Active"))
@@ -155,16 +160,17 @@ Item {
     // Keyboard focus state (set by main.qml during keyboard navigation)
     property bool isKeyboardFocused: false
 
-    Accessible.role: isBuiltInWidget && !isApplicationLauncher && !isDownloadsStack ? Accessible.Separator : Accessible.Button
+    Accessible.role: isBuiltInWidget && !isApplicationLauncher && !isDownloadsStack && !isTrash ? Accessible.Separator : Accessible.Button
     Accessible.name: displayName
     Accessible.description: accessibleDescription
-    Accessible.focusable: !isBuiltInWidget || isApplicationLauncher || isDownloadsStack
+    Accessible.focusable: !isBuiltInWidget || isApplicationLauncher || isDownloadsStack || isTrash
     Accessible.focused: isKeyboardFocused
     Accessible.onPressAction: {
         if (isOverflowStack) overflowStackRequested()
         else if (isFolderStack) openFolderStack()
         else if (isApplicationLauncher) applicationLauncherRequested()
         else if (isDownloadsStack) openDownloadsStack()
+        else if (isTrash) DockModel.trashState.open()
         else if (!isBuiltInWidget) DockActions.activate(taskIndex)
     }
     signal applicationLauncherRequested()
@@ -950,13 +956,15 @@ Item {
         width: iconSize
         height: iconSize
         visible: !dockItem.isFolderStack && !dockItem.isOverflowStack && !dockItem.isDownloadsStack
-            && (!dockItem.isBuiltInWidget || dockItem.isApplicationLauncher)
+            && (!dockItem.isBuiltInWidget || dockItem.isApplicationLauncher || dockItem.isTrash)
             && !dockItem.usesDefaultLauncherIcon
         source: {
             if (dockItem.isFolderStack || dockItem.isOverflowStack) return ""
             if (dockItem.isApplicationLauncher)
                 return "image://icon/" + encodeURIComponent(dockItem.iconName || dockItem.defaultLauncherIconName)
                     + "?v=" + DockView.iconCacheVersion
+            if (dockItem.isTrash)
+                return "image://icon/" + dockItem.trashIconName + "?v=" + DockView.iconCacheVersion
             if (dockItem.isBuiltInWidget) return ""
             // IMPORTANT: Read model.display to create a reactive dependency on
             // model data. After model reordering (move), the Repeater may update

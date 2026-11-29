@@ -29,6 +29,46 @@ confirmed the Folder Stack, DnD, and TaskManager acceptance on Plasma 6.6.6 /
 Wayland in three consecutive 24/24 cycles. Automated and model-level tests do
 not replace that live-session observation for future changes.
 
+## Trash drop contract (v0.8.0)
+
+`KIO::DeleteOrTrashJob` is the supported API for moving local files to the
+trash and for emptying it. The job uses a `WidgetsAskUserActionHandler` by
+default, so the standard KDE confirmation and error UI is kept without a
+custom dialog. Jobs auto-delete after `result`; keep only a `QPointer` when a
+single operation must be deduplicated.
+
+`KJob::result` reports the asynchronous outcome, not the drop acceptance.
+KDockW accepts a drop only after its backend has validated every URL and
+started the job. The following are not valid trash sources:
+
+- non-`file:` schemes (`applications:`, `trash:`, remote or virtual URLs);
+- relative `file:` URLs; only absolute local paths are accepted, because KIO
+  resolves the job in the worker process context;
+- `file:` URLs with a remote host (`file://server/...`);
+- `file://localhost/...` is normalized to the equivalent absolute
+  `file:///...` path before decoding, so it follows the same local-path rules;
+- missing paths, except broken symlinks, which KIO can still move;
+- `.desktop` files whose containing directory is one of the
+  `QStandardPaths::ApplicationsLocation` entries, because those are installed
+  application entries rather than user documents;
+- paths inside the home trash directory.
+
+A diagnostic session adds one stricter rule: the source must resolve inside
+`KDOCKW_DIAGNOSTIC_TRASH_FIXTURE_ROOT`, and the destination is the explicit
+diagnostic store rather than KIO trash. A diagnostic drop never calls
+`trash:/`, `DeleteOrTrashJob` or the production Empty Trash backend.
+
+Regular local files, directories, symlinks, and user `.desktop` files outside
+the application directories are accepted. If any URL in a multi-file drop is
+invalid, the whole request is rejected so the user does not get a partial
+operation reported as success.
+
+`KIO::DeleteOrTrashJob` keeps the `DefaultConfirmation` policy and records the
+move for Undo. Empty Trash must ignore a second request while the first job is
+still running, refresh `trashrc` after completion, and emit the
+`Trash: emptied` notification only on success. Cancellation and KIO errors are
+left to the standard KIO UI delegate.
+
 ## Overview
 
 TasksModel supports drag-and-drop for reordering tasks and launchers. DnD data is provided via roles (`MimeType`, `MimeData`) and reordering is done via `move()` + `syncLaunchers()`.

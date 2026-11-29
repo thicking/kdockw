@@ -246,10 +246,46 @@ grep -q 'setRunExecutables(false)' "$downloads_source" \
 grep -q 'setShowOpenOrExecuteDialog(false)' "$downloads_source" \
     || fail "Downloads Stack lost the no-execute dialog guard"
 
-# This v0.8 branch has no destructive Trash backend; a diagnostic profile must
-# not gain one silently while normal user paths are active.
-if grep -RqsE 'trash:|DeleteOrTrashJob|KIO::trash|moveToTrash|emptyTrash' "${repo_root}/src"; then
-    fail "diagnostic-safe v0.8 branch unexpectedly contains destructive Trash operations"
+# Trash has two explicit backends: production KIO and an isolated diagnostic
+# store. A diagnostic session must receive both explicit paths, and the
+# diagnostic backend must not contain production KIO trash operations.
+trash_backend="${repo_root}/src/models/diagnostictrashbackend.cpp"
+trash_state="${repo_root}/src/models/trashstate.cpp"
+grep -q 'KDOCKW_DIAGNOSTIC_TRASH_FIXTURE_ROOT' "$launcher" "$trash_state" \
+    || fail "diagnostic launcher/backend does not use the explicit fixture root"
+grep -q 'KDOCKW_DIAGNOSTIC_TRASH_STORE' "$launcher" "$trash_state" \
+    || fail "diagnostic launcher/backend does not use the explicit store"
+grep -q 'KDOCKW_DIAGNOSTIC_TRASH=1' "$launcher" \
+    || fail "diagnostic launcher does not mark the isolated Trash backend"
+grep -q 'm_diagnosticBackend' "$trash_state" \
+    || fail "TrashState has no diagnostic backend selection"
+if grep -qE 'DeleteOrTrashJob|KIO::trash|trash:/' "$trash_backend"; then
+    fail "diagnostic Trash backend contains a production KIO trash operation"
+fi
+grep -q 'DeleteOrTrashJob' "$trash_state" \
+    || fail "production Trash path lost the KIO DeleteOrTrashJob"
+grep -q 'OpenUrlJob(kTrashUrl' "$trash_state" \
+    || fail "production Trash path lost the standard trash:/ open"
+grep -q 'KIO::AskUserActionInterface::EmptyTrash' "$trash_state" \
+    || fail "production Trash path lost the KIO EmptyTrash action"
+grep -q 'KIO::AskUserActionInterface::DefaultConfirmation' "$trash_state" \
+    || fail "production Trash path lost KDE's standard confirmation"
+[[ -x "${repo_root}/tools/kdockw-v080-trash-fixtures" ]] \
+    || fail "diagnostic Trash fixture helper is missing"
+
+# The safe fixture helper creates only profile-local fixture/store paths and
+# refuses a profile name that could escape the diagnostic root.
+fixture_test_root="${test_root}/trash-fixture-test"
+KDOCKW_TEST_DIAGNOSTIC_ROOT="$fixture_test_root" \
+    "${repo_root}/tools/kdockw-v080-trash-fixtures" reset --profile trash-test >/dev/null \
+    || fail "could not reset safe Trash fixtures"
+[[ -f "${fixture_test_root}/profiles/trash-test/trash-fixtures/note.txt" ]] \
+    || fail "safe Trash fixture file was not created"
+[[ -d "${fixture_test_root}/profiles/trash-test/trash-store/files" ]] \
+    || fail "safe Trash store was not created"
+if KDOCKW_TEST_DIAGNOSTIC_ROOT="$fixture_test_root" \
+    "${repo_root}/tools/kdockw-v080-trash-fixtures" reset --profile ../escape >/dev/null 2>&1; then
+    fail "fixture helper accepted an escaping profile name"
 fi
 
 # A repeated restore with no recorded session is a safe no-op, not the

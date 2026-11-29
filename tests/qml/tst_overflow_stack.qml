@@ -85,6 +85,56 @@ Item {
             popup.close()
         }
 
+        function test_trashRowKeepsLiveStateAndActions() {
+            const model = Qt.createQmlObject(
+                'import QtQuick; ListModel {' +
+                ' ListElement { taskIndex: -1; entryType: "builtInWidget"; entryId: "widget:trash:fixture"; display: "Trash"; iconName: ""; iconUrl: ""; widgetKind: "trash"; appId: ""; launcherUrl: ""; isWindow: false; isGroupParent: false; childCount: 0; isActive: false; isMinimized: false }' +
+                '}', stage, "overflowTrashModel")
+            const anchor = Qt.createQmlObject(
+                'import QtQuick; Rectangle { x: 340; y: 180; width: 40; height: 40 }',
+                stage, "overflowTrashAnchor")
+            const component = Qt.createComponent("../../src/qml/OverflowStackPopup.qml")
+            compare(component.status, Component.Ready, component.errorString())
+            const popup = createTemporaryObject(component, stage, {
+                dockRoot: stage,
+                anchorItem: anchor,
+                overflowModel: model
+            })
+            verify(popup)
+            popup.openFor(anchor)
+            tryCompare(popup, "visible", true)
+            compare(popup.rowFor(0).widgetKind, "trash")
+            compare(popup.rowFor(0).entryId, "widget:trash:fixture")
+
+            const icon = findChild(popup.contentItem, "overflowStackIcon")
+            verify(icon, "the Trash overflow tile draws its system icon")
+            verify(icon.source.toString().startsWith("image://icon/user-trash")
+                   || icon.source.toString().includes("user-trash"), icon.source)
+            DockModel.trashState.empty = false
+            tryVerify(() => icon.source.toString().includes("user-trash-full"),
+                      2000, "the overflow icon follows the live full/empty state")
+
+            DockModel.trashState.empty = true
+            popup.showContextMenu(0)
+            const menu = findChild(popup, "overflowTrashMenu")
+            verify(menu, "the Trash overflow menu must exist")
+            tryCompare(menu, "visible", true)
+            compare(menu.itemAt(0).text, "Open")
+            compare(menu.itemAt(1).text, "Empty Trash")
+            verify(!menu.itemAt(1).enabled, "Empty Trash is disabled while the trash is empty")
+            DockModel.trashState.empty = false
+            tryVerify(() => menu.itemAt(1).enabled,
+                      2000, "Empty Trash becomes available when the trash is full")
+            menu.itemAt(0).triggered()
+            compare(DockModel.trashState.callsTo("open").length, 1)
+            menu.close()
+
+            popup.activateRow(0)
+            compare(DockModel.trashState.callsTo("open").length, 2)
+            tryCompare(popup, "visible", false)
+            DockModel.trashState.empty = true
+        }
+
         function test_popupClosesBeforeAnActivation() {
             const model = Qt.createQmlObject(
                 'import QtQuick; ListModel {' +
