@@ -44,6 +44,13 @@ bool DockEntriesModel::hasDownloadsStack() const
     });
 }
 
+bool DockEntriesModel::hasTrash() const
+{
+    return std::any_of(m_entries.cbegin(), m_entries.cend(), [](const DockEntry &entry) {
+        return entry.type == DockEntryType::BuiltInWidget && entry.widgetKind == QLatin1String("trash");
+    });
+}
+
 int DockEntriesModel::rowCount(const QModelIndex &parent) const
 {
     return parent.isValid() ? 0 : m_entries.size();
@@ -127,10 +134,19 @@ void DockEntriesModel::setEntries(const QList<DockEntry> &entries)
 {
     QList<DockEntry> validEntries;
     QSet<QString> ids;
+    bool hasTrash = false;
     validEntries.reserve(entries.size());
     for (const DockEntry &entry : entries) {
         if (!entry.isValid() || ids.contains(entry.id)) {
             continue;
+        }
+        // Trash is a singleton widget. Keep the first persisted descriptor (ID
+        // and slot) and ignore hand-edited duplicates with other UUIDs.
+        if (entry.type == DockEntryType::BuiltInWidget && entry.widgetKind == QLatin1String("trash")) {
+            if (hasTrash) {
+                continue;
+            }
+            hasTrash = true;
         }
         ids.insert(entry.id);
         validEntries.append(entry);
@@ -257,6 +273,27 @@ QString DockEntriesModel::appendDownloadsStack(const QString &slotName)
         return {};
     }
     const DockEntry entry = DockEntry::downloadsStack(slot);
+    const int row = m_entries.size();
+    beginInsertRows({}, row, row);
+    m_entries.insert(row, entry);
+    endInsertRows();
+    Q_EMIT countChanged();
+    Q_EMIT entriesChanged();
+    return entry.id;
+}
+
+QString DockEntriesModel::appendTrash(const QString &slotName)
+{
+    if (hasTrash())
+        return {};
+    DockWidgetSlot slot = DockWidgetSlot::End;
+    if (slotName == QLatin1String("start"))
+        slot = DockWidgetSlot::Start;
+    else if (slotName == QLatin1String("center"))
+        slot = DockWidgetSlot::Center;
+    else if (slotName != QLatin1String("end"))
+        return {};
+    const DockEntry entry = DockEntry::trash(slot);
     const int row = m_entries.size();
     beginInsertRows({}, row, row);
     m_entries.insert(row, entry);

@@ -192,6 +192,10 @@ QQC2.Popup {
             DockModel.mediaPlayerController.playPause()
             return
         }
+        if (row.widgetKind === "trash") {
+            DockModel.trashState.open()
+            return
+        }
         if (row.taskIndex >= 0) {
             if (row.isWindow && (row.isGroupParent
                     ? DockSettings.groupedWindowClickAction === 2
@@ -209,6 +213,12 @@ QQC2.Popup {
         if (row.entryType === "folderStack") {
             if (anchorItem && typeof anchorItem.openOverflowFolderContext === "function")
                 anchorItem.openOverflowFolderContext(row)
+        } else if (row.widgetKind === "trash") {
+            const tile = grid.itemAtIndex(index)
+            if (tile)
+                trashMenu.popup(tile, 0, tile.height)
+            else
+                trashMenu.popup()
         } else if (row.taskIndex >= 0) {
             DockContextMenu.showForTask(row.taskIndex)
         }
@@ -217,6 +227,52 @@ QQC2.Popup {
     onClosed: {
         grid.hoveredIndex = -1
         grid.keyboardSelectionActive = false
+    }
+
+    // The native QMenu is a separate Wayland surface and can be hidden below
+    // the popup. This in-scene menu keeps the same Trash actions and dock
+    // commands while remaining visible above the overflow grid.
+    QQC2.Menu {
+        id: trashMenu
+        objectName: "overflowTrashMenu"
+        title: i18n("Trash")
+
+        QQC2.MenuItem {
+            text: i18n("Open")
+            icon.name: "document-open-folder"
+            onTriggered: DockModel.trashState.open()
+        }
+        QQC2.MenuItem {
+            text: i18n("Empty Trash")
+            icon.name: "trash-empty"
+            enabled: !DockModel.trashState.empty
+            onTriggered: DockModel.trashState.emptyTrash()
+        }
+        QQC2.MenuSeparator {}
+        QQC2.Menu {
+            title: i18n("KDockW")
+            icon.name: "application-x-plasma"
+            QQC2.MenuItem {
+                text: i18n("Manage Widgets...")
+                icon.name: "preferences-system-windows"
+                onTriggered: DockContextMenu.requestManageWidgets()
+            }
+            QQC2.MenuItem {
+                text: i18n("Settings...")
+                icon.name: "configure"
+                onTriggered: DockContextMenu.requestSettings()
+            }
+            QQC2.MenuItem {
+                text: i18n("About KDockW")
+                icon.name: "help-about"
+                onTriggered: DockContextMenu.requestAbout()
+            }
+            QQC2.MenuItem {
+                text: i18n("Quit KDockW")
+                icon.name: "application-exit"
+                onTriggered: DockContextMenu.requestQuit()
+            }
+        }
     }
 
     background: Item {
@@ -370,7 +426,15 @@ QQC2.Popup {
                         if (widgetKind === "applicationLauncher") return i18n("Application Launcher")
                         if (widgetKind === "mediaPlayer") return i18n("Media Player")
                         if (widgetKind === "downloadsStack") return i18n("Downloads")
+                        if (widgetKind === "trash") return i18n("Trash")
                         return model.display || ""
+                    }
+                    readonly property string description: {
+                        if (widgetKind === "trash")
+                            return DockModel.trashState.empty
+                                ? i18n("Trash is empty") : i18n("Trash contains items")
+                        if (widgetKind !== "") return ""
+                        return running ? i18n("Running application") : ""
                     }
                     readonly property bool running: !!(model.IsWindow || model.IsGroupParent)
 
@@ -378,7 +442,7 @@ QQC2.Popup {
                     height: grid.cellHeight
                     Accessible.role: Accessible.Button
                     Accessible.name: displayName
-                    Accessible.description: running ? i18n("Running application") : ""
+                    Accessible.description: description
                     Accessible.focusable: true
                     Accessible.onPressAction: overflowPopup.activateRow(index)
 
@@ -388,6 +452,7 @@ QQC2.Popup {
                         spacing: Kirigami.Units.smallSpacing
 
                         Kirigami.Icon {
+                            objectName: "overflowStackIcon"
                             anchors.horizontalCenter: parent.horizontalCenter
                             width: 40
                             height: 40
@@ -399,11 +464,14 @@ QQC2.Popup {
                                         ? "multimedia-player"
                                         : overflowTile.widgetKind === "downloadsStack"
                                             ? "folder-download"
-                                            : (model.taskIndex >= 0 ? DockModel.iconName(model.taskIndex) : "")
+                                            : overflowTile.widgetKind === "trash"
+                                                ? (DockModel.trashState.empty ? "user-trash" : "user-trash-full")
+                                                : (model.taskIndex >= 0 ? DockModel.iconName(model.taskIndex) : "")
                             fallback: "application-x-executable"
                             Accessible.ignored: true
                         }
                         QQC2.Label {
+                            objectName: "overflowStackLabel"
                             width: parent.width
                             height: parent.height - 48
                             text: overflowTile.displayName

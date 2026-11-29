@@ -17,11 +17,15 @@ carried forward from the Krema-based development period.
 - Added Folder, thumbnail-Stack, and Custom icon appearances, Automatic/Fan/Grid/Curved display modes, and individual Downloads Stack settings under Settings → Downloads Stack. A Custom icon can use a system theme icon or a local image.
 - Added two Curved appearances: Cards keeps the compact card layout, while Classic shows large file icons with variable-width name labels on a macOS-style radial arc. Added Automatic, Left, Straight, and Right bend directions, with the newest downloads nearest the dock icon and the remaining-items action at the far end. Classic labels can now be placed Automatically, on the Left, or on the Right independently of the bend direction.
 - Added an honest, visible download indicator: temporary browser files show a progress ring and percentage badge on the dock icon, and a percentage appears only when a known browser reports aggregate progress. Discover updates and ordinary file copies are never counted as downloads. A short bounce marks a reliably detected completion and does not repeat for the same file.
+- Added a Trash widget. It shows a full or empty trash can, moves files dropped on it to the trash, opens the trash on click, and offers Empty Trash with confirmation in its right-click menu.
 
 ### Improved
 
 - Automatic update checks now continue while the dock is running, run about every three hours after a successful check, resume after sleep, retry a temporary network failure after 15 minutes, and respect GitHub's rate-limit delays. A successful manual check also restarts the schedule, and the same release is never announced twice.
 - Curved Downloads Stack now places complete icon-and-label entries on one smooth radial arc. Icons and labels rotate progressively together around the icon center; Straight is perfectly level, Cards keeps a gentler orientation, and the whole composition is fitted to the available screen. Rotated names use high-quality Qt text rendering for crisp English and Russian labels.
+- The Trash widget now appears in the Overflow Stack with its live empty/full icon, opening action and context menu instead of disappearing when the dock runs out of space.
+- Trash drops now accept only local user files, folders and user desktop shortcuts. Application-menu entries, installed-application shortcuts, remote URLs and other non-file drags are rejected instead of being silently reported as successful.
+- Empty Trash is protected against repeated clicks while an operation is already running, and a cancelled or failed operation no longer produces a success notification.
 
 ### Fixed
 
@@ -30,6 +34,11 @@ carried forward from the Krema-based development period.
 - Downloads Stack now shows real Yandex Browser download progress. Yandex hides its temporary file behind a name such as `.ru.yandex.desktop.browser.iVfz0z` instead of `.crdownload`; the widget now recognizes that form, Chromium's opaque `.~` file, and ignores stale interrupted files so the indicator cannot remain active forever.
 - Kept the vertical dock's top and bottom spacing symmetrical after automatic sizing and prevented the last icon from being clipped when the available screen area is shorter than the full display.
 - Downloads Stack folder icons now follow the active system icon theme, and the Folder and Custom icon styles match the size of other dock icons on every dock edge, with automatic sizing, and during magnification.
+- Fixed the Trash widget not magnifying with other icons. It now uses the same effective icon size, automatic sizing and horizontal or vertical dock geometry as an application icon.
+- Loading a saved configuration with more than one Trash widget now keeps the first one and ignores duplicate hand-edited entries.
+- Trash now shows a standard KDE error message when moving a file or emptying the trash fails, instead of only writing the failure to the application log.
+- Emptying the Trash no longer reports success while the trash is still full, and it cannot overlap with a file move that is still in progress.
+- Rejected relative and non-local file drops on the Trash instead of allowing KIO to resolve them in a different directory.
 
 ## [0.7.2] - 2026-11-25
 
