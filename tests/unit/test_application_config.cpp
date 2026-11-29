@@ -246,3 +246,36 @@ TEST_CASE("Media volume mode migration preserves v0.7.0 behavior and fresh defau
         CHECK(settings.mediaPlayerVolumeMode() == 2);
     }
 }
+
+TEST_CASE("Application Launcher window settings persist with safe defaults", "[settings][launcher]")
+{
+    QTemporaryDir directory;
+    REQUIRE(directory.isValid());
+    const QString configPath = directory.filePath(QStringLiteral("kdockwrc"));
+    const auto config = KSharedConfig::openConfig(configPath, KConfig::SimpleConfig);
+
+    KDockWSettings defaults;
+    defaults.setSharedConfig(config);
+    defaults.load();
+    CHECK_FALSE(defaults.applicationLauncherCompactCloseButton());
+    CHECK(defaults.applicationLauncherShowPageCounter());
+    CHECK(defaults.applicationLauncherBackgroundOpacity() == 1.0);
+    CHECK(defaults.applicationLauncherLaunchpadWidth() == 900);
+    CHECK(defaults.applicationLauncherLaunchpadHeight() == 600);
+
+    defaults.setApplicationLauncherCompactCloseButton(true);
+    defaults.setApplicationLauncherShowPageCounter(false);
+    defaults.setApplicationLauncherBackgroundOpacity(0.6);
+    defaults.setApplicationLauncherLaunchpadWidth(420);
+    defaults.setApplicationLauncherLaunchpadHeight(380);
+    defaults.save();
+
+    KDockWSettings restarted;
+    restarted.setSharedConfig(KSharedConfig::openConfig(configPath, KConfig::SimpleConfig));
+    restarted.load();
+    CHECK(restarted.applicationLauncherCompactCloseButton());
+    CHECK_FALSE(restarted.applicationLauncherShowPageCounter());
+    CHECK(restarted.applicationLauncherBackgroundOpacity() == 0.6);
+    CHECK(restarted.applicationLauncherLaunchpadWidth() == 420);
+    CHECK(restarted.applicationLauncherLaunchpadHeight() == 380);
+}

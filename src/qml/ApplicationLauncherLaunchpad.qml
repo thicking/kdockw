@@ -311,6 +311,7 @@ ColumnLayout {
         }
         ApplicationLauncherToolButton {
             objectName: "launchpadCloseButton"
+            visible: !DockSettings.applicationLauncherCompactCloseButton
             text: i18n("Close")
             icon.name: "window-close"
             palette.buttonText: highlighted || down ? launcherPopup.selectedForeground
@@ -323,6 +324,11 @@ ColumnLayout {
                 radius: Kirigami.Units.smallSpacing
             }
             onClicked: launcherPopup.close()
+        }
+        ApplicationLauncherCompactCloseButton {
+            objectName: "launchpadCompactCloseButton"
+            visible: DockSettings.applicationLauncherCompactCloseButton
+            launcherPopup: launcherPopup
         }
     }
 
@@ -369,7 +375,7 @@ ColumnLayout {
         }
         QQC2.Label {
             objectName: "launchpadPageCount"
-            visible: page.pageCount > 1
+            visible: page.pageCount > 1 && DockSettings.applicationLauncherShowPageCounter
             text: i18n("Page %1 of %2", page.pageIndex + 1, page.pageCount)
             color: launcherPopup.secondaryForeground
         }

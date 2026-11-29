@@ -21,6 +21,53 @@ Item {
 
         function init() { KDockWMocks.resetAll() }
 
+        function test_window_options_update_settings() {
+            const page = createTemporaryObject(pageComponent, stage)
+            verify(page)
+            const compact = T.findFirst(page, object => object.objectName === "applicationLauncherCompactCloseButton")
+            const counter = T.findFirst(page, object => object.objectName === "applicationLauncherShowPageCounter")
+            const opacity = T.findFirst(page, object => object.objectName === "applicationLauncherBackgroundOpacity")
+            verify(compact && counter && opacity)
+            compare(compact.checked, false)
+            compact.checked = true
+            compact.toggled()
+            compare(DockSettings.applicationLauncherCompactCloseButton, true)
+            compare(counter.checked, true)
+            counter.checked = false
+            counter.toggled()
+            compare(DockSettings.applicationLauncherShowPageCounter, false)
+            opacity.moved(60)
+            compare(DockSettings.applicationLauncherBackgroundOpacity, 0.6)
+        }
+
+        function test_reset_size_restores_the_current_style_default() {
+            const page = createTemporaryObject(pageComponent, stage)
+            verify(page)
+            const reset = T.findFirst(page, object => object.objectName === "applicationLauncherResetSize")
+            verify(reset, "reset size control is missing")
+
+            DockSettings.applicationLauncherLaunchpadWidth = 420
+            DockSettings.applicationLauncherLaunchpadHeight = 380
+            DockSettings.applicationLauncherStyle = "launchpad"
+            reset.clicked()
+            compare(DockSettings.applicationLauncherLaunchpadWidth, 900)
+            compare(DockSettings.applicationLauncherLaunchpadHeight, 600)
+
+            DockSettings.applicationLauncherStartWidth = 400
+            DockSettings.applicationLauncherStartHeight = 340
+            DockSettings.applicationLauncherStyle = "start"
+            reset.clicked()
+            compare(DockSettings.applicationLauncherStartWidth, 680)
+            compare(DockSettings.applicationLauncherStartHeight, 600)
+
+            DockSettings.applicationLauncherHierarchicalWidth = 400
+            DockSettings.applicationLauncherHierarchicalHeight = 340
+            DockSettings.applicationLauncherStyle = "hierarchical"
+            reset.clicked()
+            compare(DockSettings.applicationLauncherHierarchicalWidth, 800)
+            compare(DockSettings.applicationLauncherHierarchicalHeight, 600)
+        }
+
         function test_all_styles_are_selectable_and_apply_immediately() {
             const page = createTemporaryObject(pageComponent, stage)
             verify(page)

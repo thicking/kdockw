@@ -2754,3 +2754,51 @@ msgstr "Параметры…"
 #: src/qml/OverflowStackPopup.qml
 msgid "Quit KDockW"
 msgstr "Выйти из KDockW"
+
+#: src/qml/settings/ApplicationLauncherPage.qml
+msgid "Compact close button"
+msgstr "Компактная кнопка закрытия"
+
+#: src/qml/settings/ApplicationLauncherPage.qml
+msgid "Use the circular close button from window previews instead of the larger labelled button."
+msgstr "Использовать круглую кнопку закрытия из предпросмотра окон вместо большой кнопки с подписью."
+
+#: src/qml/settings/ApplicationLauncherPage.qml
+msgid "Show page number"
+msgstr "Показывать номер страницы"
+
+#: src/qml/settings/ApplicationLauncherPage.qml
+msgid "Show “Page X of Y” in macOS Launchpad. The page dots remain available when this is off."
+msgstr "Показывать «Страница X из Y» в macOS Launchpad. Точки страниц остаются доступными, когда параметр выключен."
+
+#: src/qml/settings/ApplicationLauncherPage.qml
+msgid "Background opacity"
+msgstr "Непрозрачность фона"
+
+#: src/qml/settings/ApplicationLauncherPage.qml
+msgid "Keep text and icons opaque; only the launcher surface becomes transparent."
+msgstr "Текст и значки остаются непрозрачными; прозрачным становится только фон Launcher."
+
+#: src/qml/settings/ApplicationLauncherPage.qml
+msgid "Launcher size"
+msgstr "Размер Launcher"
+
+#: src/qml/settings/ApplicationLauncherPage.qml
+msgid "Drag the bottom-right corner of the launcher to resize it. The size is saved separately for each style."
+msgstr "Перетащите правый нижний угол Launcher, чтобы изменить размер. Размер сохраняется отдельно для каждого стиля."
+
+#: src/qml/ApplicationLauncherPopup.qml
+msgid "Resize Application Launcher"
+msgstr "Изменить размер Launcher"
+
+#: src/qml/ApplicationLauncherCompactCloseButton.qml
+msgid "Close the Application Launcher"
+msgstr "Закрыть Launcher"
+
+#: src/qml/settings/ApplicationLauncherPage.qml
+msgid "Reset launcher size"
+msgstr "Сбросить размер Launcher"
+
+#: src/qml/settings/ApplicationLauncherPage.qml
+msgid "Restore the default size for the current style."
+msgstr "Восстановить размер по умолчанию для текущего стиля."

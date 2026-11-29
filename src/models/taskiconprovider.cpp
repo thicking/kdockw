@@ -4,6 +4,7 @@
 #include "taskiconprovider.h"
 #include "icondiag.h"
 
+#include <QDir>
 #include <QImage>
 #include <QLoggingCategory>
 #include <QMutexLocker>
@@ -61,9 +62,16 @@ QPixmap TaskIconProvider::requestPixmap(const QString &id, QSize *size, const QS
         requestTimer.start();
     }
 #endif
-    // Parse "org.kde.dolphin?v=0" → iconName = "org.kde.dolphin"
+    // Parse "org.kde.dolphin?v=0" → iconName = "org.kde.dolphin".
+    // QML encodes absolute desktop-icon paths with encodeURIComponent, which
+    // turns '/' into %2F. Decode only when the result is an absolute path so
+    // ordinary theme names keep their exact spelling.
     const int queryIdx = id.indexOf(QLatin1Char('?'));
-    const QString iconName = (queryIdx >= 0) ? id.left(queryIdx) : id;
+    QString iconName = (queryIdx >= 0) ? id.left(queryIdx) : id;
+    const QString decodedIconName = QUrl::fromPercentEncoding(iconName.toUtf8());
+    if (QDir::isAbsolutePath(decodedIconName)) {
+        iconName = decodedIconName;
+    }
     QString appId;
     QString launcherUrl;
     if (m_diagnostics && m_diagnostics->debugEnabled() && queryIdx >= 0) {

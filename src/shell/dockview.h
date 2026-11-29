@@ -62,6 +62,7 @@ class DockView : public QQuickView
     Q_PROPERTY(bool isVertical READ isVertical NOTIFY edgeChanged)
     Q_PROPERTY(int tooltipReserve READ tooltipReserve WRITE setTooltipReserve NOTIFY tooltipReserveChanged)
     Q_PROPERTY(QRect screenGeometry READ screenGeometry NOTIFY screenGeometryChanged)
+    Q_PROPERTY(QRect availableGeometry READ availableGeometry NOTIFY availableGeometryChanged)
     /// Effective primary-axis icon size after adaptive fitting. Equal to the
     /// configured size when the dock fits; never written back to settings.
     Q_PROPERTY(qreal effectiveIconSize READ effectiveIconSize NOTIFY effectiveIconSizeChanged)
@@ -116,6 +117,7 @@ public:
     [[nodiscard]] int tooltipReserve() const;
     /// Logical geometry of the output hosting this dock surface.
     [[nodiscard]] QRect screenGeometry() const;
+    [[nodiscard]] QRect availableGeometry() const;
 
     /// Cross-axis extent needed for the in-scene tooltip, including its gap,
     /// maximum zoom overflow and shadow. Published by QML from live geometry.
@@ -233,6 +235,7 @@ Q_SIGNALS:
     void pointerSourceModeChanged();
     void pointerSampleChanged();
     void screenGeometryChanged();
+    void availableGeometryChanged();
     void effectiveIconSizeChanged();
     void effectiveIconSpacingChanged();
     void adaptiveSizingChanged();
@@ -329,6 +332,7 @@ private:
 #endif
     DockPlatform::Edge m_edge = DockPlatform::Edge::Bottom;
     QMetaObject::Connection m_screenGeometryConnection;
+    QMetaObject::Connection m_screenAvailableGeometryConnection;
     UnlockRecoveryPolicy m_unlockRecoveryPolicy;
 
     /// Minimum tooltip reserve before the font-, shadow- and zoom-derived value.

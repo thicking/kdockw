@@ -44,3 +44,20 @@ activation handling; close the launcher popup after a successful start.
 
 KDockW already links `KF6::Service`, `KF6::KIOGui`, and `KF6::ConfigCore`.
 This launcher contract requires no new package dependency.
+
+## Popup geometry and sizing
+
+- Use `QScreen::availableGeometry()` for the launcher work area, not the full
+  output geometry. It already excludes panels and other reserved edges. Expose
+  it to QML as `DockView.availableGeometry` and update it on
+  `QScreen::availableGeometryChanged`.
+- The launcher uses a `Popup.Window`. Size it with `implicitWidth` and
+  `implicitHeight`; Qt resizes the popup window from those implicit sizes.
+  Assigning the window's `width`/`height` directly does not resize the popup
+  content reliably.
+- Clamp the requested size to the available work area before opening. Keep a
+  usable minimum only while the work area is large enough; on a very small
+  work area, fitting inside the available geometry takes precedence.
+- Remember launcher size per style. The three styles have independent KConfig
+  entries so resizing macOS Launchpad does not change Windows Start or KDE
+  Hierarchical.

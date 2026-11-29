@@ -239,6 +239,15 @@ void Application::connectSettingsAutoSave(KDockWSettings *settings, QObject *con
     connect(settings, &KDockWSettings::ReserveScreenSpaceChanged, context, saveSettings);
     connect(settings, &KDockWSettings::SeparateLaunchersChanged, context, saveSettings);
     connect(settings, &KDockWSettings::ApplicationLauncherStyleChanged, context, saveSettings);
+    connect(settings, &KDockWSettings::ApplicationLauncherCompactCloseButtonChanged, context, saveSettings);
+    connect(settings, &KDockWSettings::ApplicationLauncherShowPageCounterChanged, context, saveSettings);
+    connect(settings, &KDockWSettings::ApplicationLauncherBackgroundOpacityChanged, context, saveSettings);
+    connect(settings, &KDockWSettings::ApplicationLauncherLaunchpadWidthChanged, context, saveSettings);
+    connect(settings, &KDockWSettings::ApplicationLauncherLaunchpadHeightChanged, context, saveSettings);
+    connect(settings, &KDockWSettings::ApplicationLauncherStartWidthChanged, context, saveSettings);
+    connect(settings, &KDockWSettings::ApplicationLauncherStartHeightChanged, context, saveSettings);
+    connect(settings, &KDockWSettings::ApplicationLauncherHierarchicalWidthChanged, context, saveSettings);
+    connect(settings, &KDockWSettings::ApplicationLauncherHierarchicalHeightChanged, context, saveSettings);
     connect(settings, &KDockWSettings::MediaPlayerEnabledChanged, context, saveSettings);
     connect(settings, &KDockWSettings::MediaPlayerDisplayModeChanged, context, saveSettings);
     connect(settings, &KDockWSettings::MediaPlayerExpandedWidthChanged, context, saveSettings);

@@ -632,6 +632,56 @@
       <label>Application Launcher style</label>
       <default>launchpad</default>
     </entry>
+    <entry name="ApplicationLauncherCompactCloseButton" type="Bool">
+      <label>Use a compact circular Application Launcher close button</label>
+      <default>false</default>
+    </entry>
+    <entry name="ApplicationLauncherShowPageCounter" type="Bool">
+      <label>Show the Launchpad page counter</label>
+      <default>true</default>
+    </entry>
+    <entry name="ApplicationLauncherBackgroundOpacity" type="Double">
+      <label>Application Launcher background opacity</label>
+      <default>1.0</default>
+      <min>0.55</min>
+      <max>1.0</max>
+    </entry>
+    <entry name="ApplicationLauncherLaunchpadWidth" type="Int">
+      <label>Launchpad width</label>
+      <default>900</default>
+      <min>360</min>
+      <max>10000</max>
+    </entry>
+    <entry name="ApplicationLauncherLaunchpadHeight" type="Int">
+      <label>Launchpad height</label>
+      <default>600</default>
+      <min>320</min>
+      <max>10000</max>
+    </entry>
+    <entry name="ApplicationLauncherStartWidth" type="Int">
+      <label>Windows Start width</label>
+      <default>680</default>
+      <min>360</min>
+      <max>10000</max>
+    </entry>
+    <entry name="ApplicationLauncherStartHeight" type="Int">
+      <label>Windows Start height</label>
+      <default>600</default>
+      <min>320</min>
+      <max>10000</max>
+    </entry>
+    <entry name="ApplicationLauncherHierarchicalWidth" type="Int">
+      <label>KDE Hierarchical width</label>
+      <default>800</default>
+      <min>360</min>
+      <max>10000</max>
+    </entry>
+    <entry name="ApplicationLauncherHierarchicalHeight" type="Int">
+      <label>KDE Hierarchical height</label>
+      <default>600</default>
+      <min>320</min>
+      <max>10000</max>
+    </entry>
     <entry name="StartPinnedApplications" type="StringList">
       <label>Launcher favorite application IDs shared by Windows Start and KDE Hierarchical</label>
       <default></default>

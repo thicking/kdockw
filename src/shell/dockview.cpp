@@ -331,11 +331,12 @@ void DockView::initialize(TaskManager::TasksModel *tasksModel,
     connect(this, &QWindow::screenChanged, this, &DockView::handleScreenChanged);
     if (m_dockScreen) {
         m_screenGeometryConnection = connect(m_dockScreen, &QScreen::geometryChanged, this, &DockView::handleScreenGeometryChanged);
-        if (m_geometryTraceEnabled) {
-            connect(m_dockScreen, &QScreen::availableGeometryChanged, this, [this] {
+        m_screenAvailableGeometryConnection = connect(m_dockScreen, &QScreen::availableGeometryChanged, this, [this] {
+            if (m_geometryTraceEnabled) {
                 traceLayerGeometry(QStringLiteral("available-geometry-changed"));
-            });
-        }
+            }
+            Q_EMIT availableGeometryChanged();
+        });
     }
     if (m_geometryTraceEnabled) {
         if (LayerShellQt::Window *layerWindow = LayerShellQt::Window::get(this)) {
@@ -824,6 +825,11 @@ QRect DockView::screenGeometry() const
     return dockScreen() ? dockScreen()->geometry() : QRect();
 }
 
+QRect DockView::availableGeometry() const
+{
+    return dockScreen() ? dockScreen()->availableGeometry() : QRect();
+}
+
 void DockView::setTooltipReserve(int reserve)
 {
     if (m_tooltipReserve == reserve) {
@@ -1287,6 +1293,7 @@ void DockView::handleScreenChanged(QScreen *newScreen)
 
     // Disconnect from old screen's geometry signal
     disconnect(m_screenGeometryConnection);
+    disconnect(m_screenAvailableGeometryConnection);
 
     if (!newScreen) {
         qCDebug(lcDockView) << "Screen changed to nullptr (DPMS off / placeholder)";
@@ -1298,9 +1305,16 @@ void DockView::handleScreenChanged(QScreen *newScreen)
                                          &QScreen::geometryChanged,
                                          this,
                                          &DockView::handleScreenGeometryChanged);
+    m_screenAvailableGeometryConnection = connect(m_dockScreen ? m_dockScreen.data() : newScreen,
+                                                  &QScreen::availableGeometryChanged,
+                                                  this,
+                                                  [this] {
+        Q_EMIT availableGeometryChanged();
+    });
 
     const QRect geo = dockScreen()->geometry();
     Q_EMIT screenGeometryChanged();
+    Q_EMIT availableGeometryChanged();
     qCDebug(lcDockView) << "Screen changed:" << newScreen->name() << "geometry=" << geo;
 
     // Skip recovery if geometry is invalid (placeholder screen during DPMS off)
@@ -1336,6 +1350,7 @@ void DockView::handleScreenGeometryChanged()
 
     const QRect geo = dockScreen()->geometry();
     Q_EMIT screenGeometryChanged();
+    Q_EMIT availableGeometryChanged();
     qCDebug(lcDockView) << "Screen geometry changed:" << geo;
 
     if (geo.width() <= 0 || geo.height() <= 0) {

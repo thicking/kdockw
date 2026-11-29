@@ -189,6 +189,7 @@ ColumnLayout {
         }
         ApplicationLauncherToolButton {
             objectName: "startCloseButton"
+            visible: !DockSettings.applicationLauncherCompactCloseButton
             text: i18n("Close")
             icon.name: "window-close"
             palette.buttonText: highlighted || down ? launcherPopup.selectedForeground
@@ -201,6 +202,11 @@ ColumnLayout {
                 radius: Kirigami.Units.smallSpacing
             }
             onClicked: launcherPopup.close()
+        }
+        ApplicationLauncherCompactCloseButton {
+            objectName: "startCompactCloseButton"
+            visible: DockSettings.applicationLauncherCompactCloseButton
+            launcherPopup: launcherPopup
         }
     }
 

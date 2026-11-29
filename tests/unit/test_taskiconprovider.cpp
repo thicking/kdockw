@@ -17,6 +17,7 @@
 #include <QScopeGuard>
 #include <QSize>
 #include <QString>
+#include <QUrl>
 #include <QTemporaryDir>
 #include <QStringList>
 
@@ -271,4 +272,26 @@ TEST_CASE("TaskIconProvider preserves healthy named theme lookup", "[taskiconpro
     REQUIRE_FALSE(rendered.isNull());
     REQUIRE(rendered.size() == QSize(32, 32));
     REQUIRE(rendered.toImage().convertToFormat(QImage::Format_ARGB32_Premultiplied) == expected);
+}
+
+TEST_CASE("TaskIconProvider resolves absolute desktop icon paths with encoded separators", "[taskiconprovider][absolute]")
+{
+    Q_UNUSED(guiApplication());
+
+    QTemporaryDir directory;
+    REQUIRE(directory.isValid());
+    const QString path = directory.filePath(QStringLiteral("icon path.png"));
+    QImage image(24, 24, QImage::Format_ARGB32_Premultiplied);
+    const QColor artwork(32, 160, 92);
+    image.fill(artwork);
+    REQUIRE(image.save(path, "PNG"));
+
+    kdockw::TaskIconProvider provider(false);
+    const QPixmap raw = provider.requestPixmap(path, nullptr, QSize(32, 32));
+    requireColorAtCenter(raw, artwork);
+
+    const QByteArray encoded = QUrl::toPercentEncoding(path);
+    REQUIRE(encoded.contains('%'));
+    const QPixmap decoded = provider.requestPixmap(QString::fromLatin1(encoded), nullptr, QSize(32, 32));
+    requireColorAtCenter(decoded, artwork);
 }

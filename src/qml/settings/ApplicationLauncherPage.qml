@@ -28,6 +28,19 @@ SettingsPage {
         return index >= 0 ? index : 0
     }
 
+    function resetCurrentSize() {
+        if (DockSettings.applicationLauncherStyle === "start") {
+            DockSettings.applicationLauncherStartWidth = 680
+            DockSettings.applicationLauncherStartHeight = 600
+        } else if (DockSettings.applicationLauncherStyle === "hierarchical") {
+            DockSettings.applicationLauncherHierarchicalWidth = 800
+            DockSettings.applicationLauncherHierarchicalHeight = 600
+        } else {
+            DockSettings.applicationLauncherLaunchpadWidth = 900
+            DockSettings.applicationLauncherLaunchpadHeight = 600
+        }
+    }
+
     FormCard.FormHeader {
         title: i18n("Menu style")
     }
@@ -50,6 +63,48 @@ SettingsPage {
                 if (index >= 0 && index < rootPage.styleIds.length)
                     DockSettings.applicationLauncherStyle = rootPage.styleIds[index]
             }
+        }
+    }
+
+    FormCard.FormHeader {
+        title: i18n("Window")
+    }
+    FormCard.FormCard {
+        FormCard.FormSwitchDelegate {
+            objectName: "applicationLauncherCompactCloseButton"
+            text: i18n("Compact close button")
+            description: i18n("Use the circular close button from window previews instead of the larger labelled button.")
+            checked: DockSettings.applicationLauncherCompactCloseButton
+            onToggled: DockSettings.applicationLauncherCompactCloseButton = checked
+        }
+        FormCard.FormSwitchDelegate {
+            objectName: "applicationLauncherShowPageCounter"
+            text: i18n("Show page number")
+            description: i18n("Show “Page X of Y” in macOS Launchpad. The page dots remain available when this is off.")
+            checked: DockSettings.applicationLauncherShowPageCounter
+            onToggled: DockSettings.applicationLauncherShowPageCounter = checked
+        }
+        FormCard.FormDelegateSeparator {}
+        SliderDelegate {
+            objectName: "applicationLauncherBackgroundOpacity"
+            text: i18n("Background opacity")
+            description: i18n("Keep text and icons opaque; only the launcher surface becomes transparent.")
+            from: 55
+            to: 100
+            stepSize: 5
+            value: Math.round(DockSettings.applicationLauncherBackgroundOpacity * 100)
+            valueText: i18nc("@label percentage", "%1%", value)
+            onMoved: value => DockSettings.applicationLauncherBackgroundOpacity = value / 100
+        }
+        FormCard.FormTextDelegate {
+            text: i18n("Launcher size")
+            description: i18n("Drag the bottom-right corner of the launcher to resize it. The size is saved separately for each style.")
+        }
+        FormCard.FormButtonDelegate {
+            objectName: "applicationLauncherResetSize"
+            text: i18n("Reset launcher size")
+            description: i18n("Restore the default size for the current style.")
+            onClicked: rootPage.resetCurrentSize()
         }
     }
 

@@ -126,7 +126,7 @@ while (($#)); do
 done
 if [[ -n "$launcher_page" ]]; then
     case "$launcher_page" in
-        start-home-empty|start-all|start-context|hierarchical-category|hierarchical-favorites|hierarchical-context|launchpad-folder|launchpad-context|launchpad-dialog) ;;
+        launchpad|start-home-empty|start-all|start-context|hierarchical-category|hierarchical-favorites|hierarchical-context|launchpad-folder|launchpad-context|launchpad-dialog) ;;
         *) fail "unsupported diagnostic launcher page: $launcher_page" ;;
     esac
     [[ -n "$profile_name" ]] || fail "--launcher-page requires an isolated --profile"

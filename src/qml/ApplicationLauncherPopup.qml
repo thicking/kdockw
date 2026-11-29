@@ -67,6 +67,12 @@ QQC2.Popup {
     readonly property color focusColor: foreground
     readonly property bool verticalDock: DockView.isVertical
     readonly property int dockEdge: DockView.edge
+    readonly property rect effectiveAvailableGeometry: {
+        const available = DockView.availableGeometry
+        return available.width > 0 && available.height > 0 ? available : screenGeometry
+    }
+    readonly property int resizeMinimumWidth: 360
+    readonly property int resizeMinimumHeight: 320
 
     parent: dockRoot
     popupType: QQC2.Popup.Window
@@ -82,8 +88,8 @@ QQC2.Popup {
     modal: false
     focus: true
     closePolicy: QQC2.Popup.CloseOnEscape | QQC2.Popup.CloseOnPressOutside
-    width: Math.min(requestedWidth, Math.max(1, screenGeometry.width - Kirigami.Units.largeSpacing * 2))
-    height: Math.min(requestedHeight, Math.max(1, screenGeometry.height - Kirigami.Units.largeSpacing * 2))
+    implicitWidth: requestedWidth
+    implicitHeight: requestedHeight
     padding: Kirigami.Units.largeSpacing
 
     function openFor(item) {
@@ -143,9 +149,40 @@ QQC2.Popup {
     }
 
     function preferredSize(style) {
-        if (style === "start") return Qt.size(680, 600)
-        if (style === "hierarchical") return Qt.size(800, 600)
-        return Qt.size(900, 600)
+        if (style === "start")
+            return Qt.size(DockSettings.applicationLauncherStartWidth,
+                           DockSettings.applicationLauncherStartHeight)
+        if (style === "hierarchical")
+            return Qt.size(DockSettings.applicationLauncherHierarchicalWidth,
+                           DockSettings.applicationLauncherHierarchicalHeight)
+        return Qt.size(DockSettings.applicationLauncherLaunchpadWidth,
+                       DockSettings.applicationLauncherLaunchpadHeight)
+    }
+
+    function applyResize(requestedW, requestedH) {
+        const available = effectiveAvailableGeometry
+        const inset = Kirigami.Units.largeSpacing * 2
+        const maxWidth = Math.max(1, available.width - inset * 2)
+        const maxHeight = Math.max(1, available.height - inset * 2)
+        requestedWidth = Math.max(Math.min(resizeMinimumWidth, maxWidth),
+            Math.min(Math.round(requestedW), maxWidth))
+        requestedHeight = Math.max(Math.min(resizeMinimumHeight, maxHeight),
+            Math.min(Math.round(requestedH), maxHeight))
+    }
+
+    function saveCurrentSize() {
+        const w = Math.round(width)
+        const h = Math.round(height)
+        if (launcherState.style === "start") {
+            DockSettings.applicationLauncherStartWidth = w
+            DockSettings.applicationLauncherStartHeight = h
+        } else if (launcherState.style === "hierarchical") {
+            DockSettings.applicationLauncherHierarchicalWidth = w
+            DockSettings.applicationLauncherHierarchicalHeight = h
+        } else {
+            DockSettings.applicationLauncherLaunchpadWidth = w
+            DockSettings.applicationLauncherLaunchpadHeight = h
+        }
     }
 
     function configureDiagnosticRoute() {
@@ -154,6 +191,8 @@ QQC2.Popup {
         if (!route || !view || !catalog.ready)
             return false
         switch (route) {
+        case "launchpad":
+            break
         case "start-home-empty":
             view.diagnosticEmptyPins = true
             view.pageMode = "home"
@@ -285,6 +324,7 @@ QQC2.Popup {
         screenGeometry = reported.width > 0 && reported.height > 0
             ? reported : Qt.rect(0, 0, win ? win.width : dockRoot.width, win ? win.height : dockRoot.height)
         const inset = Kirigami.Units.largeSpacing
+        const available = effectiveAvailableGeometry
         const contentItem = win ? win.contentItem : null
         const rootOrigin = contentItem ? dockRoot.mapToItem(contentItem, 0, 0) : Qt.point(0, 0)
         const surfaceX = screenGeometry.x + (dockEdge === 3 && win ? screenGeometry.width - win.width : 0)
@@ -310,33 +350,40 @@ QQC2.Popup {
         anchorScreenRect = Qt.rect(rootX + anchor.x, rootY + anchor.y, anchor.width, anchor.height)
         const centerX = rootX + anchor.x + anchor.width / 2
         const centerY = rootY + anchor.y + anchor.height / 2
-        const bottomEdge = screenGeometry.y + screenGeometry.height
-        const rightEdge = screenGeometry.x + screenGeometry.width
-        requestedWidth = Math.max(1, Math.min(requestedWidth, screenGeometry.width - inset * 2))
-        requestedHeight = Math.max(1, Math.min(requestedHeight, screenGeometry.height - inset * 2))
+        const bottomEdge = available.y + available.height
+        const rightEdge = available.x + available.width
+        const maxWidth = Math.max(1, available.width - inset * 2)
+        const maxHeight = Math.max(1, available.height - inset * 2)
+        const minWidth = Math.min(resizeMinimumWidth, maxWidth)
+        const minHeight = Math.min(resizeMinimumHeight, maxHeight)
+        requestedWidth = Math.max(minWidth, Math.min(requestedWidth, maxWidth))
+        requestedHeight = Math.max(minHeight, Math.min(requestedHeight, maxHeight))
         if (verticalDock) {
-            const onRight = dockEdge === 2
-            const rightSpace = rightEdge - (rootX + anchor.x + anchor.width) - inset
-            const leftSpace = rootX + anchor.x - screenGeometry.x - inset
-            const chooseRight = onRight ? rightSpace >= leftSpace : !(leftSpace >= rightSpace)
-            const availableWidth = Math.max(1, Math.min(requestedWidth, chooseRight ? rightSpace : leftSpace))
-            requestedWidth = availableWidth
+            const rightSpace = Math.max(1, rightEdge - (rootX + anchor.x + anchor.width) - inset)
+            const leftSpace = Math.max(1, rootX + anchor.x - available.x - inset)
+            let chooseRight = dockEdge === 2 ? rightSpace >= leftSpace : !(leftSpace >= rightSpace)
+            if ((chooseRight ? rightSpace : leftSpace) < minWidth
+                    && (chooseRight ? leftSpace : rightSpace) > (chooseRight ? rightSpace : leftSpace))
+                chooseRight = !chooseRight
+            requestedWidth = Math.min(requestedWidth, chooseRight ? rightSpace : leftSpace)
             screenX = chooseRight ? rootX + anchor.x + anchor.width : rootX + anchor.x - requestedWidth
-            screenY = Math.max(screenGeometry.y + inset,
+            screenY = Math.max(available.y + inset,
                 Math.min(bottomEdge - requestedHeight - inset, centerY - requestedHeight / 2))
         } else {
-            const below = bottomEdge - (rootY + anchor.y + anchor.height) - inset
-            const above = rootY + anchor.y - screenGeometry.y - inset
-            const preferBelow = dockEdge === 0
-            const chooseBelow = preferBelow ? below >= above : !(above >= below)
-            requestedHeight = Math.max(1, Math.min(requestedHeight, chooseBelow ? below : above))
-            screenX = Math.max(screenGeometry.x + inset,
+            const below = Math.max(1, bottomEdge - (rootY + anchor.y + anchor.height) - inset)
+            const above = Math.max(1, rootY + anchor.y - available.y - inset)
+            let chooseBelow = dockEdge === 0 ? below >= above : dockEdge === 1 ? below > above : below >= above
+            if ((chooseBelow ? below : above) < minHeight
+                    && (chooseBelow ? above : below) > (chooseBelow ? below : above))
+                chooseBelow = !chooseBelow
+            requestedHeight = Math.min(requestedHeight, chooseBelow ? below : above)
+            screenX = Math.max(available.x + inset,
                 Math.min(rightEdge - requestedWidth - inset, centerX - requestedWidth / 2))
             screenY = chooseBelow ? rootY + anchor.y + anchor.height : rootY + anchor.y - requestedHeight
         }
-        screenX = Math.max(screenGeometry.x + inset,
+        screenX = Math.max(available.x + inset,
             Math.min(rightEdge - requestedWidth - inset, screenX))
-        screenY = Math.max(screenGeometry.y + inset,
+        screenY = Math.max(available.y + inset,
             Math.min(bottomEdge - requestedHeight - inset, screenY))
         x = screenX - rootX
         y = screenY - rootY
@@ -382,7 +429,8 @@ QQC2.Popup {
 
     background: Rectangle {
         radius: DockSettings.cornerRadius
-        color: popup.surface
+        color: Qt.rgba(popup.surface.r, popup.surface.g, popup.surface.b,
+                       DockSettings.applicationLauncherBackgroundOpacity)
         border.width: 1
         border.color: popup.borderColor
     }
@@ -399,6 +447,52 @@ QQC2.Popup {
             sourceComponent: popup.launcherState.style === "start" ? startComponent
                 : popup.launcherState.style === "hierarchical" ? hierarchicalComponent : launchpadComponent
             onLoaded: popup.traceOpenTiming("page-loaded")
+        }
+
+        Item {
+            id: resizeHandle
+            objectName: "applicationLauncherResizeHandle"
+            anchors.right: parent.right
+            anchors.bottom: parent.bottom
+            width: 24
+            height: 24
+            z: 100
+            Accessible.role: Accessible.Button
+            Accessible.name: i18n("Resize Application Launcher")
+
+            Kirigami.Icon {
+                anchors.centerIn: parent
+                width: Kirigami.Units.iconSizes.small
+                height: width
+                source: "transform-scale"
+                color: popup.secondaryForeground
+                opacity: 0.65
+                Accessible.ignored: true
+            }
+
+            MouseArea {
+                id: resizeMouse
+                anchors.fill: parent
+                hoverEnabled: true
+                cursorShape: Qt.SizeFDiagCursor
+                property real startWidth: 0
+                property real startHeight: 0
+                property point startPoint
+
+                onPressed: function(mouse) {
+                    startWidth = popup.width
+                    startHeight = popup.height
+                    startPoint = mapToItem(null, mouse.x, mouse.y)
+                }
+                onPositionChanged: function(mouse) {
+                    if (!pressed) return
+                    const point = mapToItem(null, mouse.x, mouse.y)
+                    popup.applyResize(startWidth + point.x - startPoint.x,
+                                      startHeight + point.y - startPoint.y)
+                }
+                onReleased: popup.saveCurrentSize()
+                onCanceled: popup.saveCurrentSize()
+            }
         }
     }
 
@@ -450,6 +544,7 @@ QQC2.Popup {
     Connections {
         target: DockView
         function onScreenGeometryChanged() { if (popup.visible) popup.close() }
+        function onAvailableGeometryChanged() { if (popup.visible) popup.close() }
         function onEdgeChanged() { if (popup.visible) popup.close() }
     }
 

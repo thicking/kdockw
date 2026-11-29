@@ -32,6 +32,7 @@ Item {
 
         function init() {
             DockView.screenGeometry = Qt.rect(0, 0, root.width, root.height)
+            DockView.availableGeometry = Qt.rect(0, 0, 0, 0)
             DockView.edge = 0
             DockVisibility.dockVisible = true
             DockModel.applicationLauncherState.style = "launchpad"
@@ -447,6 +448,163 @@ Item {
                     tryVerify(() => !popup.visible)
                 }
             }
+        }
+
+        function test_popup_stays_inside_available_work_area() {
+            DockView.availableGeometry = Qt.rect(30, 40, root.width - 60, root.height - 80)
+            for (let edge = 0; edge < 4; ++edge) {
+                DockView.edge = edge
+                if (edge === 0) { anchor.x = 560; anchor.y = 0 }
+                if (edge === 1) { anchor.x = 560; anchor.y = root.height - anchor.height }
+                if (edge === 2) { anchor.x = 0; anchor.y = 370 }
+                if (edge === 3) { anchor.x = root.width - anchor.width; anchor.y = 370 }
+                popup.requestedWidth = 1100
+                popup.requestedHeight = 700
+                popup.positionNearDock()
+                const available = popup.effectiveAvailableGeometry
+                verify(popup.screenX >= available.x, "popup starts before work area on edge " + edge)
+                verify(popup.screenY >= available.y, "popup starts above work area on edge " + edge)
+                verify(popup.screenX + popup.width <= available.x + available.width + 1,
+                    "popup exceeds work area width on edge " + edge)
+                verify(popup.screenY + popup.height <= available.y + available.height + 1,
+                    "popup exceeds work area height on edge " + edge)
+            }
+            DockView.availableGeometry = Qt.rect(0, 0, 0, 0)
+        }
+
+        function test_launchpad_diagnostic_route_keeps_the_default_page() {
+            const apps = Array.from({ length: 6 }, (_, index) => ({
+                id: `org.example.route${index}.desktop`,
+                type: "application",
+                name: `Route ${index}`,
+                icon: "application-x-executable"
+            }))
+            DockModel.applicationCatalog.applications = apps
+            DockModel.applicationCatalog.menuTree = apps
+            DockModel.applicationCatalog.ready = true
+            DockView.launcherDiagnosticPage = "launchpad"
+            popup.openFor(anchor)
+            tryVerify(() => popup.visible)
+            const loader = findChild(popup, "applicationLauncherStyleLoader")
+            tryVerify(() => loader.item !== null)
+            compare(loader.item.objectName, "applicationLauncherLaunchpad")
+            verify(popup.configureDiagnosticRoute())
+            compare(loader.item.currentFolderId, "")
+            popup.close()
+            DockView.launcherDiagnosticPage = ""
+        }
+
+        function test_popup_fits_a_tiny_work_area() {
+            DockView.availableGeometry = Qt.rect(0, 0, 300, 240)
+            popup.requestedWidth = 900
+            popup.requestedHeight = 600
+            for (let edge = 0; edge < 4; ++edge) {
+                DockView.edge = edge
+                if (edge === 0) { anchor.x = 120; anchor.y = 0 }
+                if (edge === 1) { anchor.x = 120; anchor.y = 192 }
+                if (edge === 2) { anchor.x = 0; anchor.y = 96 }
+                if (edge === 3) { anchor.x = 252; anchor.y = 96 }
+                popup.positionNearDock()
+                const available = popup.effectiveAvailableGeometry
+                verify(popup.requestedWidth <= available.width, "width exceeds tiny work area on edge " + edge)
+                verify(popup.requestedHeight <= available.height, "height exceeds tiny work area on edge " + edge)
+                verify(popup.screenX >= available.x, "popup starts before tiny work area on edge " + edge)
+                verify(popup.screenY >= available.y, "popup starts above tiny work area on edge " + edge)
+                verify(popup.screenX + popup.implicitWidth <= available.x + available.width + 1,
+                    "popup exceeds tiny work area width on edge " + edge)
+                verify(popup.screenY + popup.implicitHeight <= available.y + available.height + 1,
+                    "popup exceeds tiny work area height on edge " + edge)
+            }
+            DockView.availableGeometry = Qt.rect(0, 0, 0, 0)
+        }
+
+        function test_resize_clamps_and_persists_per_style() {
+            DockModel.applicationLauncherState.style = "launchpad"
+            popup.openFor(anchor)
+            tryVerify(() => popup.visible)
+            popup.applyResize(420, 380)
+            compare(popup.requestedWidth, 420)
+            compare(popup.requestedHeight, 380)
+            compare(popup.implicitWidth, 420)
+            compare(popup.implicitHeight, 380)
+            tryCompare(popup, "width", 420)
+            tryCompare(popup, "height", 380)
+            popup.saveCurrentSize()
+            compare(DockSettings.applicationLauncherLaunchpadWidth, Math.round(popup.width))
+            compare(DockSettings.applicationLauncherLaunchpadHeight, Math.round(popup.height))
+            popup.close()
+            popup.openFor(anchor)
+            tryVerify(() => popup.visible)
+            compare(popup.requestedWidth, 420)
+            compare(popup.requestedHeight, 380)
+            popup.close()
+            popup.applyResize(100, 100)
+            verify(popup.requestedWidth >= popup.resizeMinimumWidth)
+            verify(popup.requestedHeight >= popup.resizeMinimumHeight)
+            DockSettings.applicationLauncherLaunchpadWidth = 900
+            DockSettings.applicationLauncherLaunchpadHeight = 600
+        }
+
+        function test_compact_close_button_and_page_counter_setting() {
+            const apps = Array.from({ length: 200 }, (_, index) => ({
+                id: `org.example.launcher${index}.desktop`,
+                type: "application",
+                name: `Application ${index}`,
+                icon: "application-x-executable"
+            }))
+            DockModel.applicationCatalog.applications = apps
+            DockModel.applicationCatalog.menuTree = apps
+            DockModel.applicationCatalog.ready = true
+            DockSettings.applicationLauncherCompactCloseButton = false
+            DockSettings.applicationLauncherShowPageCounter = true
+            popup.openFor(anchor)
+            tryVerify(() => popup.visible)
+            const loader = findChild(popup, "applicationLauncherStyleLoader")
+            tryVerify(() => loader.item !== null)
+            const page = loader.item
+            verify(page.pageCount > 1)
+            const normalClose = findChild(popup, "launchpadCloseButton")
+            const compactClose = findChild(popup, "launchpadCompactCloseButton")
+            const counter = findChild(popup, "launchpadPageCount")
+            const indicators = findChild(popup, "launchpadPageIndicators")
+            verify(normalClose.visible && !compactClose.visible)
+            verify(counter.visible && indicators.visible)
+            DockSettings.applicationLauncherCompactCloseButton = true
+            DockSettings.applicationLauncherShowPageCounter = false
+            tryVerify(() => !normalClose.visible && compactClose.visible)
+            tryVerify(() => !counter.visible)
+            verify(indicators.visible)
+            popup.close()
+            DockSettings.applicationLauncherCompactCloseButton = false
+            DockSettings.applicationLauncherShowPageCounter = true
+        }
+
+        function test_background_opacity_only_changes_surface_alpha() {
+            DockSettings.applicationLauncherBackgroundOpacity = 0.6
+            compare(Math.round(popup.background.color.a * 100), 60)
+            DockSettings.applicationLauncherBackgroundOpacity = 1.0
+            compare(Math.round(popup.background.color.a * 100), 100)
+        }
+
+        function test_page_counter_is_hidden_for_single_page() {
+            const apps = Array.from({ length: 6 }, (_, index) => ({
+                id: `org.example.single${index}.desktop`,
+                type: "application",
+                name: `Single ${index}`,
+                icon: "application-x-executable"
+            }))
+            DockModel.applicationCatalog.applications = apps
+            DockModel.applicationCatalog.menuTree = apps
+            DockModel.applicationCatalog.ready = true
+            DockSettings.applicationLauncherShowPageCounter = true
+            popup.openFor(anchor)
+            tryVerify(() => popup.visible)
+            const loader = findChild(popup, "applicationLauncherStyleLoader")
+            tryVerify(() => loader.item !== null)
+            compare(loader.item.pageCount, 1)
+            const counter = findChild(popup, "launchpadPageCount")
+            verify(!counter.visible)
+            popup.close()
         }
 
         function test_large_catalogs_virtualize_offscreen_delegates() {
