@@ -1529,8 +1529,12 @@ msgid "Automatically check for updates"
 msgstr "Автоматически проверять обновления"
 
 #: src/qml/SettingsDialog.qml
-msgid "Check for stable KDockW releases no more than once every 24 hours."
-msgstr "Проверять стабильные выпуски KDockW не чаще одного раза в 24 часа."
+msgid "Check for stable KDockW releases about every 3 hours while the dock is running."
+msgstr "Проверять стабильные выпуски KDockW примерно каждые 3 часа, пока док запущен."
+
+#: src/update/releaseupdatechecker.cpp
+msgid "GitHub temporarily limits update checks. Try again after %1."
+msgstr "GitHub временно ограничивает проверку обновлений. Повторите попытку после %1."
 
 #: src/qml/SettingsDialog.qml
 msgid "Notify about new versions"

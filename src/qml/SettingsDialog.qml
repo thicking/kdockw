@@ -239,7 +239,7 @@ Kirigami.AbstractApplicationWindow {
                 FormCard.FormSwitchDelegate {
                     objectName: "automaticUpdateChecksSwitch"
                     text: i18n("Automatically check for updates")
-                    description: i18n("Check for stable KDockW releases no more than once every 24 hours.")
+                    description: i18n("Check for stable KDockW releases about every 3 hours while the dock is running.")
                     checked: UpdateChecker.automaticChecksEnabled
                     onToggled: UpdateChecker.automaticChecksEnabled = checked
                 }
@@ -274,6 +274,12 @@ Kirigami.AbstractApplicationWindow {
                     objectName: "updateCheckerStatus"
                     text: UpdateChecker.statusMessage
                     description: i18n("Installed version: %1", UpdateChecker.installedVersion)
+                }
+
+                FormCard.FormTextDelegate {
+                    objectName: "updateCheckerStatusDetail"
+                    visible: UpdateChecker.statusDetail.length > 0
+                    text: UpdateChecker.statusDetail
                 }
 
                 FormCard.FormDelegateSeparator {}

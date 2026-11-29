@@ -4,9 +4,11 @@
 #include "releaseupdatechecker.h"
 
 #include "kdockw.h"
+#include "updatecheckschedule.h"
 
 #include <KLocalizedString>
 
+#include <QDBusConnection>
 #include <QDesktopServices>
 #include <QDir>
 #include <QFile>
@@ -21,6 +23,7 @@
 #include <QRegularExpression>
 #include <QTimeZone>
 
+#include <algorithm>
 #include <array>
 
 namespace kdockw
@@ -30,7 +33,9 @@ namespace
 
 constexpr qsizetype kMaximumResponseSize = 1024 * 1024;
 constexpr int kTransferTimeoutMs = 15000;
-constexpr qint64 kAutomaticCheckIntervalSeconds = 24 * 60 * 60;
+// Qt timers use a monotonic clock. Re-evaluating at least hourly bounds the
+// delay after a wall-clock jump without polling the network.
+constexpr qint64 kMaximumScheduleTimerMs = 60 * 60 * 1000;
 const QRegularExpression kVersionPattern(QStringLiteral(R"(^(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)(-dev)?$)"));
 const QRegularExpression kReleaseTagPattern(QStringLiteral(R"(^kdockw-v(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$)"));
 
@@ -75,6 +80,68 @@ std::optional<QUrl> parseReleaseUrl(const QString &value, const QString &version
         return std::nullopt;
     }
     return expected;
+}
+
+QByteArray headerValue(QNetworkReply *reply, const QByteArray &name)
+{
+    return reply->rawHeader(name).trimmed();
+}
+
+bool isRateLimitResponse(int statusCode, QNetworkReply *reply, const QByteArray &body)
+{
+    if (statusCode == 429) {
+        return true;
+    }
+    if (statusCode != 403) {
+        return false;
+    }
+    if (headerValue(reply, QByteArrayLiteral("X-RateLimit-Remaining")) == QByteArrayLiteral("0")) {
+        return true;
+    }
+    if (!headerValue(reply, QByteArrayLiteral("Retry-After")).isEmpty()) {
+        return true;
+    }
+    bool resetOk = false;
+    const qint64 reset = headerValue(reply, QByteArrayLiteral("X-RateLimit-Reset")).toLongLong(&resetOk);
+    if (resetOk && reset > QDateTime::currentDateTimeUtc().toSecsSinceEpoch()) {
+        return true;
+    }
+    const QByteArray lowered = body.toLower();
+    return lowered.contains(QByteArrayLiteral("rate limit")) || lowered.contains(QByteArrayLiteral("abuse detection"));
+}
+
+/// Parse Retry-After seconds or an HTTP-date, then X-RateLimit-Reset, and keep
+/// the latest usable server deadline. Invalid values are ignored.
+std::optional<QDateTime> parseServerRetryDeadline(QNetworkReply *reply, const QDateTime &now)
+{
+    std::optional<QDateTime> deadline;
+    const auto consider = [&deadline, &now](const QDateTime &candidate) {
+        if (!candidate.isValid() || candidate <= now) {
+            return;
+        }
+        if (now.secsTo(candidate) > kMaximumServerRetryHorizonSeconds) {
+            return;
+        }
+        if (!deadline || candidate > *deadline) {
+            deadline = candidate.toUTC();
+        }
+    };
+
+    const QByteArray retryAfter = headerValue(reply, QByteArrayLiteral("Retry-After"));
+    bool isSeconds = false;
+    const qint64 seconds = retryAfter.toLongLong(&isSeconds);
+    if (isSeconds) {
+        consider(now.addSecs(seconds));
+    } else if (!retryAfter.isEmpty()) {
+        consider(QDateTime::fromString(QString::fromLatin1(retryAfter), Qt::RFC2822Date).toUTC());
+    }
+
+    bool resetOk = false;
+    const qint64 reset = headerValue(reply, QByteArrayLiteral("X-RateLimit-Reset")).toLongLong(&resetOk);
+    if (resetOk) {
+        consider(QDateTime::fromSecsSinceEpoch(reset, QTimeZone::UTC));
+    }
+    return deadline;
 }
 
 } // namespace
@@ -188,6 +255,36 @@ ReleaseUpdateChecker::ReleaseUpdateChecker(KDockWSettings *settings,
     Q_ASSERT(m_apiEndpoint.isEmpty() || isSafeApiEndpoint(m_apiEndpoint));
     m_network.setTransferTimeout(transferTimeoutMs > 0 ? transferTimeoutMs : kTransferTimeoutMs);
 
+    m_scheduleTimer.setSingleShot(true);
+    m_scheduleTimer.setTimerType(Qt::CoarseTimer);
+    connect(&m_scheduleTimer, &QTimer::timeout, this, &ReleaseUpdateChecker::scheduleAutomaticCheck);
+#ifdef KDOCKW_DIAGNOSTIC_BUILD
+    if (m_diagnosticTestMode
+        && (m_apiEndpoint.host() == QLatin1String("127.0.0.1") || m_apiEndpoint.host() == QLatin1String("::1"))) {
+        const int interval = qEnvironmentVariableIntValue("KDOCKW_DIAGNOSTIC_UPDATE_INTERVAL_SECONDS");
+        const int retry = qEnvironmentVariableIntValue("KDOCKW_DIAGNOSTIC_UPDATE_RETRY_SECONDS");
+        if (interval >= 10 && interval <= 24 * 60 * 60) {
+            m_automaticIntervalSeconds = interval;
+        }
+        if (retry >= 5 && retry <= 60 * 60) {
+            m_transientRetrySeconds = retry;
+        }
+        if (m_automaticIntervalSeconds != kAutomaticCheckIntervalSeconds
+            || m_transientRetrySeconds != kTransientRetryIntervalSeconds) {
+            qInfo() << "KDockW diagnostic update schedule:" << m_automaticIntervalSeconds << "s interval,"
+                    << m_transientRetrySeconds << "s transient retry; loopback mock only";
+        }
+    }
+#endif
+    if (QDBusConnection::systemBus().isConnected()) {
+        QDBusConnection::systemBus().connect(QStringLiteral("org.freedesktop.login1"),
+                                             QStringLiteral("/org/freedesktop/login1"),
+                                             QStringLiteral("org.freedesktop.login1.Manager"),
+                                             QStringLiteral("PrepareForSleep"),
+                                             this,
+                                             SLOT(handlePrepareForSleep(bool)));
+    }
+
     const QString cachedVersion = m_settings->cachedReleaseVersion();
     const QUrl cachedUrl = canonicalReleaseUrl(cachedVersion);
     if (!cachedUrl.isEmpty()) {
@@ -203,6 +300,7 @@ ReleaseUpdateChecker::ReleaseUpdateChecker(KDockWSettings *settings,
 
 ReleaseUpdateChecker::~ReleaseUpdateChecker()
 {
+    m_scheduleTimer.stop();
     if (m_reply) {
         m_reply->abort();
     }
@@ -220,6 +318,7 @@ void ReleaseUpdateChecker::setAutomaticChecksEnabled(bool enabled)
     }
     m_settings->setCheckForUpdatesAutomatically(enabled);
     Q_EMIT automaticChecksEnabledChanged();
+    scheduleAutomaticCheck();
 }
 
 bool ReleaseUpdateChecker::notificationsEnabled() const
@@ -264,6 +363,11 @@ QString ReleaseUpdateChecker::statusMessage() const
     default:
         return i18n("Update check has not been run");
     }
+}
+
+QString ReleaseUpdateChecker::statusDetail() const
+{
+    return m_statusDetail;
 }
 
 QString ReleaseUpdateChecker::installedVersion() const
@@ -323,44 +427,116 @@ void ReleaseUpdateChecker::setDiagnosticReleaseVersion(const QString &version)
 
 void ReleaseUpdateChecker::checkManually()
 {
-    startCheck(false);
+    if (checking()) {
+        return;
+    }
+    if (const auto retryAt = retryDeadline()) {
+        reportRateLimit(*retryAt);
+        scheduleAutomaticCheck();
+        return;
+    }
+    startCheck(CheckOrigin::Manual);
 }
 
 void ReleaseUpdateChecker::checkAutomaticallyIfDue()
 {
     maybeNotifyAboutRelease();
+    scheduleAutomaticCheck();
+}
+
+QDateTime ReleaseUpdateChecker::nextAutomaticCheckAt() const
+{
+    if (!automaticChecksEnabled() || checking()) {
+        return {};
+    }
+    const auto now = QDateTime::currentDateTimeUtc();
+    const auto decision = decideUpdateCheck({now,
+                                             storedDateTime(m_settings->lastSuccessfulUpdateCheck()),
+                                             storedDateTime(m_settings->lastAutomaticUpdateAttempt()),
+                                             retryDeadline(),
+                                             automaticChecksEnabled(),
+                                             checking(),
+                                             m_automaticIntervalSeconds,
+                                             m_transientRetrySeconds});
+    if (decision.action == UpdateCheckAction::CheckNow) {
+        return now;
+    }
+    return decision.action == UpdateCheckAction::Wait ? decision.dueAt : QDateTime{};
+}
+
+void ReleaseUpdateChecker::scheduleAutomaticCheck()
+{
+    m_scheduleTimer.stop();
     if (!automaticChecksEnabled() || checking()) {
         return;
     }
-    const QDateTime now = QDateTime::currentDateTimeUtc();
-    const auto lastAttempt = storedDateTime(m_settings->lastAutomaticUpdateAttempt());
-    if (lastAttempt && lastAttempt->secsTo(now) < kAutomaticCheckIntervalSeconds) {
+
+    const auto now = QDateTime::currentDateTimeUtc();
+    const auto decision = decideUpdateCheck({now,
+                                             storedDateTime(m_settings->lastSuccessfulUpdateCheck()),
+                                             storedDateTime(m_settings->lastAutomaticUpdateAttempt()),
+                                             retryDeadline(),
+                                             automaticChecksEnabled(),
+                                             checking(),
+                                             m_automaticIntervalSeconds,
+                                             m_transientRetrySeconds});
+    if (decision.action == UpdateCheckAction::CheckNow) {
+        startCheck(CheckOrigin::Automatic);
+        if (!checking() && m_status == Failed) {
+            // A synchronous refusal (for example an invalid endpoint) must not
+            // spin the timer; apply the normal transient backoff instead.
+            m_scheduleTimer.start(static_cast<int>(m_transientRetrySeconds * 1000));
+        }
         return;
     }
-    m_settings->setLastAutomaticUpdateAttempt(now.toString(Qt::ISODateWithMs));
-    m_settings->save();
-    startCheck(true);
+    if (decision.action == UpdateCheckAction::Wait && decision.dueAt.isValid()) {
+        scheduleTimerUntil(decision.dueAt);
+    }
 }
 
-void ReleaseUpdateChecker::startCheck(bool automatic)
+void ReleaseUpdateChecker::scheduleTimerUntil(const QDateTime &dueAt)
 {
-    Q_UNUSED(automatic);
+    const qint64 remaining = QDateTime::currentDateTimeUtc().msecsTo(dueAt);
+    const qint64 bounded = std::clamp<qint64>(remaining, 0, kMaximumScheduleTimerMs);
+    m_scheduleTimer.start(static_cast<int>(bounded));
+}
+
+void ReleaseUpdateChecker::handlePrepareForSleep(bool sleeping)
+{
+    if (sleeping) {
+        return;
+    }
+    // Re-evaluate exactly once after resume. A due check runs immediately; an
+    // outstanding request is left alone and missed intervals do not queue up.
+    scheduleAutomaticCheck();
+}
+
+void ReleaseUpdateChecker::startCheck(CheckOrigin origin)
+{
     if (checking()) {
         return;
     }
+    m_scheduleTimer.stop();
     if (m_apiEndpoint.isEmpty()) {
-        setStatus(Failed);
+        reportFailure();
         return;
     }
     if (!isSafeApiEndpoint(m_apiEndpoint)) {
-        setStatus(Failed);
+        reportFailure();
         return;
     }
-    const auto retryAt = storedDateTime(m_settings->releaseApiRetryAfter());
-    if (retryAt && retryAt->secsTo(QDateTime::currentDateTimeUtc()) < 0) {
-        setStatus(Failed);
+    const auto now = QDateTime::currentDateTimeUtc();
+    if (const auto retryAt = retryDeadline()) {
+        reportRateLimit(*retryAt);
         return;
     }
+
+    // Record every attempt for the persisted 15-minute transient backoff. This
+    // keeps restarts from bypassing a retry that just failed, while the
+    // three-hour interval itself is measured only from successful checks.
+    m_settings->setLastAutomaticUpdateAttempt(now.toString(Qt::ISODateWithMs));
+    m_settings->save();
+    Q_UNUSED(origin);
 
     QNetworkRequest request(m_apiEndpoint);
     request.setRawHeader(QByteArrayLiteral("Accept"), QByteArrayLiteral("application/vnd.github+json"));
@@ -382,6 +558,7 @@ void ReleaseUpdateChecker::startCheck(bool automatic)
 
     m_response.clear();
     m_responseTooLarge = false;
+    setStatusDetail({});
     setStatus(Checking);
     m_reply = m_network.get(request);
     connect(m_reply, &QIODevice::readyRead, this, &ReleaseUpdateChecker::consumeReplyData);
@@ -411,7 +588,7 @@ void ReleaseUpdateChecker::finishReply()
 {
     QPointer<QNetworkReply> reply = m_reply;
     if (!reply) {
-        setStatus(Failed);
+        reportFailure();
         return;
     }
     consumeReplyData();
@@ -419,38 +596,53 @@ void ReleaseUpdateChecker::finishReply()
 
     const int statusCode = reply->attribute(QNetworkRequest::HttpStatusCodeAttribute).toInt();
     if (m_responseTooLarge) {
-        setStatus(Failed);
+        reportFailure();
     } else if (statusCode == 304) {
         const QString cachedVersion = m_settings->cachedReleaseVersion();
         const QUrl cachedUrl = canonicalReleaseUrl(cachedVersion);
         if (cachedUrl.isEmpty() && m_settings->lastSuccessfulUpdateCheck().isEmpty()) {
-            setStatus(Failed);
+            reportFailure();
         } else {
             if (cachedUrl.isEmpty()) {
                 acceptSuccessfulCheck(std::nullopt, {});
             } else {
                 acceptSuccessfulCheck(StableRelease{cachedVersion, cachedUrl}, {});
             }
+            if (const QByteArray etag = reply->rawHeader(QByteArrayLiteral("ETag")); !etag.isEmpty()) {
+                m_settings->setReleasesApiETag(QString::fromUtf8(etag));
+                m_settings->save();
+            }
+            persistRateLimitReset(reply);
         }
     } else if (statusCode == 403 || statusCode == 429) {
-        persistRetryAfter(reply);
-        setStatus(Failed);
+        if (isRateLimitResponse(statusCode, reply, m_response)) {
+            persistRetryAfter(reply);
+            if (const auto retryAt = retryDeadline()) {
+                reportRateLimit(*retryAt);
+            } else {
+                reportFailure();
+            }
+        } else {
+            reportFailure();
+        }
     } else if (statusCode != 200 || reply->error() != QNetworkReply::NoError) {
-        setStatus(Failed);
+        reportFailure();
     } else {
         const ReleaseCatalogResult catalog = parseReleaseCatalog(m_response);
         if (!catalog.valid) {
-            setStatus(Failed);
+            reportFailure();
         } else {
             if (reply->rawHeader(QByteArrayLiteral("ETag")).isEmpty()) {
                 m_settings->setReleasesApiETag(QString());
             }
             acceptSuccessfulCheck(catalog.latest, reply->rawHeader(QByteArrayLiteral("ETag")));
+            persistRateLimitReset(reply);
         }
     }
 
     m_response.clear();
     reply->deleteLater();
+    scheduleAutomaticCheck();
 }
 
 void ReleaseUpdateChecker::setStatus(Status status)
@@ -462,6 +654,30 @@ void ReleaseUpdateChecker::setStatus(Status status)
     Q_EMIT statusChanged();
 }
 
+void ReleaseUpdateChecker::setStatusDetail(QString detail)
+{
+    if (m_statusDetail == detail) {
+        return;
+    }
+    m_statusDetail = std::move(detail);
+    Q_EMIT statusChanged();
+}
+
+void ReleaseUpdateChecker::reportFailure(const QString &detail)
+{
+    setStatusDetail(detail);
+    setStatus(Failed);
+}
+
+void ReleaseUpdateChecker::reportRateLimit(const QDateTime &retryAt)
+{
+    setStatusDetail(i18n("GitHub temporarily limits update checks. Try again after %1.",
+                         QLocale().toString(retryAt.toLocalTime(), QLocale::ShortFormat)));
+    if (m_status != UpdateAvailable && m_status != UpToDate) {
+        setStatus(Failed);
+    }
+}
+
 void ReleaseUpdateChecker::acceptSuccessfulCheck(const std::optional<StableRelease> &release, const QByteArray &etag)
 {
     setCachedRelease(release);
@@ -471,6 +687,7 @@ void ReleaseUpdateChecker::acceptSuccessfulCheck(const std::optional<StableRelea
     m_settings->setLastSuccessfulUpdateCheck(QDateTime::currentDateTimeUtc().toString(Qt::ISODateWithMs));
     m_settings->setReleaseApiRetryAfter(QString());
     m_settings->save();
+    setStatusDetail({});
     Q_EMIT lastSuccessfulCheckChanged();
     setStatus(updateAvailable() ? UpdateAvailable : UpToDate);
     maybeNotifyAboutRelease();
@@ -506,37 +723,49 @@ std::optional<QDateTime> ReleaseUpdateChecker::storedDateTime(const QString &val
     if (value.isEmpty()) {
         return std::nullopt;
     }
-    const QDateTime dateTime = QDateTime::fromString(value, Qt::ISODateWithMs);
+    QDateTime dateTime = QDateTime::fromString(value, Qt::ISODateWithMs);
+    if (!dateTime.isValid()) {
+        dateTime = QDateTime::fromString(value, Qt::ISODate);
+    }
     if (!dateTime.isValid()) {
         return std::nullopt;
     }
     return dateTime.toUTC();
 }
 
+std::optional<QDateTime> ReleaseUpdateChecker::retryDeadline() const
+{
+    const auto retryAt = storedDateTime(m_settings->releaseApiRetryAfter());
+    if (!retryAt) {
+        return std::nullopt;
+    }
+    const QDateTime now = QDateTime::currentDateTimeUtc();
+    if (*retryAt <= now || now.secsTo(*retryAt) > kMaximumServerRetryHorizonSeconds) {
+        return std::nullopt;
+    }
+    return retryAt;
+}
+
 void ReleaseUpdateChecker::persistRetryAfter(QNetworkReply *reply)
 {
     const QDateTime now = QDateTime::currentDateTimeUtc();
-    QDateTime retryAt;
-    const QByteArray retryAfter = reply->rawHeader(QByteArrayLiteral("Retry-After")).trimmed();
-    bool isSeconds = false;
-    const qint64 seconds = retryAfter.toLongLong(&isSeconds);
-    if (isSeconds && seconds >= 0 && seconds <= 7 * 24 * 60 * 60) {
-        retryAt = now.addSecs(seconds);
-    } else if (!retryAfter.isEmpty()) {
-        retryAt = QDateTime::fromString(QString::fromLatin1(retryAfter), Qt::RFC2822Date).toUTC();
-    }
-    if (!retryAt.isValid()) {
-        bool resetOk = false;
-        const qint64 reset = reply->rawHeader(QByteArrayLiteral("X-RateLimit-Reset")).toLongLong(&resetOk);
-        if (resetOk && reset > now.toSecsSinceEpoch() && reset - now.toSecsSinceEpoch() <= 7 * 24 * 60 * 60) {
-            retryAt = QDateTime::fromSecsSinceEpoch(reset, QTimeZone::UTC);
-        }
-    }
-    if (!retryAt.isValid()) {
+    std::optional<QDateTime> retryAt = parseServerRetryDeadline(reply, now);
+    if (!retryAt) {
+        // Existing policy for a rate-limit response without usable headers.
         retryAt = now.addSecs(60 * 60);
     }
-    if (retryAt.isValid()) {
-        m_settings->setReleaseApiRetryAfter(retryAt.toString(Qt::ISODateWithMs));
+    m_settings->setReleaseApiRetryAfter(retryAt->toString(Qt::ISODateWithMs));
+    m_settings->save();
+}
+
+void ReleaseUpdateChecker::persistRateLimitReset(QNetworkReply *reply)
+{
+    if (headerValue(reply, QByteArrayLiteral("X-RateLimit-Remaining")) != QByteArrayLiteral("0")) {
+        return;
+    }
+    const QDateTime now = QDateTime::currentDateTimeUtc();
+    if (const auto retryAt = parseServerRetryDeadline(reply, now)) {
+        m_settings->setReleaseApiRetryAfter(retryAt->toString(Qt::ISODateWithMs));
         m_settings->save();
     }
 }

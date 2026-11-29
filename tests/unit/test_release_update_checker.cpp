@@ -3,6 +3,7 @@
 
 #include "kdockw.h"
 #include "update/releaseupdatechecker.h"
+#include "update/updatecheckschedule.h"
 
 #include <catch2/catch_test_macros.hpp>
 
@@ -451,4 +452,315 @@ TEST_CASE("Production update checker cannot enable diagnostic mock mode", "[upda
 #else
     SUCCEED("Diagnostic mock controls are compiled only into diagnostic builds");
 #endif
+}
+
+TEST_CASE("Automatic update scheduling uses successful checks and bounded retries", "[updates][schedule]")
+{
+    using kdockw::UpdateCheckAction;
+    using kdockw::UpdateCheckInput;
+    using kdockw::UpdateCheckReason;
+
+    const QDateTime now = QDateTime::fromString(QStringLiteral("2026-11-29T12:00:00Z"), Qt::ISODate);
+    REQUIRE(now.isValid());
+    const auto ago = [&now](int seconds) { return now.addSecs(-seconds); };
+    const auto fromNow = [&now](int seconds) { return now.addSecs(seconds); };
+
+    auto input = [&now] {
+        UpdateCheckInput value;
+        value.now = now;
+        return value;
+    };
+
+    {
+        auto value = input();
+        value.automaticChecksEnabled = false;
+        const auto decision = kdockw::decideUpdateCheck(value);
+        CHECK(decision.action == UpdateCheckAction::Disabled);
+        CHECK(decision.reason == UpdateCheckReason::AutomaticChecksDisabled);
+    }
+    {
+        auto value = input();
+        value.checkInFlight = true;
+        const auto decision = kdockw::decideUpdateCheck(value);
+        CHECK(decision.action == UpdateCheckAction::Blocked);
+        CHECK(decision.reason == UpdateCheckReason::CheckInFlight);
+    }
+    {
+        const auto decision = kdockw::decideUpdateCheck(input());
+        CHECK(decision.action == UpdateCheckAction::CheckNow);
+        CHECK(decision.reason == UpdateCheckReason::NoHistory);
+    }
+    {
+        auto value = input();
+        value.lastSuccessfulCheck = ago(2 * 60 * 60 + 59 * 60);
+        const auto decision = kdockw::decideUpdateCheck(value);
+        CHECK(decision.action == UpdateCheckAction::Wait);
+        CHECK(decision.reason == UpdateCheckReason::WaitingForInterval);
+        CHECK(decision.dueAt == value.lastSuccessfulCheck->addSecs(kdockw::kAutomaticCheckIntervalSeconds));
+    }
+    {
+        auto value = input();
+        value.lastSuccessfulCheck = ago(3 * 60 * 60);
+        const auto decision = kdockw::decideUpdateCheck(value);
+        CHECK(decision.action == UpdateCheckAction::CheckNow);
+    }
+    {
+        auto value = input();
+        value.lastSuccessfulCheck = ago(4 * 60 * 60);
+        value.lastAutomaticAttempt = ago(5 * 60);
+        const auto decision = kdockw::decideUpdateCheck(value);
+        CHECK(decision.action == UpdateCheckAction::Wait);
+        CHECK(decision.reason == UpdateCheckReason::WaitingForTransientRetry);
+        CHECK(decision.dueAt == value.lastAutomaticAttempt->addSecs(kdockw::kTransientRetryIntervalSeconds));
+    }
+    {
+        auto value = input();
+        value.lastSuccessfulCheck = ago(4 * 60 * 60);
+        value.lastAutomaticAttempt = ago(16 * 60);
+        const auto decision = kdockw::decideUpdateCheck(value);
+        CHECK(decision.action == UpdateCheckAction::CheckNow);
+    }
+    {
+        // A failed attempt never shortens the remaining successful interval.
+        auto value = input();
+        value.lastSuccessfulCheck = ago(60 * 60);
+        value.lastAutomaticAttempt = ago(10 * 60);
+        const auto decision = kdockw::decideUpdateCheck(value);
+        CHECK(decision.action == UpdateCheckAction::Wait);
+        CHECK(decision.reason == UpdateCheckReason::WaitingForInterval);
+        CHECK(decision.dueAt == value.lastSuccessfulCheck->addSecs(kdockw::kAutomaticCheckIntervalSeconds));
+    }
+    {
+        auto value = input();
+        value.lastSuccessfulCheck = ago(4 * 60 * 60);
+        value.retryAfter = fromNow(30 * 60);
+        const auto decision = kdockw::decideUpdateCheck(value);
+        CHECK(decision.action == UpdateCheckAction::Wait);
+        CHECK(decision.reason == UpdateCheckReason::WaitingForRateLimit);
+        CHECK(decision.dueAt == *value.retryAfter);
+    }
+    {
+        // The later of the local retry and the server deadline wins.
+        auto value = input();
+        value.lastSuccessfulCheck = ago(4 * 60 * 60);
+        value.lastAutomaticAttempt = ago(10 * 60);
+        value.retryAfter = fromNow(20 * 60);
+        const auto decision = kdockw::decideUpdateCheck(value);
+        CHECK(decision.action == UpdateCheckAction::Wait);
+        CHECK(decision.reason == UpdateCheckReason::WaitingForRateLimit);
+        CHECK(decision.dueAt == *value.retryAfter);
+    }
+    {
+        // Clock skew in either direction must not block checks indefinitely.
+        auto value = input();
+        value.lastSuccessfulCheck = fromNow(24 * 60 * 60);
+        value.lastAutomaticAttempt = fromNow(60 * 60);
+        value.retryAfter = fromNow(30 * 24 * 60 * 60);
+        const auto decision = kdockw::decideUpdateCheck(value);
+        CHECK(decision.action == UpdateCheckAction::CheckNow);
+    }
+    {
+        // Diagnostic-only overrides still follow the same decision rules.
+        auto value = input();
+        value.lastSuccessfulCheck = ago(30);
+        value.intervalSeconds = 60;
+        const auto decision = kdockw::decideUpdateCheck(value);
+        CHECK(decision.action == UpdateCheckAction::Wait);
+        CHECK(decision.dueAt == value.lastSuccessfulCheck->addSecs(60));
+    }
+}
+
+TEST_CASE("Automatic checks start at startup and reuse a recent successful check", "[updates][schedule][http]")
+{
+    TemporarySettings config;
+    LocalApi api;
+    api.responseFactory = [](const QByteArray &, int) { return LocalApi::httpResponse(200, QByteArrayLiteral("[]")); };
+
+    kdockw::ReleaseUpdateChecker fresh(&config.settings, QStringLiteral("0.3.0"), api.url());
+    fresh.checkAutomaticallyIfDue();
+    QTRY_COMPARE_WITH_TIMEOUT(api.requestCount, 1, 5000);
+    QTRY_COMPARE_WITH_TIMEOUT(fresh.status(), kdockw::ReleaseUpdateChecker::UpToDate, 5000);
+    CHECK_FALSE(config.settings.lastSuccessfulUpdateCheck().isEmpty());
+    CHECK_FALSE(config.settings.lastAutomaticUpdateAttempt().isEmpty());
+
+    TemporarySettings recent;
+    recent.settings.setLastSuccessfulUpdateCheck(QDateTime::currentDateTimeUtc().addSecs(-2 * 60 * 60).toString(Qt::ISODateWithMs));
+    recent.settings.save();
+    kdockw::ReleaseUpdateChecker waiting(&recent.settings, QStringLiteral("0.3.0"), api.url());
+    waiting.checkAutomaticallyIfDue();
+    QTest::qWait(100);
+    CHECK(api.requestCount == 1);
+    const qint64 remaining = QDateTime::currentDateTimeUtc().secsTo(waiting.nextAutomaticCheckAt());
+    CHECK(remaining > 59 * 60);
+    CHECK(remaining <= 61 * 60);
+}
+
+TEST_CASE("A failed automatic check is retried after fifteen minutes and survives a restart", "[updates][schedule][http]")
+{
+    TemporarySettings config;
+    LocalApi api;
+    api.responseFactory = [](const QByteArray &, int) { return LocalApi::httpResponse(503, QByteArrayLiteral("{}")); };
+    config.settings.setLastSuccessfulUpdateCheck(QDateTime::currentDateTimeUtc().addSecs(-4 * 60 * 60).toString(Qt::ISODateWithMs));
+    config.settings.save();
+
+    kdockw::ReleaseUpdateChecker checker(&config.settings, QStringLiteral("0.3.0"), api.url());
+    checker.checkAutomaticallyIfDue();
+    QTRY_COMPARE_WITH_TIMEOUT(api.requestCount, 1, 5000);
+    QTRY_COMPARE_WITH_TIMEOUT(checker.status(), kdockw::ReleaseUpdateChecker::Failed, 5000);
+    const qint64 retryIn = QDateTime::currentDateTimeUtc().secsTo(checker.nextAutomaticCheckAt());
+    CHECK(retryIn > 13 * 60);
+    CHECK(retryIn <= 15 * 60);
+
+    // A second evaluation (startup or resume) must not bypass the persisted
+    // backoff and create a request loop.
+    checker.checkAutomaticallyIfDue();
+    QTest::qWait(100);
+    CHECK(api.requestCount == 1);
+
+    KDockWSettings restarted;
+    restarted.setSharedConfig(KSharedConfig::openConfig(config.directory.filePath(QStringLiteral("kdockwrc")), KConfig::SimpleConfig));
+    restarted.load();
+    CHECK_FALSE(restarted.lastAutomaticUpdateAttempt().isEmpty());
+    kdockw::ReleaseUpdateChecker afterRestart(&restarted, QStringLiteral("0.3.0"), api.url());
+    afterRestart.checkAutomaticallyIfDue();
+    QTest::qWait(100);
+    CHECK(api.requestCount == 1);
+}
+
+TEST_CASE("Manual checks respect server rate limits and show a clear reason", "[updates][schedule][manual]")
+{
+    TemporarySettings config;
+    LocalApi api;
+    api.responseFactory = [](const QByteArray &, int) { return LocalApi::httpResponse(200, QByteArrayLiteral("[]")); };
+    const QDateTime retryAt = QDateTime::currentDateTimeUtc().addSecs(30 * 60);
+    config.settings.setReleaseApiRetryAfter(retryAt.toString(Qt::ISODateWithMs));
+    config.settings.save();
+
+    kdockw::ReleaseUpdateChecker checker(&config.settings, QStringLiteral("0.3.0"), api.url());
+    checker.checkManually();
+    QTest::qWait(100);
+    CHECK(api.requestCount == 0);
+    CHECK(checker.status() == kdockw::ReleaseUpdateChecker::Failed);
+    CHECK_FALSE(checker.statusDetail().isEmpty());
+    CHECK(checker.statusDetail().contains(QStringLiteral("GitHub")));
+}
+
+TEST_CASE("Successful manual checks update the three-hour automatic schedule", "[updates][schedule][manual]")
+{
+    TemporarySettings config;
+    LocalApi api;
+    api.responseFactory = [](const QByteArray &, int) { return LocalApi::httpResponse(200, QByteArrayLiteral("[]")); };
+    config.settings.setLastSuccessfulUpdateCheck(QDateTime::currentDateTimeUtc().addSecs(-2 * 60 * 60).toString(Qt::ISODateWithMs));
+    config.settings.save();
+
+    kdockw::ReleaseUpdateChecker checker(&config.settings, QStringLiteral("0.3.0"), api.url());
+    checker.checkManually();
+    QTRY_COMPARE_WITH_TIMEOUT(checker.status(), kdockw::ReleaseUpdateChecker::UpToDate, 5000);
+    const qint64 remaining = QDateTime::currentDateTimeUtc().secsTo(checker.nextAutomaticCheckAt());
+    CHECK(remaining > 2 * 60 * 60 + 59 * 60);
+    CHECK(remaining <= 3 * 60 * 60 + 5);
+}
+
+TEST_CASE("Ordinary 403 responses do not create a rate-limit deadline", "[updates][schedule][http]")
+{
+    TemporarySettings config;
+    LocalApi api;
+    api.responseFactory = [](const QByteArray &, int) { return LocalApi::httpResponse(403, QByteArrayLiteral("{}")); };
+    kdockw::ReleaseUpdateChecker checker(&config.settings, QStringLiteral("0.3.0"), api.url());
+    checker.checkManually();
+    QTRY_COMPARE_WITH_TIMEOUT(checker.status(), kdockw::ReleaseUpdateChecker::Failed, 5000);
+    CHECK(config.settings.releaseApiRetryAfter().isEmpty());
+}
+
+TEST_CASE("Rate-limit 403 and Retry-After dates are persisted", "[updates][schedule][http]")
+{
+    {
+        TemporarySettings config;
+        LocalApi api;
+        api.responseFactory = [](const QByteArray &, int) {
+            const qint64 reset = QDateTime::currentDateTimeUtc().toSecsSinceEpoch() + 120;
+            return LocalApi::httpResponse(403,
+                                          QByteArrayLiteral("{\"message\":\"API rate limit exceeded\"}"),
+                                          {{QByteArrayLiteral("X-RateLimit-Remaining"), QByteArrayLiteral("0")},
+                                           {QByteArrayLiteral("X-RateLimit-Reset"), QByteArray::number(reset)}});
+        };
+        kdockw::ReleaseUpdateChecker checker(&config.settings, QStringLiteral("0.3.0"), api.url());
+        checker.checkManually();
+        QTRY_COMPARE_WITH_TIMEOUT(checker.status(), kdockw::ReleaseUpdateChecker::Failed, 5000);
+        CHECK_FALSE(config.settings.releaseApiRetryAfter().isEmpty());
+    }
+    {
+        TemporarySettings config;
+        LocalApi api;
+        api.responseFactory = [](const QByteArray &, int) {
+            const QByteArray date = QDateTime::currentDateTimeUtc().addSecs(90).toString(Qt::RFC2822Date).toLatin1();
+            return LocalApi::httpResponse(429, QByteArrayLiteral("{}"), {{QByteArrayLiteral("Retry-After"), date}});
+        };
+        kdockw::ReleaseUpdateChecker checker(&config.settings, QStringLiteral("0.3.0"), api.url());
+        checker.checkManually();
+        QTRY_COMPARE_WITH_TIMEOUT(checker.status(), kdockw::ReleaseUpdateChecker::Failed, 5000);
+        const QDateTime stored = QDateTime::fromString(config.settings.releaseApiRetryAfter(), Qt::ISODateWithMs);
+        REQUIRE(stored.isValid());
+        const qint64 seconds = QDateTime::currentDateTimeUtc().secsTo(stored);
+        CHECK(seconds > 60);
+        CHECK(seconds <= 95);
+    }
+}
+
+TEST_CASE("A valid 304 refreshes the successful-check timestamp and the schedule", "[updates][schedule][http][etag]")
+{
+    TemporarySettings config;
+    LocalApi api;
+    api.responseFactory = [](const QByteArray &request, int) {
+        CHECK(request.contains(QByteArrayLiteral("If-None-Match: \"v3\"")));
+        return LocalApi::httpResponse(304);
+    };
+    const QString old = QDateTime::currentDateTimeUtc().addSecs(-60 * 60).toString(Qt::ISODateWithMs);
+    config.settings.setCachedReleaseVersion(QStringLiteral("0.3.1"));
+    config.settings.setCachedReleaseUrl(kdockw::canonicalReleaseUrl(QStringLiteral("0.3.1")).toString(QUrl::FullyEncoded));
+    config.settings.setReleasesApiETag(QStringLiteral("\"v3\""));
+    config.settings.setLastSuccessfulUpdateCheck(old);
+    config.settings.setLastAutomaticUpdateAttempt(old);
+    config.settings.save();
+
+    kdockw::ReleaseUpdateChecker checker(&config.settings, QStringLiteral("0.3.0"), api.url());
+    checker.checkManually();
+    QTRY_COMPARE_WITH_TIMEOUT(checker.status(), kdockw::ReleaseUpdateChecker::UpdateAvailable, 5000);
+    CHECK(config.settings.lastSuccessfulUpdateCheck() != old);
+    const qint64 remaining = QDateTime::currentDateTimeUtc().secsTo(checker.nextAutomaticCheckAt());
+    CHECK(remaining > 2 * 60 * 60 + 59 * 60);
+}
+
+TEST_CASE("Exhausted X-RateLimit-Remaining delays the next check", "[updates][schedule][http]")
+{
+    TemporarySettings config;
+    LocalApi api;
+    api.responseFactory = [](const QByteArray &, int) {
+        const qint64 reset = QDateTime::currentDateTimeUtc().toSecsSinceEpoch() + 300;
+        return LocalApi::httpResponse(200,
+                                      QByteArrayLiteral("[]"),
+                                      {{QByteArrayLiteral("X-RateLimit-Remaining"), QByteArrayLiteral("0")},
+                                       {QByteArrayLiteral("X-RateLimit-Reset"), QByteArray::number(reset)}});
+    };
+    kdockw::ReleaseUpdateChecker checker(&config.settings, QStringLiteral("0.3.0"), api.url());
+    checker.checkManually();
+    QTRY_COMPARE_WITH_TIMEOUT(checker.status(), kdockw::ReleaseUpdateChecker::UpToDate, 5000);
+    CHECK_FALSE(config.settings.releaseApiRetryAfter().isEmpty());
+    // The successful check still starts a fresh three-hour interval; the
+    // five-minute reset only matters when it is later than that interval.
+    const qint64 remaining = QDateTime::currentDateTimeUtc().secsTo(checker.nextAutomaticCheckAt());
+    CHECK(remaining > 2 * 60 * 60 + 59 * 60);
+    CHECK(remaining <= 3 * 60 * 60 + 5);
+}
+
+TEST_CASE("Manual checks never create a second parallel request", "[updates][schedule][manual]")
+{
+    TemporarySettings config;
+    LocalApi api;
+    api.responseFactory = [](const QByteArray &, int) { return LocalApi::httpResponse(200, QByteArrayLiteral("[]")); };
+    kdockw::ReleaseUpdateChecker checker(&config.settings, QStringLiteral("0.3.0"), api.url());
+    checker.checkManually();
+    checker.checkManually();
+    QTRY_COMPARE_WITH_TIMEOUT(checker.status(), kdockw::ReleaseUpdateChecker::UpToDate, 5000);
+    CHECK(api.requestCount == 1);
 }

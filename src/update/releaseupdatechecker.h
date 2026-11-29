@@ -5,9 +5,12 @@
 
 #include <QByteArray>
 #include <QDateTime>
+#include "update/updatecheckschedule.h"
+
 #include <QNetworkAccessManager>
 #include <QObject>
 #include <QPointer>
+#include <QTimer>
 #include <QUrl>
 
 #include <optional>
@@ -46,6 +49,7 @@ class ReleaseUpdateChecker final : public QObject
     Q_PROPERTY(bool checking READ checking NOTIFY statusChanged)
     Q_PROPERTY(Status status READ status NOTIFY statusChanged)
     Q_PROPERTY(QString statusMessage READ statusMessage NOTIFY statusChanged)
+    Q_PROPERTY(QString statusDetail READ statusDetail NOTIFY statusChanged)
     Q_PROPERTY(QString installedVersion READ installedVersion CONSTANT)
     Q_PROPERTY(QString latestReleaseVersion READ latestReleaseVersion NOTIFY releaseChanged)
     Q_PROPERTY(QUrl latestReleaseUrl READ latestReleaseUrl NOTIFY releaseChanged)
@@ -82,6 +86,7 @@ public:
     [[nodiscard]] bool checking() const;
     [[nodiscard]] Status status() const;
     [[nodiscard]] QString statusMessage() const;
+    [[nodiscard]] QString statusDetail() const;
     [[nodiscard]] QString installedVersion() const;
     [[nodiscard]] QString latestReleaseVersion() const;
     [[nodiscard]] QUrl latestReleaseUrl() const;
@@ -96,9 +101,15 @@ public:
     void openReleasePageForVersion(const QString &version, const QUrl &url);
     Q_INVOKABLE void setDiagnosticReleaseVersion(const QString &version);
 
-    /// Starts at most one automatic request per 24 hours. Called once during
-    /// application startup; a failed request is retried on a later startup.
+    /// Re-evaluates the automatic schedule. Called at startup and after system
+    /// resume; also arms the single-shot timer that keeps checks running while
+    /// the dock stays open.
     void checkAutomaticallyIfDue();
+
+    /// The earliest time an automatic check may run, or a null value when
+    /// automatic checks are disabled or a request is in flight. Exposed for
+    /// deterministic scheduling tests and diagnostics.
+    [[nodiscard]] QDateTime nextAutomaticCheckAt() const;
 
 Q_SIGNALS:
     void automaticChecksEnabledChanged();
@@ -110,17 +121,33 @@ Q_SIGNALS:
     void newReleaseAvailable(const QString &version, const QUrl &url);
 
 private:
-    void startCheck(bool automatic);
+    enum class CheckOrigin {
+        Automatic,
+        Manual,
+    };
+
+    void startCheck(CheckOrigin origin);
+    void scheduleAutomaticCheck();
+    void scheduleTimerUntil(const QDateTime &dueAt);
     void consumeReplyData();
     void finishReply();
     void setStatus(Status status);
+    void setStatusDetail(QString detail);
+    void reportFailure(const QString &detail = {});
+    void reportRateLimit(const QDateTime &retryAt);
     void acceptSuccessfulCheck(const std::optional<StableRelease> &release, const QByteArray &etag);
     void setCachedRelease(const std::optional<StableRelease> &release);
     void maybeNotifyAboutRelease();
     void openValidatedReleasePage(const QUrl &url);
     [[nodiscard]] std::optional<QDateTime> storedDateTime(const QString &value) const;
+    [[nodiscard]] std::optional<QDateTime> retryDeadline() const;
     void persistRetryAfter(QNetworkReply *reply);
+    void persistRateLimitReset(QNetworkReply *reply);
 
+private Q_SLOTS:
+    void handlePrepareForSleep(bool sleeping);
+
+private:
     KDockWSettings *m_settings;
     const QString m_installedVersion;
     const QUrl m_apiEndpoint;
@@ -128,9 +155,13 @@ private:
     const QString m_diagnosticReleaseOpenLogPath;
     QNetworkAccessManager m_network;
     QPointer<QNetworkReply> m_reply;
+    QTimer m_scheduleTimer;
     QByteArray m_response;
     bool m_responseTooLarge = false;
+    qint64 m_automaticIntervalSeconds = kAutomaticCheckIntervalSeconds;
+    qint64 m_transientRetrySeconds = kTransientRetryIntervalSeconds;
     Status m_status = NotChecked;
+    QString m_statusDetail;
     QString m_latestVersion;
     QUrl m_latestUrl;
     QString m_diagnosticReleaseVersion = QStringLiteral("0.3.1");
