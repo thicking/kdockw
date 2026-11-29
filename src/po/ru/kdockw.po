@@ -1608,13 +1608,9 @@ msgstr "Локальная проверка уведомлений"
 msgid "Only a loopback mock is used. Opening a release is recorded locally; no browser is started."
 msgstr "Используется только локальный mock-сервер. Нажатие кнопки открытия записывается в файл; браузер не запускается."
 
-#: src/qml/settings/GeneralPage.qml
-msgid "Check mock release 0.3.1"
-msgstr "Проверить mock-выпуск 0.3.1"
-
-#: src/qml/settings/GeneralPage.qml
-msgid "Check mock release 0.3.2"
-msgstr "Проверить mock-выпуск 0.3.2"
+#: src/qml/settings/DiagnosticUpdateNotificationControls.qml
+msgid "Check mock release %1"
+msgstr "Проверить mock-выпуск %1"
 
 #: src/qml/settings/GeneralPage.qml
 msgid "Release action log: %1"
