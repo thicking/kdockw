@@ -171,8 +171,8 @@ QQC2.Popup {
     }
 
     function saveCurrentSize() {
-        const w = Math.round(width)
-        const h = Math.round(height)
+        const w = Math.round(requestedWidth)
+        const h = Math.round(requestedHeight)
         if (launcherState.style === "start") {
             DockSettings.applicationLauncherStartWidth = w
             DockSettings.applicationLauncherStartHeight = h
@@ -480,8 +480,8 @@ QQC2.Popup {
                 property point startPoint
 
                 onPressed: function(mouse) {
-                    startWidth = popup.width
-                    startHeight = popup.height
+                    startWidth = popup.requestedWidth
+                    startHeight = popup.requestedHeight
                     startPoint = mapToItem(null, mouse.x, mouse.y)
                 }
                 onPositionChanged: function(mouse) {

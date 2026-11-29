@@ -326,6 +326,7 @@ ColumnLayout {
             onClicked: launcherPopup.close()
         }
         ApplicationLauncherCompactCloseButton {
+            Layout.alignment: Qt.AlignVCenter
             objectName: "launchpadCompactCloseButton"
             visible: DockSettings.applicationLauncherCompactCloseButton
             launcherPopup: launcherPopup
