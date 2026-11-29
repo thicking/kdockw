@@ -25,13 +25,16 @@ and profile names, then delegate to the shared v0.7 launcher implementation.
 | Shared lock and archive | same directory: `lock`, `archive/` |
 | KWin authorization entry | `<normal user data home>/applications/kdockw-v080-diagnostic-release.desktop` |
 | Diagnostic KGlobalAccel group | `kdockw-diagnostic` in the normal `kglobalshortcutsrc` |
+| Qt QML/shader/pipeline cache | normal `~/.cache/kdockw`, managed by Qt and disposable |
 
 There is no separate diagnostic `XDG_CONFIG_HOME`, `XDG_DATA_HOME`,
 `XDG_CACHE_HOME` or `XDG_DATA_DIRS`. KDockW keeps no application-owned cache
 or state directory in v0.8.0: the config file is the only persistent KDockW
-state, and preview frames/caches are process-local. Shared KDE resources such
-as KService, the icon theme, the notification catalog and KWin's sycoca are
-read from the normal installed locations.
+state, and preview frames/caches are process-local. Qt may write its normal
+QML, shader and pipeline caches under `~/.cache/kdockw`; those are disposable
+Qt caches and contain no KDockW settings or diagnostic state. Shared KDE
+resources such as KService, the icon theme, the notification catalog and KWin's
+sycoca are read from the normal installed locations.
 
 The shared record is outside every Git worktree. Two launcher copies therefore
 see the same desktop-wide diagnostic session instead of believing that they

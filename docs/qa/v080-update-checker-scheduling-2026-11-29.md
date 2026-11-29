@@ -652,6 +652,7 @@ KDockW isolates only its own data explicitly:
 | KGlobalAccel | normal `kglobalshortcutsrc`, separate `kdockw-diagnostic` group | KDE-managed |
 | KService / icons / notifyrc / sycoca | normal installed KDE locations | read-only |
 | Preview frames and model caches | process-local memory | no disk |
+| Qt QML/shader/pipeline cache | normal `~/.cache/kdockw`, managed by Qt | disposable, no KDockW settings |
 | Diagnostic cache/state | none; KDockW has no application-owned cache or state directory | — |
 
 ### Trash safety
