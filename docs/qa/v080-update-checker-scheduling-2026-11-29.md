@@ -284,8 +284,7 @@ notification was seen, and neither diagnostic button produced one.
 - Final owner-ready state: profile `update-checker-review`, scenario `success`,
   `LastNotifiedReleaseVersion=0.8.1`; `0.8.2` is not marked as shown, so changing
   the scenario to `next` produces the next notification and action test.
-- Final HEAD: `50cbb6b58b198e5a534c9a50ffd51abdedc8dad3` at the time of this
-  verification; the final documentation commit may be a docs-only descendant.
+- Final HEAD: `19d2eb23e22958eaa33849bcfc3f5969c2879e00`.
   Candidate GNU Build ID: `244c1a16fb841ae91851e63a2314457f4325d94a`.
 
 ## Commits
@@ -297,6 +296,8 @@ notification was seen, and neither diagnostic button produced one.
 - `8985eb1` — `fix(update): clear diagnostic schedule overrides`
 - `4b01ebc` — `fix(update): parse GMT Retry-After dates`
 - `41a52fa` — `fix(update): make diagnostic notifications reproducible`
+- `6dd8b82` — `fix(update): honor diagnostic version selection`
+- `19d2eb2` — `i18n(update): localize dynamic mock release buttons`
 - final docs/QA commit — `docs: record final update checker verification`
 
 ## Flaky-test evidence
@@ -314,10 +315,10 @@ Assertions and the failure contract were not weakened.
 
 | Check | Result | Log |
 | --- | --- | --- |
-| Production Release build | PASS | `build-prod-notify2.log` |
-| Diagnostic Release build and install | PASS | `build-diag-notify2.log` |
-| Production CTest | **286/286 passed** | `ctest-prod-notify.log` |
-| Diagnostic CTest | **290/290 passed** | `ctest-diag-notify.log` |
+| Production Release build | PASS | `build-prod-notify3.log` |
+| Diagnostic Release build and install | PASS | `build-diag-notify3.log` |
+| Production CTest | **286/286 passed** | `ctest-prod-notify2.log` |
+| Diagnostic CTest | **290/290 passed** | `ctest-diag-notify2.log` |
 | Update-checker unit tests, diagnostic | 159 assertions / 27 cases pass | terminal run |
 | Update-checker unit tests, production | 139 assertions / 27 cases pass | terminal run |
 | Launcher Python suite | 18/18 pass | `launcher-group-3.log` |
