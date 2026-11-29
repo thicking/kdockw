@@ -116,7 +116,7 @@ void showTrashBusy()
     // KIO's trash protocol allows two worker instances. Emptying while a move
     // is still in flight can interleave the trash-info updates, so keep the two
     // destructive operations from overlapping.
-    KNotification::event(QStringLiteral("Trash: busy"),
+    KNotification::event(QStringLiteral("trash-busy"),
                          i18n("Trash Busy"),
                          i18n("Wait until the current Trash operation finishes."),
                          QStringLiteral("user-trash"),

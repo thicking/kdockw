@@ -11,3 +11,11 @@ Comment=A new stable KDockW release is available
 Comment[ru]=Доступна новая стабильная версия KDockW
 Action=Popup
 Urgency=Low
+
+[Event/trash-busy]
+Name=Trash busy
+Name[ru]=Корзина занята
+Comment=Wait until the current Trash operation finishes
+Comment[ru]=Дождитесь завершения текущей операции с корзиной
+Action=Popup
+Urgency=Normal
