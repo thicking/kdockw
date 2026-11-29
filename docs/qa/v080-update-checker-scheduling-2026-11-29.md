@@ -311,12 +311,12 @@ Assertions and the failure contract were not weakened.
 
 | Check | Result | Log |
 | --- | --- | --- |
-| Production Release build | PASS | `build-prod-final3.log` |
-| Diagnostic Release build and install | PASS | `build-diag-final3.log` |
+| Production Release build | PASS | `build-prod-notify2.log` |
+| Diagnostic Release build and install | PASS | `build-diag-notify2.log` |
 | Production CTest | **286/286 passed** | `ctest-prod-notify.log` |
 | Diagnostic CTest | **290/290 passed** | `ctest-diag-notify.log` |
-| Update-checker unit tests, diagnostic | 150 assertions / 26 cases pass | terminal run |
-| Update-checker unit tests, production | 138 assertions / 26 cases pass | terminal run |
+| Update-checker unit tests, diagnostic | 159 assertions / 27 cases pass | terminal run |
+| Update-checker unit tests, production | 139 assertions / 27 cases pass | terminal run |
 | Launcher Python suite | 18/18 pass | `launcher-group-3.log` |
 | 30 sequential target runs | 30/30 pass | `launcher-target-30.log` |
 | 3 full launcher group runs | 3/3 pass | `launcher-group-3.log` |
