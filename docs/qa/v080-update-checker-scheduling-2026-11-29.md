@@ -3,7 +3,7 @@
 Date: 2026-11-29
 Branch: `feat/v0.8.0-adaptive-dock-sizing`
 Base HEAD: `0ad1f664f8fc7c198eb595bb87a7c6d303ee626d`
-Status: implementation and automated verification; owner acceptance pending.
+Status: **owner accepted 2026-11-29; task done**.
 
 ## Scope
 
@@ -912,3 +912,23 @@ The production config SHA-256 was
 switches and remains identical after the final candidate start. Its mtime is
 still the stable v0.7.2 startup update-check time. The earlier historical
 baseline `967e3816…` is retained only as pre-refactor evidence.
+
+## Owner acceptance — 2026-11-29
+
+The owner completed the manual acceptance and confirmed:
+
+- clean Konsole environment;
+- normal applications launched with the real user settings;
+- Diagnostic Environment Leakage is absent;
+- the complete Rate Limit message is visible, including the date and time of
+  the next allowed check;
+- recovery after Rate Limit;
+- automatic schedule;
+- a real Plasma system notification for version 0.8.2;
+- notification deduplication.
+
+The Update Checker Scheduling task is therefore `done`. The agent did not run
+these pointer/visual scenarios itself; they are recorded from the owner's
+confirmation. The previously recorded NOT VERIFIED items remain:
+full DEB/RPM package builds, `clang-format`, and the real logind wake scenario.
+
