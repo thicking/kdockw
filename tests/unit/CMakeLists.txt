@@ -78,3 +78,10 @@ if(DBUS_RUN_SESSION_EXECUTABLE)
         ENVIRONMENT "QT_QPA_PLATFORM=offscreen"
     )
 endif()
+
+add_executable(kdockw_launch_environment_tests test_launch_environment.cpp)
+target_link_libraries(kdockw_launch_environment_tests PRIVATE kdockw_lib Qt6::Core)
+if(KDOCKW_DIAGNOSTIC_BUILD)
+    add_test(NAME kdockw_launch_environment_tests COMMAND kdockw_launch_environment_tests)
+    set_tests_properties(kdockw_launch_environment_tests PROPERTIES LABELS "launcher" TIMEOUT 10)
+endif()
