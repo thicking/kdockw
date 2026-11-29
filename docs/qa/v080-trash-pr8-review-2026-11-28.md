@@ -865,7 +865,7 @@ passed separately.
 Final candidate:
 
 - Version: `0.8.0-dev`
-- Integration HEAD: `9c2ecf6c1c8c2505676057047eba0663dcdbc60f`
+- Integration HEAD at candidate start: `9c2ecf6c1c8c2505676057047eba0663dcdbc60f` (later documentation-only commits do not change the binary)
 - GNU Build ID: `776c9a152a363ebed5b73228441056ea902a5f5b`
 - Integration worktree:
   `.agent-work/worktrees/trash-hardening-integration/`
