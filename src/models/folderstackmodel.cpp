@@ -3,6 +3,8 @@
 
 #include "folderstackmodel.h"
 
+#include "utils/launchenvironment.h"
+
 #include <KDirModel>
 #include <KDirLister>
 #include <KCoreDirLister>
@@ -259,7 +261,10 @@ void FolderStackModel::openUrlWithDefaultApplication(const QUrl &url)
             Q_EMIT itemOpenFailed(message);
         }
     });
-    job->start();
+    {
+        LaunchEnvironment::ScopedProduction environment;
+        job->start();
+    }
 }
 
 void FolderStackModel::reportJobError(int errorCode, const QString &)

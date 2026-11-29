@@ -59,6 +59,7 @@ recorded_local_state="${recorded_local_state:-$state_file}"
 recorded_profile="$(kdockw_state_get profile)"
 recorded_worktree="$(kdockw_state_get worktree)"
 recorded_mock_service="$(kdockw_state_get mock_service)"
+recorded_production_env_file="$(kdockw_state_get production_env_file)"
 
 for absolute_path in "$candidate_binary" "$desktop_file" "$stable_binary" "$runtime_data_home" \
     "$runtime_cache_home" "$data_home" "$recorded_local_state" "$recorded_diagnostic_root"; do
@@ -72,6 +73,10 @@ done
     || fail "restore state belongs to a different desktop ID: $desktop_id"
 [[ "$desktop_file" == "${data_home}/applications/${desktop_id}" ]] \
     || fail "restore state Desktop Entry path is outside the recorded data home"
+if [[ -n "$recorded_production_env_file" ]]; then
+    [[ "$recorded_production_env_file" == /* && "$recorded_production_env_file" == "${recorded_diagnostic_root}"/* ]] \
+        || fail "restore state production environment file is outside the diagnostic root"
+fi
 [[ "$recorded_local_state" == "${recorded_diagnostic_root}/launcher-state/restore-state" ]] \
     || fail "restore state local record is outside the recorded diagnostic root"
 case "$recorded_desktop_candidate" in
@@ -201,12 +206,26 @@ if ((${#running_pids[@]} > 0)); then
     fi
 fi
 
+restore_environment_unset=()
+restore_environment_set=()
+if [[ -n "$recorded_production_env_file" && -f "$recorded_production_env_file" ]]; then
+    while IFS= read -r environment_line || [[ -n "$environment_line" ]]; do
+        [[ -z "$environment_line" || "$environment_line" == \#* ]] && continue
+        if [[ "$environment_line" == unset:* ]]; then
+            restore_environment_unset+=(-u "${environment_line#unset:}")
+        elif [[ "$environment_line" == *=* ]]; then
+            restore_environment_set+=("$environment_line")
+        fi
+    done <"$recorded_production_env_file"
+else
+    restore_environment_set+=("XDG_DATA_HOME=${data_home}" "XDG_DATA_DIRS=${data_dirs}")
+fi
+restore_environment_command=(/usr/bin/env "${restore_environment_unset[@]}" "${restore_environment_set[@]}" "$stable_binary")
+
 systemctl --user is-active --quiet "$recorded_restore_service" && fail "$recorded_restore_service is already active"
 systemd-run --user --no-block --collect --unit="$recorded_restore_service" \
     --property=Type=exec \
-    --setenv="XDG_DATA_HOME=${data_home}" \
-    --setenv="XDG_DATA_DIRS=${data_dirs}" \
-    "$stable_binary"
+    "${restore_environment_command[@]}"
 restored=false
 for _ in {1..50}; do
     if systemctl --user is-active --quiet "$recorded_restore_service"; then

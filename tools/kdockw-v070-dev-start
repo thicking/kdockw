@@ -22,6 +22,7 @@ desktop_candidate="${state_dir}/candidate.desktop"
 runtime_data_home="${state_dir}/runtime-data"
 runtime_cache_home="${state_dir}/runtime-cache"
 state_file="${state_dir}/restore-state"
+production_environment_file="${state_dir}/production-environment"
 candidate_desktop_id="${KDOCKW_CANDIDATE_DESKTOP_ID:-kdockw-v070-diagnostic-release.desktop}"
 config_file="${diagnostic_root}/config/kdockwrc"
 diagnostic_xdg_config_home="${diagnostic_root}/xdg-config"
@@ -250,10 +251,35 @@ for xdg_name in XDG_CONFIG_HOME XDG_CONFIG_DIRS XDG_DATA_HOME XDG_CACHE_HOME; do
     [[ "$xdg_value" == *"${diagnostic_root}"* ]] && fail "manager already has a diagnostic override in $xdg_name"
 done
 
-data_home="$(sed -n 's/^XDG_DATA_HOME=//p' <<<"$manager_env")"
-[[ -n "$data_home" ]] || data_home="${HOME}/.local/share"
+manager_data_home="$(sed -n 's/^XDG_DATA_HOME=//p' <<<"$manager_env")"
+if [[ -n "$manager_data_home" ]] && ! kdockw_path_is_diagnostic "$manager_data_home" "$diagnostic_root" "$build_dir"; then
+    data_home="$manager_data_home"
+elif [[ -n "${XDG_DATA_HOME:-}" ]] && ! kdockw_path_is_diagnostic "${XDG_DATA_HOME}" "$diagnostic_root" "$build_dir"; then
+    data_home="${XDG_DATA_HOME}"
+else
+    data_home="${HOME}/.local/share"
+fi
 manager_cache_home="$(sed -n 's/^XDG_CACHE_HOME=//p' <<<"$manager_env")"
-[[ -n "$manager_cache_home" ]] || manager_cache_home="${HOME}/.cache"
+if [[ -z "$manager_cache_home" || "$manager_cache_home" == *"${diagnostic_root}"* || "$manager_cache_home" == *"${build_dir}"* ]]; then
+    if [[ -n "${XDG_CACHE_HOME:-}" ]] && ! kdockw_path_is_diagnostic "${XDG_CACHE_HOME}" "$diagnostic_root" "$build_dir"; then
+        manager_cache_home="${XDG_CACHE_HOME}"
+    else
+        manager_cache_home="${HOME}/.cache"
+    fi
+fi
+if [[ -z "$manager_data_dirs" || "$manager_data_dirs" == *"${diagnostic_root}"* || "$manager_data_dirs" == *"${build_dir}"* ]]; then
+    manager_data_dirs="/usr/local/share:/usr/share"
+fi
+production_config_home="$(kdockw_resolve_production_config_home \
+    "$manager_config_home" "${KDOCKW_PLASMA_CONFIG_HOME:-}" "${XDG_CONFIG_HOME:-}" \
+    "$HOME" "$diagnostic_root" "$build_dir")" \
+    || fail "cannot determine the production config home safely; inherited diagnostic XDG_CONFIG_HOME is ignored. Set XDG_CONFIG_HOME to the real user config or start from a clean terminal."
+kdockw_write_production_environment "$production_environment_file" "$manager_env" "$diagnostic_root" "$build_dir" \
+    "$HOME" "$production_config_home" "$data_home" "$manager_cache_home" \
+    || fail "could not record the production environment for launched applications"
+if kdockw_path_is_diagnostic "${XDG_CONFIG_HOME:-}" "$diagnostic_root" "$build_dir"; then
+    printf 'Ignoring inherited diagnostic XDG_CONFIG_HOME; production config home: %s\n' "$production_config_home"
+fi
 desktop_file="${data_home}/applications/${candidate_desktop_id}"
 
 refresh_user_sycoca() {
@@ -489,8 +515,7 @@ check_candidate_metadata
 
 # Candidate execution is permitted only after preserving the exact production
 # configuration. Read-only --preflight-only exits above without this step.
-source_config_home="$manager_config_home"
-[[ -n "$source_config_home" ]] || source_config_home="${XDG_CONFIG_HOME:-${HOME}/.config}"
+source_config_home="$production_config_home"
 production_config="${source_config_home}/kdockwrc"
 backup_dir="${diagnostic_root}/backups"
 backup_name="kdockwrc.production"
@@ -623,6 +648,7 @@ session_state=(
     diagnostic_root "$diagnostic_root"
     config_backup "$config_backup"
     local_state_file "$state_file"
+    production_env_file "$production_environment_file"
     profile "${profile_name:-default}"
     worktree "$repo_root"
     git_commit "$KDOCKW_GIT_COMMIT"
@@ -821,6 +847,7 @@ systemd-run --user --no-block --collect --unit="$service" \
     --property="StandardError=append:${log_file}" \
     --setenv='QT_MESSAGE_PATTERN=[%{time boot}] %{category}: %{message}' \
     --setenv="KDOCKW_DIAGNOSTIC_CONFIG=${config_file}" \
+    --setenv="KDOCKW_DIAGNOSTIC_PRODUCTION_ENV_FILE=${production_environment_file}" \
     --setenv="XDG_CONFIG_HOME=${diagnostic_xdg_config_home}" \
     "${task_diagnostic_args[@]}" \
     "${media_popup_trace_args[@]}" \
@@ -861,7 +888,7 @@ done
 restore_pending=false
 trap - EXIT
 
-printf 'Started %s\nBinary: %s\nKWin authorization Desktop ID: %s\nPreview capture mode: %s\nTask diagnostics: %s\nMedia popup trace: %s\nMedia hover debug: %s\nLauncher timing: %s\nModel debug logging: %s\nPerformance diagnostics: %s\nQML Profiler: %s\nKService query trace: %s\nProduction config backup: %s\nSeparate config: %s\nIsolated XDG_CONFIG_HOME: %s\nIsolated XDG_DATA_HOME: %s\nIsolated XDG_CACHE_HOME: %s\nLog: %s\nSession record: %s\nGit: %s (%s), upstream: %s\n' \
+printf 'Started %s\nBinary: %s\nKWin authorization Desktop ID: %s\nPreview capture mode: %s\nTask diagnostics: %s\nMedia popup trace: %s\nMedia hover debug: %s\nLauncher timing: %s\nModel debug logging: %s\nPerformance diagnostics: %s\nQML Profiler: %s\nKService query trace: %s\nProduction config backup: %s\nSeparate config: %s\nIsolated XDG_CONFIG_HOME: %s\nIsolated XDG_DATA_HOME: %s\nIsolated XDG_CACHE_HOME: %s\nLog: %s\nSession record: %s\nProduction environment record: %s\nGit: %s (%s), upstream: %s\n' \
     "$service" "$canonical_binary" "$candidate_desktop_id" "$preview_capture_mode" "$task_diagnostics" "$media_popup_trace" "$media_hover_debug" "$launcher_timing" "$model_debug" "$performance_diagnostics" "$qml_profiler" "$kservice_trace" "$config_backup" "$config_file" "$diagnostic_xdg_config_home" "$runtime_data_home" "$runtime_cache_home" "$log_file" "$KDOCKW_SESSION_FILE" "$KDOCKW_GIT_COMMIT" "$KDOCKW_GIT_BRANCH" "${KDOCKW_GIT_UPSTREAM:-none}"
 if [[ "$release_mock" == true ]]; then
     printf 'Update-checker mock: %s\nUpdate-checker scenario file: %s\nUpdate-checker release action log: %s\nDiagnostic schedule: 60 s interval, 15 s retry (loopback mock only)\n' \

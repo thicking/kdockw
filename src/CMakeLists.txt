@@ -46,6 +46,9 @@ add_library(kdockw_lib STATIC
     update/releaseupdatechecker.h
     update/releaseupdatechecker.cpp
 
+    utils/launchenvironment.h
+    utils/launchenvironment.cpp
+
     config/screensettings.h
     config/screensettings.cpp
 

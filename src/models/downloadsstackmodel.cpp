@@ -3,6 +3,8 @@
 
 #include "downloadsstackmodel.h"
 
+#include "utils/launchenvironment.h"
+
 #include "config/applicationconfig.h"
 #include "downloadprogresssource.h"
 
@@ -1067,7 +1069,10 @@ void DownloadsStackModel::openUrl(const QUrl &url, const QString &mimeType)
             Q_EMIT itemOpenFailed(m_errorMessage);
         }
     });
-    job->start();
+    {
+        LaunchEnvironment::ScopedProduction environment;
+        job->start();
+    }
 }
 
 } // namespace kdockw

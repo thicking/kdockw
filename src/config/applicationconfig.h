@@ -105,6 +105,19 @@ inline int diagnosticUpdateIntervalSeconds()
 #endif
 }
 
+inline QString diagnosticProductionEnvironmentPath()
+{
+#ifdef KDOCKW_DIAGNOSTIC_BUILD
+    static const QString path = [] {
+        const QString value = qEnvironmentVariable("KDOCKW_DIAGNOSTIC_PRODUCTION_ENV_FILE");
+        return !value.isEmpty() && QFileInfo(value).isAbsolute() ? value : QString{};
+    }();
+    return path;
+#else
+    return {};
+#endif
+}
+
 inline int diagnosticUpdateRetrySeconds()
 {
 #ifdef KDOCKW_DIAGNOSTIC_BUILD
@@ -131,6 +144,7 @@ inline void clearDiagnosticLaunchEnvironment()
     qunsetenv("KDOCKW_DIAGNOSTIC_RELEASE_API_URL");
     qunsetenv("KDOCKW_DIAGNOSTIC_RELEASE_OPEN_LOG");
     qunsetenv("KDOCKW_DIAGNOSTIC_DOWNLOADS_DIR");
+    qunsetenv("KDOCKW_DIAGNOSTIC_PRODUCTION_ENV_FILE");
     qunsetenv("KDOCKW_DIAGNOSTIC_UPDATE_INTERVAL_SECONDS");
     qunsetenv("KDOCKW_DIAGNOSTIC_UPDATE_RETRY_SECONDS");
 #endif

@@ -12,6 +12,9 @@ source "${repo_root}/tools/lib/kdockw-diagnostic-session.sh"
 
 test_root="$(mktemp -d "${TMPDIR:-/tmp}/kdockw-launcher-test.XXXXXX")"
 trap 'rm -rf -- "$test_root"' EXIT
+diagnostic_root="${test_root}/diagnostics/v080-dev"
+build_dir="${test_root}/build/v080-diagnostic-release"
+mkdir -p "$diagnostic_root" "$build_dir"
 export KDOCKW_DIAGNOSTIC_SESSION_ROOT="${test_root}/shared-session"
 kdockw_session_init "$repo_root" || { echo "cannot initialize session helpers" >&2; exit 1; }
 
@@ -170,6 +173,62 @@ printf 'two\n' >"$first_record"
 second_archive="$(kdockw_state_archive "$first_record")" || fail "second archive"
 [[ "$first_archive" != "$second_archive" ]] || fail "archive names are not unique"
 [[ -f "$first_archive" && -f "$second_archive" ]] || fail "archived records are missing"
+
+# Production config discovery ignores inherited diagnostic paths and trusts
+# the user manager or a verified Plasma config home first.
+prod_config="${test_root}/prod-config"
+diag_config="${diagnostic_root}/profiles/update-checker-review/xdg-config"
+home_config="${test_root}/home/.config"
+mkdir -p "$prod_config" "$diag_config" "$home_config"
+printf '[General]\n' >"$prod_config/kdockwrc"
+printf '[General]\n' >"$diag_config/kdockwrc"
+printf '[General]\n' >"$home_config/kdockwrc"
+resolved="$(kdockw_resolve_production_config_home "$prod_config" "$diag_config" "$diag_config" \
+    "$test_root/home" "$diagnostic_root" "$build_dir")"
+assert_eq "$resolved" "$prod_config" "manager production config"
+resolved="$(kdockw_resolve_production_config_home "$diag_config" "$prod_config" "$diag_config" \
+    "$test_root/home" "$diagnostic_root" "$build_dir")"
+assert_eq "$resolved" "$prod_config" "verified Plasma config home"
+resolved="$(kdockw_resolve_production_config_home "$diag_config" "$diag_config" "$diag_config" \
+    "$test_root/home" "$diagnostic_root" "$build_dir")"
+assert_eq "$resolved" "$home_config" "home fallback after diagnostic inheritance"
+if kdockw_resolve_production_config_home "$diag_config" "$diag_config" "$diag_config" \
+    "$test_root/missing-home" "$diagnostic_root" "$build_dir"; then
+    fail "diagnostic production config path was accepted"
+fi
+kdockw_path_is_diagnostic "$diagnostic_root/profiles/update-checker-review" "$diagnostic_root" "$build_dir" \
+    || fail "diagnostic root was not recognized"
+if kdockw_path_is_diagnostic "$prod_config" "$diagnostic_root" "$build_dir"; then
+    fail "production config was classified as diagnostic"
+fi
+
+production_env_file="${test_root}/production-environment"
+manager_environment="XDG_CONFIG_HOME=${prod_config}
+XDG_DATA_HOME=${diagnostic_root}/runtime-data
+XDG_DATA_DIRS=/prod/share:/usr/share
+XDG_CACHE_HOME=${test_root}/prod-cache
+XDG_RUNTIME_DIR=/run/user/1000
+QT_LOGGING_RULES=/prod/logging.rules"
+kdockw_write_production_environment "$production_env_file" "$manager_environment" "$diagnostic_root" "$build_dir" \
+    || fail "production environment write"
+grep -qx "XDG_CONFIG_HOME=${prod_config}" "$production_env_file" || fail "production config home not recorded"
+grep -qx 'unset:XDG_DATA_HOME' "$production_env_file" || fail "diagnostic data home was not rejected"
+grep -qx 'XDG_DATA_DIRS=/prod/share:/usr/share' "$production_env_file" || fail "production data dirs not recorded"
+grep -qx 'XDG_RUNTIME_DIR=/run/user/1000' "$production_env_file" || fail "runtime dir was not preserved"
+grep -qx 'QT_LOGGING_RULES=/prod/logging.rules' "$production_env_file" || fail "logging rules not recorded"
+
+custom_config="${test_root}/custom-config"
+custom_data="${test_root}/custom-data"
+custom_cache="${test_root}/custom-cache"
+mkdir -p "$custom_config" "$custom_data" "$custom_cache"
+printf '[General]\n' >"$custom_config/kdockwrc"
+production_env_file="${test_root}/production-environment-custom"
+kdockw_write_production_environment "$production_env_file" $'XDG_RUNTIME_DIR=/run/user/1000' \
+    "$diagnostic_root" "$build_dir" "$test_root/home" "$custom_config" "$custom_data" "$custom_cache" \
+    || fail "production environment custom write"
+grep -qx "XDG_CONFIG_HOME=${custom_config}" "$production_env_file" || fail "custom config home not propagated"
+grep -qx "XDG_DATA_HOME=${custom_data}" "$production_env_file" || fail "custom data home not propagated"
+grep -qx "XDG_CACHE_HOME=${custom_cache}" "$production_env_file" || fail "custom cache home not propagated"
 
 # A repeated restore with no recorded session is a safe no-op, not the
 # misleading "no restore state" failure.

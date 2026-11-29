@@ -3,6 +3,8 @@
 
 #include "desktopactions.h"
 
+#include "utils/launchenvironment.h"
+
 #include <KDesktopFile>
 #include <KIO/ApplicationLauncherJob>
 #include <KNotificationJobUiDelegate>
@@ -84,6 +86,7 @@ void launchDesktopAction(const KServiceAction &action)
     // delegate reports launch errors.
     auto *job = new KIO::ApplicationLauncherJob(action);
     job->setUiDelegate(new KNotificationJobUiDelegate(KJobUiDelegate::AutoErrorHandlingEnabled));
+    LaunchEnvironment::ScopedProduction environment;
     job->start();
 }
 

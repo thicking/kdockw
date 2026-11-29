@@ -3,6 +3,8 @@
 
 #include "systemvolumebackend.h"
 
+#include "utils/launchenvironment.h"
+
 #include <QProcess>
 #include <QProcessEnvironment>
 #include <QLoggingCategory>
@@ -135,7 +137,7 @@ void PactlSystemVolumeBackend::startSubscription()
         scheduleReconnect();
     });
 
-    QProcessEnvironment environment = QProcessEnvironment::systemEnvironment();
+    QProcessEnvironment environment = LaunchEnvironment::forApplication();
     environment.insert(QStringLiteral("LC_ALL"), QStringLiteral("C"));
     m_subscription->setProcessEnvironment(environment);
     m_subscription->setProgram(m_executable);
@@ -305,7 +307,7 @@ void PactlSystemVolumeBackend::runCommand(const QStringList &arguments, CommandC
             completeCommand(-1, {}, m_command ? m_command->errorString() : QString{});
         }
     });
-    QProcessEnvironment environment = QProcessEnvironment::systemEnvironment();
+    QProcessEnvironment environment = LaunchEnvironment::forApplication();
     environment.insert(QStringLiteral("LC_ALL"), QStringLiteral("C"));
     m_command->setProcessEnvironment(environment);
     m_command->setProgram(m_executable);

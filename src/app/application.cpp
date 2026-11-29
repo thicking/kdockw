@@ -16,6 +16,7 @@
 #include "models/plasmafavoritesreader.h"
 #include "models/taskiconprovider.h"
 #include "update/releaseupdatechecker.h"
+#include "utils/launchenvironment.h"
 #include "scenegraph/clippedpipewiresourceitem.h"
 #include "shell/dockshell.h"
 #include "shell/dockview.h"
@@ -325,6 +326,8 @@ void Application::migrateLegacySettings(KDockWSettings *settings)
 
 int Application::run(const KAboutData &aboutData)
 {
+    LaunchEnvironment::initialize();
+
     // Ensure Qt Quick Controls use the KDE Plasma style (needed for Kirigami theming)
     if (QQuickStyle::name().isEmpty()) {
         QQuickStyle::setStyle(QStringLiteral("org.kde.desktop"));

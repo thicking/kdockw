@@ -179,3 +179,93 @@ kdockw_git_metadata() {
     KDOCKW_GIT_WORKTREE="$(git -C "$root" rev-parse --show-toplevel 2>/dev/null || true)"
     return 0
 }
+
+kdockw_path_is_diagnostic() {
+    local candidate="$1"
+    local diagnostic_root="$2"
+    local build_dir="$3"
+    local root resolved
+    [[ -n "$candidate" && "$candidate" == /* ]] || return 1
+    resolved="$(realpath -m -- "$candidate" 2>/dev/null || printf '%s' "$candidate")"
+    for root in "$diagnostic_root" "$build_dir"; do
+        [[ -n "$root" ]] || continue
+        root="$(realpath -m -- "$root" 2>/dev/null || printf '%s' "$root")"
+        [[ "$resolved" == "$root" || "$resolved" == "$root"/* ]] && return 0
+    done
+    return 1
+}
+
+# Prefer the user manager, then the launcher-recorded Plasma config home, then
+# a non-diagnostic inherited value, then the XDG default. Never accept a path
+# under this diagnostic root or build directory.
+kdockw_resolve_production_config_home() {
+    local manager_config_home="$1"
+    local plasma_config_home="$2"
+    local inherited_config_home="$3"
+    local home="$4"
+    local diagnostic_root="$5"
+    local build_dir="$6"
+    local candidate
+    local -a candidates=("$manager_config_home" "$plasma_config_home" "$inherited_config_home" "${home}/.config")
+    for candidate in "${candidates[@]}"; do
+        [[ -n "$candidate" && "$candidate" == /* ]] || continue
+        kdockw_path_is_diagnostic "$candidate" "$diagnostic_root" "$build_dir" && continue
+        [[ -f "${candidate}/kdockwrc" ]] || continue
+        [[ "$(stat -c '%u' -- "${candidate}/kdockwrc" 2>/dev/null || true)" == "$(id -u)" ]] || continue
+        printf '%s\n' "$candidate"
+        return 0
+    done
+    return 1
+}
+
+kdockw_write_production_environment() {
+    local file="$1"
+    local manager_env="$2"
+    local diagnostic_root="$3"
+    local build_dir="$4"
+    local home="${5:-$HOME}"
+    local resolved_config_home="${6:-}"
+    local resolved_data_home="${7:-}"
+    local resolved_cache_home="${8:-}"
+    local key value
+    local -a keys=(
+        XDG_CONFIG_HOME XDG_CONFIG_DIRS
+        XDG_DATA_HOME XDG_DATA_DIRS
+        XDG_CACHE_HOME XDG_STATE_HOME
+        XDG_RUNTIME_DIR
+        QT_LOGGING_RULES QT_QUICK_CONTROLS_STYLE QT_MESSAGE_PATTERN
+        WAYLAND_DEBUG LD_PRELOAD
+    )
+    install -d -m 0700 -- "$(dirname -- "$file")" || return 1
+    (umask 077; : >"$file") || return 1
+    for key in "${keys[@]}"; do
+        value="$(sed -n "s/^${key}=//p" <<<"$manager_env")"
+        if [[ -z "$value" || "$value" == *"${diagnostic_root}"* || "$value" == *"${build_dir}"* ]] \
+                || kdockw_path_is_diagnostic "$value" "$diagnostic_root" "$build_dir"; then
+            value=""
+        fi
+        case "$key" in
+            XDG_CONFIG_HOME)
+                if [[ -z "$value" && -n "$resolved_config_home" && "$resolved_config_home" != "${home}/.config" ]]; then
+                    value="$resolved_config_home"
+                fi
+                ;;
+            XDG_DATA_HOME)
+                if [[ -z "$value" && -n "$resolved_data_home" && "$resolved_data_home" != "${home}/.local/share" ]]; then
+                    value="$resolved_data_home"
+                fi
+                ;;
+            XDG_CACHE_HOME)
+                if [[ -z "$value" && -n "$resolved_cache_home" && "$resolved_cache_home" != "${home}/.cache" ]]; then
+                    value="$resolved_cache_home"
+                fi
+                ;;
+        esac
+        if [[ -n "$value" ]]; then
+            printf '%s=%s\n' "$key" "$value" >>"$file" || return 1
+        else
+            printf 'unset:%s\n' "$key" >>"$file" || return 1
+        fi
+    done
+    return 0
+}
