@@ -64,7 +64,7 @@ KIO's trash protocol permits two worker instances (`maxInstances: 2`), and its
 trash implementation has no global move/empty lock. The widget tracks active
 move jobs and refuses to start Empty Trash while any move is still running;
 a move request is likewise refused while an empty job is active. A transient
-`trash-busy` notification explains the wait. Independent move jobs are not
+standard KDE information dialog explains the wait. Independent move jobs are not
 serialized with each other.
 
 ## Emptying the trash

@@ -113,7 +113,7 @@ separately tested layout allocation contract.
   `DeleteOrTrashJob`'s default delegate does not display subjob errors. The
   success notification is sent only after `KJob::NoError` **and** a refreshed
   empty state. Active move jobs block Empty Trash and an active empty job
-  blocks new moves; independent move jobs still run in parallel.
+  blocks new moves; a standard KDE information dialog explains the wait. Independent move jobs still run in parallel.
 
 ## Application Launcher backend contract
 
