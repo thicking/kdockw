@@ -24,9 +24,10 @@ accepted the interface, connection logic and functionality. Accepted build:
 - Diagnostic CTest: **288/288**
 
 After the R5 fix the candidate was rebuilt as `0.8.0-dev`, GNU Build ID
-`428ef8d4d6f1b4b8659f15b02acd60826278dfb6`; Production **284/284** and
-Diagnostic **288/288** (clean rerun). The owner's 8/8 acceptance applies to the
-UI/behavior; final confirmation of this rebuilt error-path binary is pending.
+`bc1e366f9dcfb55f00c6ad0babeb620df59ad1e1` after the busy-notification event
+was registered. Production **284/284** and Diagnostic **288/288**. The owner's
+8/8 acceptance applies to the UI/behavior; final confirmation of this rebuilt
+error-path binary is pending.
 
 ## Independent review — 2026-11-29
 
@@ -43,7 +44,7 @@ still required.
 - Independently re-ran the full suites: Production **284/284**, Diagnostic
   **288/288**.
 - R1–R8 remain as recorded below; no new functional defect was found.
-- **R5 defect (Medium, fixed in `4117d2a`): KIO errors were silent.**
+- **R5 defect (Medium, fixed in `4117d2a` and `b630a0f`): KIO errors were silent.**
   `DeleteOrTrashJob` installs a plain `KJobUiDelegate(AutoErrorHandlingEnabled)`
   when no delegate is supplied. Its `showErrorMessage()` in KCoreAddons 6.24
   only executes `qWarning() << job->errorString()`; it does **not** open a
@@ -52,7 +53,8 @@ still required.
   fix.
 - The fix connects each job's `result` signal and shows the standard KDE
   `KMessageBox` for real failures, skipping `ERR_USER_CANCELED` and
-  `KilledJobError`. A failing-move probe after the fix showed exactly one
+  `KilledJobError`. The `b630a0f` follow-up registers the `trash-busy`
+  notification event used by the move/empty guard. A failing-move probe after the fix showed exactly one
   visible `QDialog` titled "Trash". A failing-empty probe using an isolated
   read-only bind mount in a user/mount namespace also showed exactly one
   visible dialog; no sudo and no real trash were used. Cancellation produces
@@ -527,7 +529,11 @@ The probe compiles and uses the real `src/models/trashstate.cpp` (not a mock):
   full icon; the new handler explicitly skips `ERR_USER_CANCELED`.
 - **Concurrency:** KIO `trash.json` has `maxInstances: 2`; the widget now
   blocks empty while move jobs are active and blocks moves while an empty job
-  is active. Independent moves remain parallel. No data loss was reproduced.
+  is active. A probe during a failing empty returned false for the move and
+  emitted the `trash-busy` path; the `b630a0f` commit registers that notification
+  event in `kdockw.notifyrc`. Calling Empty Trash twice produced exactly one
+  error dialog. Independent moves remain parallel. No data loss was
+  reproduced.
 - **Relative URL:** `tests/unit/test_trash_state.cpp` rejects
   `file:relative` even when the file exists relative to CWD; absolute local
   paths still pass.
@@ -546,8 +552,9 @@ Final review-branch runs after the hardening and QML menu changes:
   instability, not a product pass.
 - All Trash unit/model/QML/overflow tests pass; no tests were weakened,
   skipped or removed.
-- Logs: `ctest-prod-r5fix.log`, `ctest-diag-r5fix.log` (first run, with the
-  isolated launcher-test failure), `ctest-diag-r5fix-rerun.log` (288/288).
+- Logs: `ctest-prod-busy.log` (284/284), `ctest-diag-busy.log` (288/288);
+  earlier post-fix run `ctest-diag-r5fix.log` (287/288 with the isolated
+  launcher flake) and `ctest-diag-r5fix-rerun.log` (288/288).
 - Russian catalog builds and is staged; the overflow menu uses the translated
   `Открыть`, `Очистить корзину`, `Управление виджетами…`, `Параметры…` and
   `Выйти из KDockW` strings.
@@ -588,8 +595,8 @@ real hidden suffix. The normal profile was not rewritten.
 - Version: `0.8.0-dev`
 - Stage/running binary:
   `.agent-work/worktrees/trash-pr8-review/build/v080-diagnostic-release/stage/bin/kdockw`
-- GNU Build ID: `428ef8d4d6f1b4b8659f15b02acd60826278dfb6` for the R5-fixed
-  candidate; the owner-accepted UI build was
+- GNU Build ID: `bc1e366f9dcfb55f00c6ad0babeb620df59ad1e1` for the final
+  R5-fixed candidate; the owner-accepted UI build was
   `4548463353ef583de798621dec726be1c82ea5fc`.
 - Profile: `trash-pr8-review`; isolated `XDG_CONFIG_HOME`, `XDG_DATA_HOME` and
   `XDG_CACHE_HOME`.
@@ -681,8 +688,8 @@ Recommended sequence (do not execute before owner approval):
 5. Cherry-pick the hardening and documentation commits with provenance:
 
    ```bash
-   git cherry-pick -x 79ba70c f3fef24 f868b4f ee32b6e 248a69d 24e9191 8a83c9e e320afa 4117d2a
-   FINAL_DOCS=$(git log -1 --format=%H --grep='^docs: record Trash R5 fix and final review$' review/v080-trash-pr8)
+   git cherry-pick -x 79ba70c f3fef24 f868b4f ee32b6e 248a69d 24e9191 8a83c9e e320afa 4117d2a c3a4da9 b630a0f
+   FINAL_DOCS=$(git log -1 --format=%H --grep='^docs: record Trash busy event and final verification$' review/v080-trash-pr8)
    git cherry-pick -x "$FINAL_DOCS"
    ```
 
