@@ -115,12 +115,12 @@ void showTrashBusy()
 {
     // KIO's trash protocol allows two worker instances. Emptying while a move
     // is still in flight can interleave the trash-info updates, so keep the two
-    // destructive operations from overlapping.
-    KNotification::event(QStringLiteral("trash-busy"),
-                         i18n("Trash Busy"),
-                         i18n("Wait until the current Trash operation finishes."),
-                         QStringLiteral("user-trash"),
-                         KNotification::DefaultEvent);
+    // destructive operations from overlapping. A standard KDE message box is
+    // used because a custom notification event is not part of the shared
+    // plasma_workspace configuration.
+    KMessageBox::information(nullptr,
+                             i18n("Wait until the current Trash operation finishes."),
+                             i18n("Trash"));
 }
 } // namespace
 
