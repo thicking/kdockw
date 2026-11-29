@@ -138,6 +138,23 @@ qdbus6 org.freedesktop.Notifications /org/freedesktop/Notifications \
 
 The diagnostic log then records the canonical release URL.
 
+## User application environment
+
+The candidate's own process keeps the isolated XDG paths and diagnostic
+switches. User applications launched from the dock must not inherit them. The
+launcher records the production values from the user systemd manager in
+`launcher-state/production-environment`, including explicit `unset:` records
+for variables that were originally absent. `LaunchEnvironment` applies that
+snapshot around KIO application/URL launches and removes all `KDOCKW_*`
+variables. `XDG_RUNTIME_DIR` is preserved.
+
+The launcher determines the production config home from the user manager, a
+verified `KDOCKW_PLASMA_CONFIG_HOME`, a non-diagnostic inherited value, or
+`$HOME/.config`. Diagnostic paths are ignored, so a terminal contaminated by a
+previous candidate can start another profile without manual `unset`. Stable
+restore applies the same production environment with `/usr/bin/env`, including
+`-u` for variables that should be absent.
+
 ## Failure recovery
 
 - **Interrupted start:** the shared record may exist without an active service.

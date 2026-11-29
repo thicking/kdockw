@@ -71,7 +71,8 @@ otherwise successful response also stores the reset deadline.
 The deadline is persisted in `ReleaseApiRetryAfter`, so restarting the dock does
 not bypass it. Automatic checks wait for it. Manual checks are also refused
 while it is active, and Settings shows the reason and the earliest retry time
-instead of silently doing nothing.
+instead of silently doing nothing. The detail label wraps to the available
+width and the FormCard height grows with it, so the retry time is not clipped.
 
 ## Release and version selection
 

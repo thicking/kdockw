@@ -169,7 +169,7 @@ stopped for the switch.
 
 The main v0.8.0 candidate was started as profile `update-checker-review` with
 `--fresh-update-state`, GNU Build ID
-`244c1a16fb841ae91851e63a2314457f4325d94a`. Source, stage and running executable
+`e0f27deef0bf166d1baae33ca5d1c26de75bd8a0`. Source, stage and running executable
 Build IDs matched; the running executable was byte-identical to the stage. The mock listened only on loopback and the shortened diagnostic
 schedule (60 s interval, 15 s retry) was logged.
 
@@ -203,14 +203,14 @@ Observed:
 - The scenario sequence above ran on an intermediate build from the feature
   commits. Commit `8985eb1` added diagnostic-environment cleanup and `4b01ebc`
   fixed HTTP-date `Retry-After` parsing. The final candidate was rebuilt as
-  `244c1a16fb841ae91851e63a2314457f4325d94a`, restarted with
+  `e0f27deef0bf166d1baae33ca5d1c26de75bd8a0`, restarted with
   `--fresh-update-state`, and its startup check repeated successfully.
 - The literal `GMT` HTTP-date form is covered by a C++ regression test; a
   standalone Qt check confirmed the normalized form parses to the expected UTC
   instant.
 - The final candidate is running profile `update-checker-review`, scenario
   `success`, GNU Build ID
-  `244c1a16fb841ae91851e63a2314457f4325d94a`; production configuration remains
+  `e0f27deef0bf166d1baae33ca5d1c26de75bd8a0`; production configuration remains
   `967e381669bc67e6ef89dc7830f1b7870594f7de574a448e637b271ca6258e54`.
 
 ## Diagnostic notification follow-up — 2026-11-29
@@ -285,7 +285,114 @@ notification was seen, and neither diagnostic button produced one.
   `LastNotifiedReleaseVersion=0.8.1`; `0.8.2` is not marked as shown, so changing
   the scenario to `next` produces the next notification and action test.
 - Final HEAD: `19d2eb23e22958eaa33849bcfc3f5969c2879e00`.
-  Candidate GNU Build ID: `244c1a16fb841ae91851e63a2314457f4325d94a`.
+  Candidate GNU Build ID: `e0f27deef0bf166d1baae33ca5d1c26de75bd8a0`.
+
+## Diagnostic environment isolation follow-up — 2026-11-29
+
+### Defect 1 — inherited diagnostic XDG/KDOCKW environment
+
+The diagnostic launcher intentionally sets `XDG_CONFIG_HOME`, `XDG_DATA_HOME`,
+`XDG_CACHE_HOME`, `XDG_DATA_DIRS` and several `KDOCKW_*` variables in the
+candidate process so its config, cache, mock releases and KIO trash are
+isolated. KDockW's user-application launch paths used
+`KIO::ApplicationLauncherJob`, `KIO::OpenUrlJob` and `QDesktopServices`, all of
+which fork from the candidate process. Konsole therefore inherited the
+diagnostic environment.
+
+The launcher then failed with
+`production KDockW config is unavailable` because the user systemd manager has
+no `XDG_CONFIG_HOME`; the old fallback used the inherited
+`XDG_CONFIG_HOME=<profile>/xdg-config`, where no production `kdockwrc` exists.
+The owner's manual `unset` removed the wrong path and confirmed the cause.
+
+Measured candidate environment before the fix included:
+
+```text
+XDG_CONFIG_HOME=.../profiles/update-checker-review/xdg-config
+XDG_DATA_HOME=.../launcher-state/runtime-data
+XDG_CACHE_HOME=.../launcher-state/runtime-cache
+XDG_DATA_DIRS=.../build/v080-diagnostic-release/stage/share:...
+KDOCKW_GEOMETRY_TRACE=1
+KDOCKW_PLASMA_CONFIG_HOME=/home/stout/.config
+KDOCKW_PREVIEW_CAPTURE_MODE=cpu-only
+```
+
+### Architecture
+
+- The launcher writes `launcher-state/production-environment` from the user
+  system manager, with explicit `NAME=VALUE` or `unset:NAME` records. It covers
+  XDG config/data/cache/state/runtime and the diagnostic `QT_*`, `WAYLAND_DEBUG`
+  and `LD_PRELOAD` overrides.
+- `LaunchEnvironment` reads this record once before the diagnostic variables are
+  cleared. For user launches it applies the production values, removes the
+  original absence, and removes all `KDOCKW_*` variables.
+- A reference-counted `ScopedProduction` guard is held around the synchronous
+  `KIO::ApplicationLauncherJob`/`KIO::OpenUrlJob` start calls and around
+  `QDesktopServices::openUrl`. `QProcess`-based `pactl` helpers use the same
+  filtered environment.
+- `XDG_RUNTIME_DIR` is preserved from the user manager and never changed.
+- Internal diagnostic KIO operations, including Trash, are not wrapped: they
+  continue to use the candidate's isolated XDG environment and test trash.
+- The launcher resolves the production config home from the user manager, then a
+  verified `KDOCKW_PLASMA_CONFIG_HOME`, then a non-diagnostic inherited value,
+  then `$HOME/.config`. Any path under the diagnostic root/build directory is
+  rejected. No manual unset is required.
+- Stable restore runs `/usr/bin/env` with the recorded production environment:
+  `-u` options are emitted before assignments, so the restored v0.7.2 process
+  has the same normal user XDG identity.
+
+### Verified environment
+
+Standalone `KIO::ApplicationLauncherJob` probe using the real
+`LaunchEnvironment` and a temporary desktop entry:
+
+```text
+XDG_CONFIG_HOME= (absent)
+XDG_DATA_HOME=   (absent)
+XDG_CACHE_HOME=  (absent)
+XDG_DATA_DIRS=/home/stout/.local/share/flatpak/exports/share:...:/usr/share
+KDOCKW_GEOMETRY_TRACE= (absent)
+KDOCKW_PREVIEW_CAPTURE_MODE= (absent)
+```
+
+The probe output is in
+`.agent-work/tmp/env-launch-probe/.` and the production environment record is
+`diagnostics/v080-dev/launcher-state/production-environment`.
+
+Restored stable `/usr/bin/kdockw` (`/proc/<pid>/environ`) contained only the
+production `XDG_DATA_DIRS`; `XDG_CONFIG_HOME`, `XDG_DATA_HOME`,
+`XDG_CACHE_HOME` and all `KDOCKW_*` variables were absent.
+
+### Defect 2 — rate-limit message clipped
+
+`FormCard.FormTextDelegate` uses `elide: Text.ElideRight` for its primary
+`text` label. The rate-limit detail was therefore shown as one ellipsized line.
+The detail now sets:
+
+```qml
+textItem.wrapMode: Text.Wrap
+textItem.elide: Text.ElideNone
+```
+
+The delegate computes its height from the wrapped label. The rendered Russian
+Settings page at 1008 px and the narrow-width check show the complete message
+including the retry time. Evidence:
+`rate-limit-settings-ru.png`, `rate-limit-settings-ru-tall.png`,
+`rate-limit-message-ru.png`.
+
+### Profile switching
+
+The live sequence was executed from a terminal carrying the owner's diagnostic
+variables:
+
+1. `update-checker-review` started without manual unset.
+2. Stop/restore started stable v0.7.2 with a clean `/proc` environment.
+3. `downloads-stack-review` started without manual unset.
+4. Stop/restore reached stable again.
+5. `update-checker-review` was started for the final candidate.
+
+Production config SHA-256 remained unchanged:
+`967e381669bc67e6ef89dc7830f1b7870594f7de574a448e637b271ca6258e54`.
 
 ## Commits
 
@@ -296,6 +403,8 @@ notification was seen, and neither diagnostic button produced one.
 - `8985eb1` — `fix(update): clear diagnostic schedule overrides`
 - `4b01ebc` — `fix(update): parse GMT Retry-After dates`
 - `41a52fa` — `fix(update): make diagnostic notifications reproducible`
+- `89626b2` — `fix(tools): restore production environment for launched apps`
+- `6897aeb` — `fix(settings): wrap the rate-limit status message`
 - `6dd8b82` — `fix(update): honor diagnostic version selection`
 - `19d2eb2` — `i18n(update): localize dynamic mock release buttons`
 - final docs/QA commit — `docs: record final update checker verification`
@@ -315,13 +424,15 @@ Assertions and the failure contract were not weakened.
 
 | Check | Result | Log |
 | --- | --- | --- |
-| Production Release build | PASS | `build-prod-notify3.log` |
-| Diagnostic Release build and install | PASS | `build-diag-notify3.log` |
-| Production CTest | **286/286 passed** | `ctest-prod-notify2.log` |
-| Diagnostic CTest | **290/290 passed** | `ctest-diag-notify2.log` |
+| Production Release build | PASS | `build-prod-env4.log` |
+| Diagnostic Release build and install | PASS | `build-diag-env6.log` |
+| Production CTest | **286/286 passed** | `ctest-prod-env-final2.log` |
+| Diagnostic CTest | **291/291 passed** | `ctest-diag-env-final2.log` |
 | Update-checker unit tests, diagnostic | 159 assertions / 27 cases pass | terminal run |
 | Update-checker unit tests, production | 139 assertions / 27 cases pass | terminal run |
 | Launcher Python suite | 18/18 pass | `launcher-group-3.log` |
+| Launch environment test | PASS (diagnostic) | `kdockw_launch_environment_tests` |
+| Launcher reliability suite | PASS (2 scenarios) | `kdockw_v080_launcher_reliability` |
 | 30 sequential target runs | 30/30 pass | `launcher-target-30.log` |
 | 3 full launcher group runs | 3/3 pass | `launcher-group-3.log` |
 | 400-run 32-way stress | 400/400 pass | stress harness log |
@@ -332,7 +443,7 @@ Assertions and the failure contract were not weakened.
 | Obsidian schema lint | 0 violations | tool result |
 | `clang-format` | **NOT VERIFIED** — executable unavailable | — |
 
-The final full-suite counts are 286/286 Production and 290/290 Diagnostic,
+The final full-suite counts are 286/286 Production and 291/291 Diagnostic,
 against the pre-change baseline of 274/274 and 278/278. The increase is the new
 update-checker scheduling cases, the launcher reliability test and the
 diagnostic-only cases.
@@ -340,12 +451,15 @@ diagnostic-only cases.
 ## Final candidate
 
 - Version: `0.8.0-dev`
-- GNU Build ID: `244c1a16fb841ae91851e63a2314457f4325d94a`
+- GNU Build ID: `e0f27deef0bf166d1baae33ca5d1c26de75bd8a0`
 - Source/stage Build IDs match; stage and running executable are byte-identical.
 - Profile: `update-checker-review`
-- Scenario: `success`, loopback mock only
+- Scenario: `rate-limit`, loopback mock only, ready for the owner's visual
+  rate-limit-message check
 - Final notification state: `LastNotifiedReleaseVersion=0.8.1`, so `0.8.2`
   remains unannounced for the owner's manual check
+- The active rate-limit deadline and `LastSuccessfulUpdateCheck` are recorded;
+  the Settings detail shows the full retry time
 - Service: `kdockw-v080-diagnostic-release.service` active
 - Mock service active; production config SHA-256
   `967e381669bc67e6ef89dc7830f1b7870594f7de574a448e637b271ca6258e54`
