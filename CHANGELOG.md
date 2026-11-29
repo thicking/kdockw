@@ -18,7 +18,7 @@ carried forward from the Krema-based development period.
 - Added two Curved appearances: Cards keeps the compact card layout, while Classic shows large file icons with variable-width name labels on a macOS-style radial arc. Added Automatic, Left, Straight, and Right bend directions, with the newest downloads nearest the dock icon and the remaining-items action at the far end. Classic labels can now be placed Automatically, on the Left, or on the Right independently of the bend direction.
 - Added an honest, visible download indicator: temporary browser files show a progress ring and percentage badge on the dock icon, and a percentage appears only when a known browser reports aggregate progress. Discover updates and ordinary file copies are never counted as downloads. A short bounce marks a reliably detected completion and does not repeat for the same file.
 - Added a compact circular close button option to the Application Launcher. The existing labelled button remains the default.
-- Added mouse resizing to the Application Launcher with per-style remembered width and height.
+- Added mouse resizing to the Application Launcher with per-style remembered width and height, plus a reset action for the current style.
 - Added an Application Launcher background opacity setting and an option to hide the Launchpad “Page X of Y” text while keeping the page dots.
 - Added a Trash widget. It shows a full or empty trash can, moves files dropped on it to the trash, opens the trash on click, and offers Empty Trash with confirmation in its right-click menu.
 
