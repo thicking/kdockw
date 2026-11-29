@@ -7,7 +7,10 @@
 
 #include <KConfig>
 #include <KConfigGroup>
+#include <KJob>
+#include <KIO/Global>
 
+#include <QCoreApplication>
 #include <QDir>
 #include <QFile>
 #include <QFileInfo>
@@ -18,8 +21,39 @@
 #include <QTemporaryDir>
 #include <QTest>
 
+namespace kdockw
+{
+class TrashStateTestPeer
+{
+public:
+    static void addMoveJob(TrashState &state, QPointer<KJob> job) { state.m_moveJobs.append(job); }
+    static void setEmptyJob(TrashState &state, QPointer<KJob> job) { state.m_emptyJob = job; }
+    static void finishMove(TrashState &state, QPointer<KJob> job, int error, const QString &text)
+    {
+        state.handleMoveResult(job, error, text);
+    }
+    static void finishEmpty(TrashState &state, QPointer<KJob> job, int error, const QString &text)
+    {
+        state.handleEmptyResult(job, error, text);
+    }
+    static bool hasMoveJobs(const TrashState &state) { return !state.m_moveJobs.isEmpty(); }
+    static bool hasEmptyJob(const TrashState &state) { return !state.m_emptyJob.isNull(); }
+};
+} // namespace kdockw
+
 namespace
 {
+
+class FakeJob : public KJob
+{
+public:
+    explicit FakeJob(QObject *parent = nullptr)
+        : KJob(parent)
+    {
+    }
+
+    void start() override { }
+};
 
 /// Points XDG_CONFIG_HOME at a temporary directory so trashrc is a test file.
 class ScopedConfigHome
@@ -96,6 +130,35 @@ private:
     bool m_hadPreviousDirs;
 };
 
+class ScopedEnvironmentValue
+{
+public:
+    ScopedEnvironmentValue(const char *name, const QByteArray &value)
+        : m_name(name)
+        , m_previous(qgetenv(name))
+        , m_hadPrevious(qEnvironmentVariableIsSet(name))
+    {
+        qputenv(name, value);
+    }
+
+    ~ScopedEnvironmentValue()
+    {
+        if (m_hadPrevious) {
+            qputenv(m_name.constData(), m_previous);
+        } else {
+            qunsetenv(m_name.constData());
+        }
+    }
+
+    ScopedEnvironmentValue(const ScopedEnvironmentValue &) = delete;
+    ScopedEnvironmentValue &operator=(const ScopedEnvironmentValue &) = delete;
+
+private:
+    QByteArray m_name;
+    QByteArray m_previous;
+    bool m_hadPrevious = false;
+};
+
 /// Writes trashrc the way the KIO trash worker does.
 void writeTrashStatus(bool empty)
 {
@@ -114,6 +177,92 @@ QString writeFile(const QString &path)
     file.close();
     return path;
 }
+
+#ifdef KDOCKW_DIAGNOSTIC_BUILD
+/// Creates an explicit fixture root and diagnostic store in a temporary
+/// directory and points the diagnostic environment at them for one test.
+class ScopedDiagnosticTrash
+{
+public:
+    ScopedDiagnosticTrash()
+        : m_previousTrash(qgetenv("KDOCKW_DIAGNOSTIC_TRASH"))
+        , m_previousFixture(qgetenv("KDOCKW_DIAGNOSTIC_TRASH_FIXTURE_ROOT"))
+        , m_previousStore(qgetenv("KDOCKW_DIAGNOSTIC_TRASH_STORE"))
+        , m_hadTrash(qEnvironmentVariableIsSet("KDOCKW_DIAGNOSTIC_TRASH"))
+        , m_hadFixture(qEnvironmentVariableIsSet("KDOCKW_DIAGNOSTIC_TRASH_FIXTURE_ROOT"))
+        , m_hadStore(qEnvironmentVariableIsSet("KDOCKW_DIAGNOSTIC_TRASH_STORE"))
+    {
+        if (!m_dir.isValid()) {
+            return;
+        }
+        m_fixtureRoot = m_dir.filePath(QStringLiteral("fixtures"));
+        m_storeRoot = m_dir.filePath(QStringLiteral("store"));
+        m_outsideRoot = m_dir.filePath(QStringLiteral("outside"));
+        QDir().mkpath(m_fixtureRoot + QStringLiteral("/folder"));
+        QDir().mkpath(m_storeRoot + QStringLiteral("/files"));
+        QDir().mkpath(m_outsideRoot);
+        qputenv("KDOCKW_DIAGNOSTIC_TRASH", "1");
+        qputenv("KDOCKW_DIAGNOSTIC_TRASH_FIXTURE_ROOT", m_fixtureRoot.toUtf8());
+        qputenv("KDOCKW_DIAGNOSTIC_TRASH_STORE", m_storeRoot.toUtf8());
+    }
+
+    ~ScopedDiagnosticTrash()
+    {
+        restore("KDOCKW_DIAGNOSTIC_TRASH", m_previousTrash, m_hadTrash);
+        restore("KDOCKW_DIAGNOSTIC_TRASH_FIXTURE_ROOT", m_previousFixture, m_hadFixture);
+        restore("KDOCKW_DIAGNOSTIC_TRASH_STORE", m_previousStore, m_hadStore);
+    }
+
+    ScopedDiagnosticTrash(const ScopedDiagnosticTrash &) = delete;
+    ScopedDiagnosticTrash &operator=(const ScopedDiagnosticTrash &) = delete;
+
+    [[nodiscard]] bool isValid() const { return m_dir.isValid(); }
+    [[nodiscard]] QString fixtureRoot() const { return m_fixtureRoot; }
+    [[nodiscard]] QString storeRoot() const { return m_storeRoot; }
+    [[nodiscard]] QString outsideRoot() const { return m_outsideRoot; }
+
+    QString writeFixture(const QString &relative)
+    {
+        const QString path = m_fixtureRoot + QLatin1Char('/') + relative;
+        QDir().mkpath(QFileInfo(path).absolutePath());
+        return writeFile(path);
+    }
+
+    QString writeOutside(const QString &name)
+    {
+        return writeFile(m_outsideRoot + QLatin1Char('/') + name);
+    }
+
+    QStringList storeEntries() const
+    {
+        return QDir(m_storeRoot + QStringLiteral("/files"))
+            .entryList(QDir::AllEntries | QDir::NoDotAndDotDot | QDir::Hidden | QDir::System);
+    }
+
+    void setStorePath(const QString &path) { qputenv("KDOCKW_DIAGNOSTIC_TRASH_STORE", path.toUtf8()); }
+
+private:
+    static void restore(const char *name, const QByteArray &previous, bool wasSet)
+    {
+        if (wasSet) {
+            qputenv(name, previous);
+        } else {
+            qunsetenv(name);
+        }
+    }
+
+    QTemporaryDir m_dir;
+    QString m_fixtureRoot;
+    QString m_storeRoot;
+    QString m_outsideRoot;
+    QByteArray m_previousTrash;
+    QByteArray m_previousFixture;
+    QByteArray m_previousStore;
+    bool m_hadTrash = false;
+    bool m_hadFixture = false;
+    bool m_hadStore = false;
+};
+#endif
 
 } // namespace
 
@@ -174,15 +323,19 @@ TEST_CASE("Trash state follows an atomic trashrc replacement", "[trash][dock-wid
 
 TEST_CASE("Trash validation accepts user files and rejects application or remote URLs", "[trash][dock-widgets]")
 {
+    const ScopedConfigHome configHome;
     const ScopedDataHome dataHome;
+    kdockw::TrashState trash;
     QTemporaryDir files;
     REQUIRE(files.isValid());
 
     const QString file = writeFile(files.filePath(QStringLiteral("note.txt")));
     const QString desktop = writeFile(files.filePath(QStringLiteral("user.desktop")));
     const QString folder = files.filePath(QStringLiteral("folder"));
+    const QString unicode = writeFile(files.filePath(QStringLiteral("привет мир.txt")));
     REQUIRE(!file.isEmpty());
     REQUIRE(!desktop.isEmpty());
+    REQUIRE(!unicode.isEmpty());
     REQUIRE(QDir().mkpath(folder));
 
     const QString link = files.filePath(QStringLiteral("note-link"));
@@ -206,30 +359,38 @@ TEST_CASE("Trash validation accepts user files and rejects application or remote
     const QUrl localFile = QUrl::fromLocalFile(file);
     const QUrl localDesktop = QUrl::fromLocalFile(desktop);
     const QUrl localFolder = QUrl::fromLocalFile(folder);
+    const QUrl localhostFile(QStringLiteral("file://localhost") + file);
+    const QString spacedFile = files.filePath(QStringLiteral("note space.txt"));
+    writeFile(spacedFile);
+    const QUrl encodedFile(QStringLiteral("file://")
+                           + QString::fromLatin1(QUrl::toPercentEncoding(spacedFile, QByteArrayLiteral("/"))));
 
-    CHECK(kdockw::TrashState::canTrashUrls({localFile}));
-    CHECK(kdockw::TrashState::canTrashUrls({localDesktop}));
-    CHECK(kdockw::TrashState::canTrashUrls({localFolder}));
-    CHECK(kdockw::TrashState::canTrashUrls({QUrl::fromLocalFile(link)}));
-    CHECK(kdockw::TrashState::canTrashUrls({QUrl::fromLocalFile(brokenLink)}));
-    CHECK(kdockw::TrashState::canTrashUrls({localFile, localFolder, localDesktop}));
+    CHECK(trash.canTrashUrls({localFile}));
+    CHECK(trash.canTrashUrls({localhostFile}));
+    CHECK(trash.canTrashUrls({encodedFile}));
+    CHECK(trash.canTrashUrls({QUrl::fromLocalFile(unicode)}));
+    CHECK(trash.canTrashUrls({localDesktop}));
+    CHECK(trash.canTrashUrls({localFolder}));
+    CHECK(trash.canTrashUrls({QUrl::fromLocalFile(link)}));
+    CHECK(trash.canTrashUrls({QUrl::fromLocalFile(brokenLink)}));
+    CHECK(trash.canTrashUrls({localFile, localFolder, localDesktop}));
 
-    CHECK_FALSE(kdockw::TrashState::canTrashUrls({}));
-    CHECK_FALSE(kdockw::TrashState::canTrashUrls({QUrl::fromLocalFile(installed)}));
-    CHECK_FALSE(kdockw::TrashState::canTrashUrls({QUrl::fromLocalFile(userInstalled)}));
-    CHECK_FALSE(kdockw::TrashState::canTrashUrls({QUrl::fromLocalFile(homeTrashItem)}));
-    CHECK_FALSE(kdockw::TrashState::canTrashUrls({QUrl(QStringLiteral("applications:org.kde.dolphin.desktop"))}));
-    CHECK_FALSE(kdockw::TrashState::canTrashUrls({QUrl(QStringLiteral("trash:/0-old.txt"))}));
-    CHECK_FALSE(kdockw::TrashState::canTrashUrls({QUrl(QStringLiteral("https://example.test/file"))}));
-    CHECK_FALSE(kdockw::TrashState::canTrashUrls({QUrl(QStringLiteral("smb://server/share/file"))}));
-    CHECK_FALSE(kdockw::TrashState::canTrashUrls({QUrl(QStringLiteral("file://server/share/file"))}));
-    CHECK_FALSE(kdockw::TrashState::canTrashUrls({QUrl::fromLocalFile(files.filePath(QStringLiteral("missing.txt")))}));
+    CHECK_FALSE(trash.canTrashUrls({}));
+    CHECK_FALSE(trash.canTrashUrls({QUrl::fromLocalFile(installed)}));
+    CHECK_FALSE(trash.canTrashUrls({QUrl::fromLocalFile(userInstalled)}));
+    CHECK_FALSE(trash.canTrashUrls({QUrl::fromLocalFile(homeTrashItem)}));
+    CHECK_FALSE(trash.canTrashUrls({QUrl(QStringLiteral("applications:org.kde.dolphin.desktop"))}));
+    CHECK_FALSE(trash.canTrashUrls({QUrl(QStringLiteral("trash:/0-old.txt"))}));
+    CHECK_FALSE(trash.canTrashUrls({QUrl(QStringLiteral("https://example.test/file"))}));
+    CHECK_FALSE(trash.canTrashUrls({QUrl(QStringLiteral("smb://server/share/file"))}));
+    CHECK_FALSE(trash.canTrashUrls({QUrl(QStringLiteral("file://server/share/file"))}));
+    CHECK_FALSE(trash.canTrashUrls({QUrl::fromLocalFile(files.filePath(QStringLiteral("missing.txt")))}));
     // A relative file: URL is rejected even though the file exists relative to
     // the test process CWD: KIO would resolve it in the worker's context.
-    CHECK_FALSE(kdockw::TrashState::canTrashUrls({relativeUrl}));
+    CHECK_FALSE(trash.canTrashUrls({relativeUrl}));
     // One invalid URL rejects the whole request instead of silently dropping
     // part of the user's selection.
-    CHECK_FALSE(kdockw::TrashState::canTrashUrls({localFile, QUrl(QStringLiteral("https://example.test/file"))}));
+    CHECK_FALSE(trash.canTrashUrls({localFile, QUrl(QStringLiteral("https://example.test/file"))}));
 }
 
 TEST_CASE("Trash move rejects invalid requests without starting an operation", "[trash][dock-widgets]")
@@ -241,4 +402,170 @@ TEST_CASE("Trash move rejects invalid requests without starting an operation", "
     CHECK_FALSE(trash.moveToTrash({QUrl(QStringLiteral("applications:org.kde.dolphin.desktop"))}));
     CHECK_FALSE(trash.moveToTrash({QUrl(QStringLiteral("https://example.test/file"))}));
     CHECK_FALSE(trash.moveToTrash({QUrl(QStringLiteral("trash:/0-old.txt"))}));
+}
+
+
+TEST_CASE("Diagnostic Trash moves and empties only its isolated store", "[trash][diagnostic]")
+{
+#ifdef KDOCKW_DIAGNOSTIC_BUILD
+    ScopedDiagnosticTrash diagnostic;
+    REQUIRE(diagnostic.isValid());
+    kdockw::TrashState trash;
+    CHECK(trash.diagnosticBackendActive());
+    CHECK(trash.diagnosticBackendReady());
+    CHECK(trash.isEmpty());
+
+    const QString file = diagnostic.writeFixture(QStringLiteral("note.txt"));
+    REQUIRE(!file.isEmpty());
+    CHECK(trash.canTrashUrls({QUrl::fromLocalFile(file)}));
+    CHECK(trash.moveToTrash({QUrl::fromLocalFile(file)}));
+    CHECK_FALSE(QFileInfo::exists(file));
+    CHECK_FALSE(trash.isEmpty());
+    CHECK(diagnostic.storeEntries().size() == 1);
+
+    trash.emptyTrash();
+    CHECK(trash.isEmpty());
+    CHECK(diagnostic.storeEntries().isEmpty());
+    CHECK(QFileInfo(diagnostic.storeRoot() + QStringLiteral("/files")).isDir());
+#else
+    SUCCEED("Diagnostic Trash backend is compiled only in diagnostic builds");
+#endif
+}
+
+TEST_CASE("Diagnostic Trash rejects fixture-root escape and keeps symlink targets", "[trash][diagnostic]")
+{
+#ifdef KDOCKW_DIAGNOSTIC_BUILD
+    ScopedDiagnosticTrash diagnostic;
+    REQUIRE(diagnostic.isValid());
+    kdockw::TrashState trash;
+    REQUIRE(trash.diagnosticBackendReady());
+
+    const QString outside = diagnostic.writeOutside(QStringLiteral("outside.txt"));
+    REQUIRE(!outside.isEmpty());
+    const QString escape = diagnostic.fixtureRoot() + QStringLiteral("/../outside/outside.txt");
+    CHECK_FALSE(trash.canTrashUrls({QUrl::fromLocalFile(escape)}));
+    CHECK_FALSE(trash.moveToTrash({QUrl::fromLocalFile(escape)}));
+    CHECK(QFileInfo::exists(outside));
+
+    const QString link = diagnostic.fixtureRoot() + QStringLiteral("/outside-link");
+    REQUIRE(QFile::link(outside, link));
+    CHECK(trash.canTrashUrls({QUrl::fromLocalFile(link)}));
+    CHECK(trash.moveToTrash({QUrl::fromLocalFile(link)}));
+    CHECK_FALSE(QFileInfo::exists(link));
+    CHECK(QFileInfo::exists(outside));
+
+    // Emptying the diagnostic store must remove the stored link, never its
+    // external target.
+    trash.emptyTrash();
+    CHECK(trash.isEmpty());
+    CHECK(QFileInfo::exists(outside));
+#else
+    SUCCEED("Diagnostic Trash backend is compiled only in diagnostic builds");
+#endif
+}
+
+TEST_CASE("Diagnostic Trash fails closed when the store root is a symlink", "[trash][diagnostic]")
+{
+#ifdef KDOCKW_DIAGNOSTIC_BUILD
+    ScopedDiagnosticTrash diagnostic;
+    REQUIRE(diagnostic.isValid());
+    const QString linkStore = diagnostic.outsideRoot() + QStringLiteral("/store-link");
+    REQUIRE(QFile::link(diagnostic.storeRoot(), linkStore));
+    diagnostic.setStorePath(linkStore);
+
+    kdockw::TrashState trash;
+    CHECK(trash.diagnosticBackendActive());
+    CHECK_FALSE(trash.diagnosticBackendReady());
+
+    QList<QString> messages;
+    trash.setErrorPresenterForTesting([&messages](const QString &message) {
+        messages.append(message);
+    });
+    const QString file = diagnostic.writeFixture(QStringLiteral("blocked.txt"));
+    REQUIRE(!file.isEmpty());
+    CHECK_FALSE(trash.canTrashUrls({QUrl::fromLocalFile(file)}));
+    CHECK_FALSE(trash.moveToTrash({QUrl::fromLocalFile(file)}));
+    CHECK(QFileInfo::exists(file));
+    QCoreApplication::processEvents();
+    CHECK(!messages.isEmpty());
+#else
+    SUCCEED("Diagnostic Trash backend is compiled only in diagnostic builds");
+#endif
+}
+
+TEST_CASE("A diagnostic session without Trash paths fails closed", "[trash][diagnostic]")
+{
+#ifdef KDOCKW_DIAGNOSTIC_BUILD
+    const ScopedEnvironmentValue session("KDOCKW_DIAGNOSTIC_SESSION", QByteArrayLiteral("1"));
+    const ScopedEnvironmentValue trashMode("KDOCKW_DIAGNOSTIC_TRASH", QByteArrayLiteral("1"));
+    const ScopedEnvironmentValue fixtureRoot("KDOCKW_DIAGNOSTIC_TRASH_FIXTURE_ROOT", QByteArray{});
+    const ScopedEnvironmentValue storeRoot("KDOCKW_DIAGNOSTIC_TRASH_STORE", QByteArray{});
+    kdockw::TrashState trash;
+    CHECK(trash.diagnosticBackendActive());
+    CHECK_FALSE(trash.diagnosticBackendReady());
+    CHECK_FALSE(trash.moveToTrash({QUrl::fromLocalFile(QStringLiteral("/tmp/does-not-matter"))}));
+#else
+    SUCCEED("Diagnostic fail-closed behavior is compiled only in diagnostic builds");
+#endif
+}
+
+TEST_CASE("Production builds ignore diagnostic Trash environment variables", "[trash][diagnostic]")
+{
+#ifndef KDOCKW_DIAGNOSTIC_BUILD
+    const ScopedConfigHome configHome;
+    const ScopedDataHome dataHome;
+    QTemporaryDir directory;
+    REQUIRE(directory.isValid());
+    const QString fixture = directory.filePath(QStringLiteral("fixtures"));
+    const QString store = directory.filePath(QStringLiteral("store"));
+    REQUIRE(QDir().mkpath(fixture));
+    REQUIRE(QDir().mkpath(store + QStringLiteral("/files")));
+
+    const ScopedEnvironmentValue trashMode("KDOCKW_DIAGNOSTIC_TRASH", QByteArrayLiteral("1"));
+    const ScopedEnvironmentValue fixtureRoot("KDOCKW_DIAGNOSTIC_TRASH_FIXTURE_ROOT", fixture.toUtf8());
+    const ScopedEnvironmentValue storeRoot("KDOCKW_DIAGNOSTIC_TRASH_STORE", store.toUtf8());
+    kdockw::TrashState trash;
+    CHECK_FALSE(trash.diagnosticBackendActive());
+    CHECK_FALSE(trash.diagnosticBackendReady());
+#else
+    SUCCEED("Production behavior is checked only in production builds");
+#endif
+}
+
+TEST_CASE("Trash result accounting completes before error presentation", "[trash][reentrancy]")
+{
+    const ScopedConfigHome configHome;
+    kdockw::TrashState trash;
+    QList<QString> messages;
+    trash.setErrorPresenterForTesting([&messages](const QString &message) {
+        messages.append(message);
+    });
+
+    FakeJob moveJob;
+    kdockw::TrashStateTestPeer::addMoveJob(trash, &moveJob);
+    kdockw::TrashStateTestPeer::finishMove(trash, &moveJob, KIO::ERR_CANNOT_DELETE, QStringLiteral("move failed"));
+    CHECK_FALSE(kdockw::TrashStateTestPeer::hasMoveJobs(trash));
+    CHECK(messages.isEmpty());
+    QCoreApplication::processEvents();
+    REQUIRE(messages.size() == 1);
+
+    FakeJob emptyJob;
+    kdockw::TrashStateTestPeer::setEmptyJob(trash, &emptyJob);
+    kdockw::TrashStateTestPeer::finishEmpty(trash, &emptyJob, KIO::ERR_CANNOT_DELETE, QStringLiteral("empty failed"));
+    CHECK_FALSE(kdockw::TrashStateTestPeer::hasEmptyJob(trash));
+    CHECK(messages.size() == 1);
+    QCoreApplication::processEvents();
+    REQUIRE(messages.size() == 2);
+
+    FakeJob cancelledMove;
+    kdockw::TrashStateTestPeer::addMoveJob(trash, &cancelledMove);
+    kdockw::TrashStateTestPeer::finishMove(trash, &cancelledMove, KIO::ERR_USER_CANCELED, QStringLiteral("cancelled"));
+    QCoreApplication::processEvents();
+    CHECK(messages.size() == 2);
+
+    FakeJob killedEmpty;
+    kdockw::TrashStateTestPeer::setEmptyJob(trash, &killedEmpty);
+    kdockw::TrashStateTestPeer::finishEmpty(trash, &killedEmpty, KJob::KilledJobError, QStringLiteral("killed"));
+    QCoreApplication::processEvents();
+    CHECK(messages.size() == 2);
 }

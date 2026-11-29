@@ -2623,6 +2623,90 @@ msgstr "Корзина занята"
 msgid "Wait until the current Trash operation finishes."
 msgstr "Дождитесь завершения текущей операции с корзиной."
 
+#: src/models/diagnostictrashbackend.cpp
+msgid "The diagnostic Trash fixture root or store is missing."
+msgstr "Не заданы каталог тестовых файлов или хранилище диагностической корзины."
+
+#: src/models/diagnostictrashbackend.cpp
+msgid "The diagnostic Trash paths must be absolute."
+msgstr "Пути диагностической корзины должны быть абсолютными."
+
+#: src/models/diagnostictrashbackend.cpp
+msgid "The diagnostic Trash fixture root and store must be real directories, not symlinks."
+msgstr "Каталог тестовых файлов и хранилище диагностической корзины должны быть обычными каталогами, а не символическими ссылками."
+
+#: src/models/diagnostictrashbackend.cpp
+msgid "The diagnostic Trash paths overlap a production Trash or user data location."
+msgstr "Пути диагностической корзины пересекаются с рабочей корзиной или пользовательскими данными."
+
+#: src/models/diagnostictrashbackend.cpp
+msgid "The diagnostic Trash fixture root and store must be separate directories."
+msgstr "Каталог тестовых файлов и хранилище диагностической корзины должны быть разными каталогами."
+
+#: src/models/diagnostictrashbackend.cpp
+msgid "The diagnostic Trash store has no safe files directory."
+msgstr "В хранилище диагностической корзины нет безопасного каталога files."
+
+#: src/models/diagnostictrashbackend.cpp
+msgid "Only local file paths can be moved to the diagnostic Trash."
+msgstr "В диагностическую корзину можно перемещать только локальные файлы."
+
+#: src/models/diagnostictrashbackend.cpp
+msgid "The diagnostic Trash accepts only absolute local paths."
+msgstr "Диагностическая корзина принимает только абсолютные локальные пути."
+
+#: src/models/diagnostictrashbackend.cpp
+msgid "The diagnostic Trash source does not exist."
+msgstr "Источник для диагностической корзины не существует."
+
+#: src/models/diagnostictrashbackend.cpp
+msgid "The diagnostic Trash source path is not a movable entry."
+msgstr "Путь источника диагностической корзины не является перемещаемым объектом."
+
+#: src/models/diagnostictrashbackend.cpp
+msgid "The diagnostic Trash source parent is unavailable."
+msgstr "Родительский каталог источника диагностической корзины недоступен."
+
+#: src/models/diagnostictrashbackend.cpp
+msgid "The diagnostic Trash source is outside the fixture root."
+msgstr "Источник диагностической корзины находится вне каталога тестовых файлов."
+
+#: src/models/diagnostictrashbackend.cpp
+msgid "The diagnostic Trash store cannot be used as a source."
+msgstr "Хранилище диагностической корзины нельзя использовать как источник."
+
+#: src/models/diagnostictrashbackend.cpp
+msgid "The diagnostic Trash source resolves outside the fixture root."
+msgstr "Источник диагностической корзины разрешается вне каталога тестовых файлов."
+
+#: src/models/diagnostictrashbackend.cpp
+msgid "No files were selected for the diagnostic Trash."
+msgstr "Для диагностической корзины не выбраны файлы."
+
+#: src/models/diagnostictrashbackend.cpp
+msgid "The same file was selected more than once."
+msgstr "Один и тот же файл выбран несколько раз."
+
+#: src/models/diagnostictrashbackend.cpp
+msgid "Could not allocate a diagnostic Trash destination."
+msgstr "Не удалось выделить место в диагностической корзине."
+
+#: src/models/diagnostictrashbackend.cpp
+msgid "Could not move a diagnostic fixture to Trash: %1"
+msgstr "Не удалось переместить тестовый файл в диагностическую корзину: %1"
+
+#: src/models/diagnostictrashbackend.cpp
+msgid "Rollback also failed for: %1"
+msgstr "Не удалось откатить перемещение: %1"
+
+#: src/models/diagnostictrashbackend.cpp
+msgid "Could not delete a diagnostic Trash entry: %1"
+msgstr "Не удалось удалить элемент диагностической корзины: %1"
+
+#: src/models/diagnostictrashbackend.cpp
+msgid "Could not remove a diagnostic Trash directory: %1"
+msgstr "Не удалось удалить каталог диагностической корзины: %1"
+
 #: src/qml/DockItem.qml src/qml/main.qml
 msgid "Trash"
 msgstr "Корзина"

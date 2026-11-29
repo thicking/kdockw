@@ -22,6 +22,8 @@ desktop_candidate="${state_dir}/candidate.desktop"
 state_file="${state_dir}/restore-state"
 candidate_desktop_id="${KDOCKW_CANDIDATE_DESKTOP_ID:-kdockw-v070-diagnostic-release.desktop}"
 config_file="${diagnostic_root}/config/kdockwrc"
+trash_fixture_root="${diagnostic_root}/trash-fixtures"
+trash_store_root="${diagnostic_root}/trash-store"
 log_file="${diagnostic_root}/logs/kdockw.log"
 service="${KDOCKW_CANDIDATE_SERVICE:-kdockw-v070-diagnostic-release.service}"
 restore_service="${KDOCKW_RESTORE_SERVICE:-kdockw-v051-restored.service}"
@@ -148,6 +150,8 @@ if [[ -n "$profile_name" ]]; then
     profile_directory="$(kdockw_diagnostic_profile_directory "$diagnostic_root" "$profile_name")" \
         || fail "profile name must contain 1-32 lowercase letters, digits, or hyphens and start with a letter or digit"
     config_file="${profile_directory}/kdockwrc"
+    trash_fixture_root="${profile_directory}/trash-fixtures"
+    trash_store_root="${profile_directory}/trash-store"
 fi
 if [[ "$fresh_update_state" == true ]]; then
     [[ -n "$profile_name" ]] || fail "--fresh-update-state requires an isolated --profile"
@@ -526,6 +530,7 @@ cmp -s "$production_config" "$config_backup" \
 kdockw_git_metadata "$repo_root"
 
 mkdir -p "$state_dir" "$(dirname -- "$config_file")" "$(dirname -- "$log_file")"
+install -d -m 0700 "$trash_fixture_root" "$trash_store_root" "$trash_store_root/files"
 source_config_file="${source_config_home}/kdockwrc"
 if [[ ! -s "$config_file" && -f "$source_config_file" \
         && ( ! -e "$config_file" || ( -f "$config_file" && ! -L "$config_file" ) ) ]]; then
@@ -626,6 +631,8 @@ session_state=(
     diagnostic_root "$diagnostic_root"
     config_backup "$config_backup"
     local_state_file "$state_file"
+    trash_fixture_root "$trash_fixture_root"
+    trash_store_root "$trash_store_root"
     profile "${profile_name:-default}"
     worktree "$repo_root"
     git_commit "$KDOCKW_GIT_COMMIT"
@@ -818,6 +825,9 @@ systemd-run --user --no-block --collect --unit="$service" \
     --setenv='QT_MESSAGE_PATTERN=[%{time boot}] %{category}: %{message}' \
     --setenv="KDOCKW_DIAGNOSTIC_CONFIG=${config_file}" \
     --setenv=KDOCKW_DIAGNOSTIC_SESSION=1 \
+    --setenv=KDOCKW_DIAGNOSTIC_TRASH=1 \
+    --setenv="KDOCKW_DIAGNOSTIC_TRASH_FIXTURE_ROOT=${trash_fixture_root}" \
+    --setenv="KDOCKW_DIAGNOSTIC_TRASH_STORE=${trash_store_root}" \
     "${task_diagnostic_args[@]}" \
     "${media_popup_trace_args[@]}" \
     "${media_hover_debug_args[@]}" \
@@ -853,8 +863,8 @@ done
 restore_pending=false
 trap - EXIT
 
-printf 'Started %s\nBinary: %s\nKWin authorization Desktop ID: %s\nPreview capture mode: %s\nTask diagnostics: %s\nMedia popup trace: %s\nMedia hover debug: %s\nLauncher timing: %s\nModel debug logging: %s\nPerformance diagnostics: %s\nQML Profiler: %s\nKService query trace: %s\nProduction config backup: %s\nExplicit diagnostic config: %s\nKDE environment: inherited from the user manager (no XDG overrides)\nLog: %s\nSession record: %s\nGit: %s (%s), upstream: %s\n' \
-    "$service" "$canonical_binary" "$candidate_desktop_id" "$preview_capture_mode" "$task_diagnostics" "$media_popup_trace" "$media_hover_debug" "$launcher_timing" "$model_debug" "$performance_diagnostics" "$qml_profiler" "$kservice_trace" "$config_backup" "$config_file" "$log_file" "$KDOCKW_SESSION_FILE" "$KDOCKW_GIT_COMMIT" "$KDOCKW_GIT_BRANCH" "${KDOCKW_GIT_UPSTREAM:-none}"
+printf 'Started %s\nBinary: %s\nKWin authorization Desktop ID: %s\nPreview capture mode: %s\nTask diagnostics: %s\nMedia popup trace: %s\nMedia hover debug: %s\nLauncher timing: %s\nModel debug logging: %s\nPerformance diagnostics: %s\nQML Profiler: %s\nKService query trace: %s\nProduction config backup: %s\nExplicit diagnostic config: %s\nDiagnostic Trash fixtures: %s\nDiagnostic Trash store: %s\nKDE environment: inherited from the user manager (no XDG overrides)\nLog: %s\nSession record: %s\nGit: %s (%s), upstream: %s\n' \
+    "$service" "$canonical_binary" "$candidate_desktop_id" "$preview_capture_mode" "$task_diagnostics" "$media_popup_trace" "$media_hover_debug" "$launcher_timing" "$model_debug" "$performance_diagnostics" "$qml_profiler" "$kservice_trace" "$config_backup" "$config_file" "$trash_fixture_root" "$trash_store_root" "$log_file" "$KDOCKW_SESSION_FILE" "$KDOCKW_GIT_COMMIT" "$KDOCKW_GIT_BRANCH" "${KDOCKW_GIT_UPSTREAM:-none}"
 if [[ "$release_mock" == true ]]; then
     printf 'Update-checker mock: %s\nUpdate-checker scenario file: %s\nUpdate-checker release action log: %s\nDiagnostic schedule: 60 s interval, 15 s retry (loopback mock only)\n' \
         "$mock_api_url" "$mock_scenario_file" "$mock_open_log"

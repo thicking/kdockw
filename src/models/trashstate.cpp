@@ -16,9 +16,14 @@
 
 #include <QDir>
 #include <QFileInfo>
+#include <QLoggingCategory>
+#include <QMetaObject>
 #include <QStandardPaths>
 
 #include <algorithm>
+#include <utility>
+
+Q_LOGGING_CATEGORY(lcTrash, "kdockw.trash")
 
 namespace kdockw
 {
@@ -30,6 +35,19 @@ const QUrl kTrashUrl(QStringLiteral("trash:/"));
 QString trashrcPath()
 {
     return QStandardPaths::writableLocation(QStandardPaths::GenericConfigLocation) + QStringLiteral("/trashrc");
+}
+
+QUrl normalizeLocalUrl(const QUrl &url)
+{
+    QUrl normalized = url;
+    if (normalized.scheme().compare(QLatin1String("file"), Qt::CaseInsensitive) == 0
+        && normalized.host().compare(QLatin1String("localhost"), Qt::CaseInsensitive) == 0) {
+        // Qt 6.10 decodes file://localhost/path as //localhost/path. Clear the
+        // authority before QUrl::toLocalFile() so the local path stays /path.
+        normalized.setHost(QString());
+        normalized.setAuthority(QString());
+    }
+    return normalized;
 }
 
 bool isUnderDirectory(const QString &path, const QString &directory)
@@ -62,20 +80,21 @@ bool isInsideHomeTrash(const QString &path)
     if (canonicalTrash.isEmpty()) {
         return false;
     }
-    const QString canonicalPath = QFileInfo(path).canonicalFilePath();
-    return canonicalPath == canonicalTrash || canonicalPath.startsWith(canonicalTrash + QLatin1Char('/'));
+    const QFileInfo info(path);
+    const QString canonicalPath = info.canonicalFilePath();
+    const QString canonicalParent = info.absoluteDir().canonicalPath();
+    return canonicalPath == canonicalTrash
+        || canonicalParent == canonicalTrash
+        || canonicalParent.startsWith(canonicalTrash + QLatin1Char('/'));
 }
 
 bool isTrashableUrl(const QUrl &url)
 {
-    if (!url.isValid() || !url.isLocalFile()) {
+    const QUrl normalized = normalizeLocalUrl(url);
+    if (!normalized.isValid() || !normalized.isLocalFile() || !normalized.host().isEmpty()) {
         return false;
     }
-    const QString host = url.host();
-    if (!host.isEmpty() && host.compare(QLatin1String("localhost"), Qt::CaseInsensitive) != 0) {
-        return false;
-    }
-    const QString path = url.toLocalFile();
+    const QString path = normalized.toLocalFile();
     if (path.isEmpty() || !QDir::isAbsolutePath(path)) {
         // A relative file: URL would be resolved against the KIO worker's
         // working directory, not the dock's; reject it instead of risking a
@@ -98,36 +117,36 @@ bool isTrashableUrl(const QUrl &url)
     }
     return true;
 }
-
-void showTrashError(KJob *job)
-{
-    if (!job || job->error() == KJob::NoError || job->error() == KJob::KilledJobError
-        || job->error() == KIO::ERR_USER_CANCELED) {
-        return;
-    }
-    // DeleteOrTrashJob gives its subjob the default KIO delegate with automatic
-    // error handling disabled, so the subjob's error is otherwise only logged.
-    // Use the same KDE message box that KDialogJobUiDelegate would show.
-    KMessageBox::error(nullptr, job->errorString(), i18n("Trash"));
-}
-
-void showTrashBusy()
-{
-    // KIO's trash protocol allows two worker instances. Emptying while a move
-    // is still in flight can interleave the trash-info updates, so keep the two
-    // destructive operations from overlapping. A standard KDE message box is
-    // used because a custom notification event is not part of the shared
-    // plasma_workspace configuration.
-    KMessageBox::information(nullptr,
-                             i18n("Wait until the current Trash operation finishes."),
-                             i18n("Trash"));
-}
 } // namespace
 
 TrashState::TrashState(QObject *parent)
     : QObject(parent)
-    , m_watch(new KDirWatch(this))
 {
+#ifdef KDOCKW_DIAGNOSTIC_BUILD
+    const QString fixtureRoot = qEnvironmentVariable("KDOCKW_DIAGNOSTIC_TRASH_FIXTURE_ROOT");
+    const QString storeRoot = qEnvironmentVariable("KDOCKW_DIAGNOSTIC_TRASH_STORE");
+    const bool diagnosticRequested = qEnvironmentVariable("KDOCKW_DIAGNOSTIC_TRASH") == QLatin1String("1")
+        || qEnvironmentVariable("KDOCKW_DIAGNOSTIC_SESSION") == QLatin1String("1")
+        || !fixtureRoot.isEmpty() || !storeRoot.isEmpty();
+    if (diagnosticRequested) {
+        m_diagnosticBackend = std::make_unique<DiagnosticTrashBackend>(fixtureRoot, storeRoot);
+        m_empty = m_diagnosticBackend->isEmpty();
+        if (m_diagnosticBackend->isReady()) {
+            qCInfo(lcTrash) << "Diagnostic Trash backend active; fixture root:"
+                            << fixtureRoot << "store:" << storeRoot;
+        } else {
+            qCWarning(lcTrash) << "Diagnostic Trash backend unavailable; production Trash is disabled:"
+                               << m_diagnosticBackend->errorString();
+        }
+        return;
+    }
+#endif
+    setupProductionWatch();
+}
+
+void TrashState::setupProductionWatch()
+{
+    m_watch = new KDirWatch(this);
     // trashrc may not exist until something is trashed for the first time;
     // KDirWatch reports its creation as well as later rewrites.
     m_watch->addFile(trashrcPath());
@@ -139,11 +158,88 @@ TrashState::TrashState(QObject *parent)
 
 bool TrashState::isEmpty() const
 {
+#ifdef KDOCKW_DIAGNOSTIC_BUILD
+    if (m_diagnosticBackend) {
+        return m_diagnosticBackend->isEmpty();
+    }
+#endif
     return m_empty;
+}
+
+bool TrashState::diagnosticBackendActive() const
+{
+#ifdef KDOCKW_DIAGNOSTIC_BUILD
+    return m_diagnosticBackend != nullptr;
+#else
+    return false;
+#endif
+}
+
+bool TrashState::diagnosticBackendReady() const
+{
+#ifdef KDOCKW_DIAGNOSTIC_BUILD
+    return m_diagnosticBackend != nullptr && m_diagnosticBackend->isReady();
+#else
+    return false;
+#endif
+}
+
+void TrashState::setErrorPresenterForTesting(ErrorPresenter presenter)
+{
+    m_errorPresenter = std::move(presenter);
+}
+
+void TrashState::queueTrashError(const QString &message)
+{
+    if (message.isEmpty()) {
+        return;
+    }
+    QMetaObject::invokeMethod(
+        this,
+        [this, message] {
+            if (m_errorPresenter) {
+                m_errorPresenter(message);
+                return;
+            }
+            KMessageBox::error(nullptr, message, i18n("Trash"));
+        },
+        Qt::QueuedConnection);
+}
+
+void TrashState::queueTrashBusy()
+{
+    if (m_busyNoticeQueued) {
+        return;
+    }
+    m_busyNoticeQueued = true;
+    QPointer<TrashState> self(this);
+    QMetaObject::invokeMethod(
+        this,
+        [this, self] {
+            KMessageBox::information(nullptr,
+                                     i18n("Wait until the current Trash operation finishes."),
+                                     i18n("Trash"));
+            if (self) {
+                m_busyNoticeQueued = false;
+            }
+        },
+        Qt::QueuedConnection);
 }
 
 void TrashState::refresh()
 {
+#ifdef KDOCKW_DIAGNOSTIC_BUILD
+    if (m_diagnosticBackend) {
+        m_diagnosticBackend->refresh();
+        const bool empty = m_diagnosticBackend->isEmpty();
+        if (empty == m_empty) {
+            return;
+        }
+        m_empty = empty;
+        Q_EMIT emptyChanged();
+        return;
+    }
+#endif
     const KConfig config(QStringLiteral("trashrc"), KConfig::SimpleConfig);
     const bool empty = config.group(QStringLiteral("Status")).readEntry("Empty", true);
     if (empty == m_empty) {
@@ -155,23 +251,55 @@ void TrashState::refresh()
 
 void TrashState::open()
 {
+#ifdef KDOCKW_DIAGNOSTIC_BUILD
+    if (m_diagnosticBackend) {
+        if (!m_diagnosticBackend->isReady()) {
+            queueTrashError(m_diagnosticBackend->errorString());
+            return;
+        }
+        // Open the isolated store, never trash:/ or the user's real Trash.
+        auto *job = new KIO::OpenUrlJob(QUrl::fromLocalFile(m_diagnosticBackend->filesPath()), this);
+        job->setUiDelegate(KIO::createDefaultJobUiDelegate(KJobUiDelegate::AutoHandlingEnabled, nullptr));
+        job->setRunExecutables(false);
+        job->start();
+        return;
+    }
+#endif
     auto *job = new KIO::OpenUrlJob(kTrashUrl, this);
     job->setUiDelegate(KIO::createDefaultJobUiDelegate(KJobUiDelegate::AutoHandlingEnabled, nullptr));
     job->start();
 }
 
-bool TrashState::canTrashUrls(const QList<QUrl> &urls)
+bool TrashState::canTrashUrls(const QList<QUrl> &urls) const
 {
+#ifdef KDOCKW_DIAGNOSTIC_BUILD
+    if (m_diagnosticBackend) {
+        return m_diagnosticBackend->canTrashUrls(urls);
+    }
+#endif
     return !urls.isEmpty() && std::all_of(urls.cbegin(), urls.cend(), isTrashableUrl);
 }
 
 bool TrashState::moveToTrash(const QList<QUrl> &urls)
 {
-    if (!canTrashUrls(urls)) {
+#ifdef KDOCKW_DIAGNOSTIC_BUILD
+    if (m_diagnosticBackend) {
+        QString error;
+        if (!m_diagnosticBackend->moveToTrash(urls, &error)) {
+            queueTrashError(error);
+            return false;
+        }
+        refresh();
+        return true;
+    }
+#endif
+
+    m_moveJobs.removeAll(QPointer<KJob>());
+    if (m_emptyJob) {
+        queueTrashBusy();
         return false;
     }
-    if (m_emptyJob) {
-        showTrashBusy();
+    if (!canTrashUrls(urls)) {
         return false;
     }
 
@@ -180,7 +308,7 @@ bool TrashState::moveToTrash(const QList<QUrl> &urls)
     for (const QUrl &url : urls) {
         // Normalize file://localhost and encoded paths before handing them to
         // KIO. Only local files reach this point.
-        sources.append(QUrl::fromLocalFile(url.toLocalFile()));
+        sources.append(QUrl::fromLocalFile(normalizeLocalUrl(url).toLocalFile()));
     }
 
     // Asks only if the user enabled trash confirmation and records the move
@@ -189,16 +317,46 @@ bool TrashState::moveToTrash(const QList<QUrl> &urls)
     auto *job = new KIO::DeleteOrTrashJob(sources, KIO::AskUserActionInterface::Trash, KIO::AskUserActionInterface::DefaultConfirmation, this);
     m_moveJobs.append(job);
     connect(job, &KJob::result, this, [this, job]() {
-        showTrashError(job);
-        refresh();
-        m_moveJobs.removeAll(job);
+        handleMoveResult(job, job->error(), job->errorString());
     });
     job->start();
     return true;
 }
 
+void TrashState::handleMoveResult(QPointer<KJob> job, int error, const QString &errorText)
+{
+    // Complete the bookkeeping before any queued message can run. A finished
+    // job must never keep Empty Trash blocked while its error dialog is open.
+    m_moveJobs.removeAll(job);
+    refresh();
+    if (error == KJob::NoError || error == KJob::KilledJobError || error == KIO::ERR_USER_CANCELED) {
+        return;
+    }
+    queueTrashError(errorText);
+}
+
 void TrashState::emptyTrash()
 {
+#ifdef KDOCKW_DIAGNOSTIC_BUILD
+    if (m_diagnosticBackend) {
+        QString error;
+        if (!m_diagnosticBackend->emptyTrash(&error)) {
+            queueTrashError(error);
+            refresh();
+            return;
+        }
+        refresh();
+        if (m_empty) {
+            KNotification::event(QStringLiteral("Trash: emptied"),
+                                 i18n("Trash Emptied"),
+                                 i18n("The Trash was emptied."),
+                                 QStringLiteral("user-trash"),
+                                 KNotification::DefaultEvent);
+        }
+        return;
+    }
+#endif
+
     // A second confirmation while the first job is waiting for the user or the
     // worker would start a duplicate empty operation.
     if (m_emptyJob) {
@@ -207,31 +365,44 @@ void TrashState::emptyTrash()
 
     m_moveJobs.removeAll(QPointer<KJob>());
     if (!m_moveJobs.isEmpty()) {
-        showTrashBusy();
+        queueTrashBusy();
         return;
     }
 
     auto *job = new KIO::DeleteOrTrashJob({}, KIO::AskUserActionInterface::EmptyTrash, KIO::AskUserActionInterface::DefaultConfirmation, this);
     m_emptyJob = job;
     connect(job, &KJob::result, this, [this, job]() {
-        if (m_emptyJob == job) {
-            m_emptyJob.clear();
-        }
-        showTrashError(job);
-        refresh();
-        if (job->error() != KJob::NoError || !m_empty) {
-            // Cancellation is silent; real failures were reported above. Do not
-            // claim success if the refreshed trash state is still non-empty.
-            return;
-        }
-        // Plasma's standard "Trash: emptied" event, as Dolphin sends it.
-        KNotification::event(QStringLiteral("Trash: emptied"),
-                             i18n("Trash Emptied"),
-                             i18n("The Trash was emptied."),
-                             QStringLiteral("user-trash"),
-                             KNotification::DefaultEvent);
+        handleEmptyResult(job, job->error(), job->errorString());
     });
     job->start();
+}
+
+void TrashState::handleEmptyResult(QPointer<KJob> job, int error, const QString &errorText)
+{
+    // Clear the active empty job before the queued error/success presentation.
+    // This is symmetric with handleMoveResult and prevents a re-entrant Empty
+    // request from being rejected while the error dialog is still open.
+    if (m_emptyJob == job) {
+        m_emptyJob.clear();
+    }
+    refresh();
+    if (error != KJob::NoError) {
+        if (error != KJob::KilledJobError && error != KIO::ERR_USER_CANCELED) {
+            queueTrashError(errorText);
+        }
+        return;
+    }
+    if (!m_empty) {
+        // Cancellation is silent; a real failure was reported above. Do not
+        // claim success if the refreshed trash state is still non-empty.
+        return;
+    }
+    // Plasma's standard "Trash: emptied" event, as Dolphin sends it.
+    KNotification::event(QStringLiteral("Trash: emptied"),
+                         i18n("Trash Emptied"),
+                         i18n("The Trash was emptied."),
+                         QStringLiteral("user-trash"),
+                         KNotification::DefaultEvent);
 }
 
 } // namespace kdockw

@@ -1,0 +1,90 @@
+#!/usr/bin/env bash
+# SPDX-License-Identifier: GPL-3.0-or-later
+# SPDX-FileCopyrightText: 2026 KDockW Contributors
+#
+# Create or inspect the safe files used by the diagnostic Trash backend.
+# These files are never the owner's real Downloads, home Trash or mounted-volume
+# trash stores.
+
+set -euo pipefail
+
+script_dir="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd -P)"
+repo_root="$(cd -- "${script_dir}/.." && pwd -P)"
+source "${script_dir}/lib/kdockw-config-seed.sh"
+
+diagnostic_root="${KDOCKW_TEST_DIAGNOSTIC_ROOT:-${KDOCKW_DIAGNOSTIC_ROOT:-${repo_root}/diagnostics/v080-dev}}"
+profile_name=""
+command="reset"
+
+fail() { printf 'KDockW Trash fixtures refused: %s\n' "$1" >&2; exit 1; }
+
+usage() {
+    printf 'Usage: %s [reset|status|paths] [--profile NAME]\n' "$0" >&2
+    exit 2
+}
+
+while (($#)); do
+    case "$1" in
+        reset|status|paths) command="$1"; shift ;;
+        --profile)
+            (($# >= 2)) || fail "--profile requires a name"
+            profile_name="$2"
+            shift 2
+            ;;
+        --profile=*) profile_name="${1#*=}"; shift ;;
+        --help|-h) usage ;;
+        *) fail "unknown argument: $1" ;;
+    esac
+done
+
+if [[ -n "$profile_name" ]]; then
+    profile_directory="$(kdockw_diagnostic_profile_directory "$diagnostic_root" "$profile_name")" \
+        || fail "profile name must contain 1-32 lowercase letters, digits, or hyphens and start with a letter or digit"
+    fixtures="${profile_directory}/trash-fixtures"
+    store="${profile_directory}/trash-store"
+else
+    fixtures="${diagnostic_root}/trash-fixtures"
+    store="${diagnostic_root}/trash-store"
+fi
+
+[[ "$fixtures" == "$diagnostic_root"/* && "$store" == "$diagnostic_root"/* ]] \
+    || fail "diagnostic paths escaped the diagnostic root"
+[[ "$fixtures" != "$store" ]] || fail "fixture and store paths must differ"
+
+case "$command" in
+    paths)
+        printf 'fixtures=%s\nstore=%s\n' "$fixtures" "$store"
+        ;;
+    status)
+        printf 'fixtures=%s\nstore=%s\n' "$fixtures" "$store"
+        printf 'fixture files:\n'
+        find "$fixtures" -maxdepth 3 -printf '  %y %p\n' 2>/dev/null | sort || true
+        printf 'trash store files:\n'
+        find "$store/files" -maxdepth 3 -printf '  %y %p\n' 2>/dev/null | sort || true
+        ;;
+    reset)
+        [[ "$fixtures" != "$diagnostic_root" && "$store" != "$diagnostic_root" ]] \
+            || fail "refusing to remove the diagnostic root itself"
+        rm -rf -- "$fixtures" "$store"
+        install -d -m 0700 "$fixtures" "$fixtures/folder" "$store" "$store/files"
+        printf 'Safe Trash fixture: plain file\n' >"$fixtures/note.txt"
+        printf 'Safe Trash fixture: spaces in the name\n' >"$fixtures/with spaces.txt"
+        printf 'Safe Trash fixture: unicode\n' >"$fixtures/привет.txt"
+        printf 'Safe Trash fixture: nested file\n' >"$fixtures/folder/inner.txt"
+        cat >"$fixtures/user.desktop" <<'EOF'
+[Desktop Entry]
+Type=Application
+Name=KDockW Trash fixture shortcut
+Exec=/usr/bin/true
+NoDisplay=true
+Terminal=false
+EOF
+        printf 'Safe Trash fixture: symlink target outside the fixture root\n' \
+            >"$(dirname -- "$fixtures")/outside-target.txt"
+        ln -s note.txt "$fixtures/link-to-note"
+        ln -s "$(dirname -- "$fixtures")/outside-target.txt" "$fixtures/link-outside"
+        ln -s missing-target.txt "$fixtures/broken-link"
+        printf 'Trash fixtures reset.\nfixtures=%s\nstore=%s\n' "$fixtures" "$store"
+        ;;
+    *) usage ;;
+esac

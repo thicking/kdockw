@@ -8,6 +8,13 @@
 #include <QPointer>
 #include <QUrl>
 
+#ifdef KDOCKW_DIAGNOSTIC_BUILD
+#include "diagnostictrashbackend.h"
+#endif
+
+#include <functional>
+#include <memory>
+
 class KDirWatch;
 class KJob;
 
@@ -41,19 +48,43 @@ public:
     Q_INVOKABLE void emptyTrash();
 
     /// True when every URL is a local user file/directory that may be trashed.
-    [[nodiscard]] static bool canTrashUrls(const QList<QUrl> &urls);
+    /// In a diagnostic session this uses the isolated fixture-root contract.
+    [[nodiscard]] bool canTrashUrls(const QList<QUrl> &urls) const;
 
-    /// Re-reads trashrc. Called by the file watch; public for tests.
+    /// True when the diagnostic launcher selected the isolated backend.
+    [[nodiscard]] bool diagnosticBackendActive() const;
+    /// True when the selected diagnostic backend passed its root validation.
+    [[nodiscard]] bool diagnosticBackendReady() const;
+
+    /// Re-reads trashrc or the diagnostic store. Public for tests.
     void refresh();
+
+    /// The launcher/QA tests can replace the modal error presenter. The
+    /// production path always uses KMessageBox.
+    using ErrorPresenter = std::function<void(const QString &)>;
+    void setErrorPresenterForTesting(ErrorPresenter presenter);
 
 Q_SIGNALS:
     void emptyChanged();
 
 private:
+    friend class TrashStateTestPeer;
+
+    void setupProductionWatch();
+    void handleMoveResult(QPointer<KJob> job, int error, const QString &errorText);
+    void handleEmptyResult(QPointer<KJob> job, int error, const QString &errorText);
+    void queueTrashError(const QString &message);
+    void queueTrashBusy();
+
     KDirWatch *m_watch = nullptr;
     QList<QPointer<KJob>> m_moveJobs;
     QPointer<KJob> m_emptyJob;
+#ifdef KDOCKW_DIAGNOSTIC_BUILD
+    std::unique_ptr<DiagnosticTrashBackend> m_diagnosticBackend;
+#endif
+    ErrorPresenter m_errorPresenter;
     bool m_empty = true;
+    bool m_busyNoticeQueued = false;
 };
 
 } // namespace kdockw
