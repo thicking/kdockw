@@ -69,6 +69,8 @@ Q_SIGNALS:
     void pinnedLaunchersChanged();
 
 private:
+    bool launchTask(int index, const QList<QUrl> &urls = {});
+
     DockModel *m_model;
 };
 

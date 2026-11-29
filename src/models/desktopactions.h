@@ -3,6 +3,7 @@
 
 #pragma once
 
+#include <KService>
 #include <KServiceAction>
 
 #include <QList>
@@ -26,6 +27,10 @@ namespace kdockw
  * row that produced it is gone.
  */
 QList<KServiceAction> desktopActions(const QUrl &launcherUrl);
+
+/// Resolve a TaskManager launcher URL to its KService. Supports
+/// `applications:` menu ids and local .desktop paths.
+[[nodiscard]] KService::Ptr serviceForLauncherUrl(const QUrl &launcherUrl);
 
 /// Launch @p action like TaskManager launches applications (KIO, with XDG
 /// activation and launch errors reported as notifications).

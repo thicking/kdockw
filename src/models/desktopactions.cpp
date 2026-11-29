@@ -17,9 +17,6 @@
 namespace kdockw
 {
 
-namespace
-{
-
 // Same resolution as Plasma's task manager (Backend::jumpListActions):
 // `applications:` URLs by menu id, desktop file URLs by path. A desktop file
 // unknown to KSycoca (outside the XDG applications directories) is read
@@ -46,8 +43,6 @@ KService::Ptr serviceForLauncherUrl(const QUrl &launcherUrl)
     KService::Ptr service(new KService(path));
     return service->isValid() ? service : KService::Ptr();
 }
-
-} // namespace
 
 QList<KServiceAction> desktopActions(const QUrl &launcherUrl)
 {

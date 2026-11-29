@@ -4,6 +4,12 @@
 #include "dockactions.h"
 
 #include "dockmodel.h"
+#include "desktopactions.h"
+#include "utils/launchenvironment.h"
+
+#include <KIO/ApplicationLauncherJob>
+#include <KNotificationJobUiDelegate>
+#include <KService>
 
 #include <taskmanager/abstracttasksmodel.h>
 #include <taskmanager/tasksmodel.h>
@@ -58,7 +64,9 @@ bool DockActions::activate(int index)
         tasksModel->requestActivate(idx);
         return true;
     } else if (isLauncher) {
-        tasksModel->requestNewInstance(idx);
+        if (!launchTask(index)) {
+            return false;
+        }
         Q_EMIT taskLaunching(index);
         return true;
     }
@@ -109,8 +117,7 @@ void DockActions::newInstance(int index)
 {
     auto *tasksModel = m_model->tasksModel();
     const QModelIndex idx = tasksModel->index(index, 0);
-    if (idx.isValid()) {
-        tasksModel->requestNewInstance(idx);
+    if (idx.isValid() && launchTask(index)) {
         Q_EMIT taskLaunching(index);
     }
 }
@@ -386,7 +393,33 @@ void DockActions::openUrlsWithTask(int index, const QList<QUrl> &urls)
     if (!idx.isValid() || urls.isEmpty()) {
         return;
     }
-    tasksModel->requestOpenUrls(idx, urls);
+    launchTask(index, urls);
+}
+
+bool DockActions::launchTask(int index, const QList<QUrl> &urls)
+{
+    auto *tasksModel = m_model->tasksModel();
+    const QModelIndex idx = tasksModel->index(index, 0);
+    if (!idx.isValid()) {
+        return false;
+    }
+    QUrl launcherUrl = idx.data(TaskManager::AbstractTasksModel::LauncherUrlWithoutIcon).toUrl();
+    if (!launcherUrl.isValid()) {
+        launcherUrl = idx.data(TaskManager::AbstractTasksModel::LauncherUrl).toUrl();
+    }
+    const KService::Ptr service = serviceForLauncherUrl(launcherUrl);
+    if (!service) {
+        qWarning() << "Cannot resolve launcher service for" << launcherUrl;
+        return false;
+    }
+    auto *job = new KIO::ApplicationLauncherJob(service, this);
+    job->setUiDelegate(new KNotificationJobUiDelegate(KJobUiDelegate::AutoErrorHandlingEnabled));
+    if (!urls.isEmpty()) {
+        job->setUrls(urls);
+    }
+    LaunchEnvironment::ScopedProduction environment;
+    job->start();
+    return true;
 }
 
 } // namespace kdockw
