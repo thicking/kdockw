@@ -50,6 +50,11 @@ if(UNIX AND EXISTS "/usr/bin/readelf" AND EXISTS "/usr/bin/true" AND EXISTS "/us
     set_tests_properties(kdockw_stage_build_id PROPERTIES LABELS "diagnostic;launcher" TIMEOUT 10)
 endif()
 
+add_test(NAME kdockw_v080_launcher_reliability
+    COMMAND ${CMAKE_CURRENT_SOURCE_DIR}/unit/test_kdockw_v080_launcher_reliability.sh
+)
+set_tests_properties(kdockw_v080_launcher_reliability PROPERTIES LABELS "launcher" TIMEOUT 30)
+
 if(KDOCKW_DIAGNOSTIC_BUILD)
     add_test(NAME kdockw_diagnostic_config_seed
         COMMAND ${CMAKE_CURRENT_SOURCE_DIR}/unit/test_kdockw_config_seed.sh

@@ -27,6 +27,15 @@ include(KDEInstallDirs)
 file(RELATIVE_PATH KDOCKW_INSTALL_LOCALE_RELATIVE_PATH
     "${KDE_INSTALL_FULL_BINDIR}"
     "${KDE_INSTALL_FULL_LOCALEDIR}")
+# KDECMakeSettings probes `git rev-parse @{u}` for its optional translations
+# fetch helper and prints a fatal-looking message when a local branch has no
+# upstream. KDockW keeps its catalogs in src/po and does not use that helper;
+# defining the target it looks for skips the probe without creating a remote,
+# changing Git configuration, or hiding real Git errors.
+if(NOT TARGET fetch-translations)
+    add_custom_target(fetch-translations
+        COMMENT "KDockW translation catalogs are maintained in src/po")
+endif()
 include(KDECMakeSettings)
 include(KDECompilerSettings NO_POLICY_SCOPE)
 include(KDEClangFormat)

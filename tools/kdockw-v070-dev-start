@@ -11,6 +11,7 @@ source_binary="${build_dir}/bin/kdockw"
 binary="${build_dir}/stage/bin/kdockw"
 source "${script_dir}/lib/kdockw-stage-build-id.sh"
 source "${script_dir}/lib/kdockw-config-seed.sh"
+source "${script_dir}/lib/kdockw-diagnostic-session.sh"
 metadata_checker="${build_dir}/bin/kdockw_diagnostic_metadata_check"
 # Tests may redirect launcher-owned state into a temporary directory. This
 # changes only the isolated diagnostic root; the production/stable guard stays
@@ -26,6 +27,7 @@ config_file="${diagnostic_root}/config/kdockwrc"
 diagnostic_xdg_config_home="${diagnostic_root}/xdg-config"
 log_file="${diagnostic_root}/logs/kdockw.log"
 service="${KDOCKW_CANDIDATE_SERVICE:-kdockw-v070-diagnostic-release.service}"
+restore_service="${KDOCKW_RESTORE_SERVICE:-kdockw-v051-restored.service}"
 restore_script="${KDOCKW_RESTORE_SCRIPT:-${repo_root}/tools/kdockw-v070-dev-stop-and-restore}"
 preflight_only=false
 wayland_debug=false
@@ -47,9 +49,18 @@ media_popup_trace=false
 media_hover_debug=false
 launcher_timing=false
 downloads_dir=""
+fresh_update_state=false
+release_mock=false
+mock_service=""
+mock_port_file=""
+mock_scenario_file=""
+mock_open_log=""
+mock_api_url=""
 
 fail() { printf 'KDockW v%s launcher refused: %s\n' "$candidate_version" "$1" >&2; exit 1; }
 [[ "$candidate_numeric_version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] || fail "candidate version must be numeric x.y.z"
+kdockw_session_init "$repo_root" || fail "could not initialize shared diagnostic session state"
+kdockw_session_lock || fail "could not lock shared diagnostic session state"
 
 while (($#)); do
     case "$1" in
@@ -88,6 +99,7 @@ while (($#)); do
             shift 2
             ;;
         --downloads-dir=*) downloads_dir="${1#*=}"; shift ;;
+        --fresh-update-state) fresh_update_state=true; shift ;;
         --model-debug) model_debug=true; shift ;;
         --performance-diagnostics) performance_diagnostics=true; shift ;;
         --qml-profiler) qml_profiler=true; shift ;;
@@ -107,7 +119,7 @@ while (($#)); do
             shift 2
             ;;
         --controls-style=*) controls_style="${1#*=}"; shift ;;
-        *) fail "usage: $0 [--preflight-only] [--wayland-debug] [--profile NAME] [--preview-capture-mode auto|cpu-only] [--task-diagnostics] [--media-popup-trace] [--media-hover-debug] [--launcher-timing] [--downloads-dir PATH] [--model-debug] [--performance-diagnostics] [--qml-profiler] [--experiment-suppress-task-model-forwarding] [--gdb-attach] [--object-census] [--kservice-trace] [--launcher-page PAGE] [--controls-style org.kde.desktop|Fusion|Basic]" ;;
+        *) fail "usage: $0 [--preflight-only] [--wayland-debug] [--profile NAME] [--preview-capture-mode auto|cpu-only] [--task-diagnostics] [--media-popup-trace] [--media-hover-debug] [--launcher-timing] [--downloads-dir PATH] [--fresh-update-state] [--model-debug] [--performance-diagnostics] [--qml-profiler] [--experiment-suppress-task-model-forwarding] [--gdb-attach] [--object-census] [--kservice-trace] [--launcher-page PAGE] [--controls-style org.kde.desktop|Fusion|Basic]" ;;
     esac
 done
 if [[ -n "$launcher_page" ]]; then
@@ -138,11 +150,29 @@ if [[ -n "$profile_name" ]]; then
     config_file="${profile_directory}/kdockwrc"
     diagnostic_xdg_config_home="${profile_directory}/xdg-config"
 fi
+if [[ "$fresh_update_state" == true ]]; then
+    [[ -n "$profile_name" ]] || fail "--fresh-update-state requires an isolated --profile"
+fi
 if [[ "$profile_name" == launcher-review ]]; then
     # The owner reproduction profile collects low-rate TaskManager, icon,
     # event-loop, frame, object and KService aggregates from startup.
     performance_diagnostics=true
     kservice_trace=true
+fi
+if [[ "$profile_name" == update-checker-review ]]; then
+    # Loopback-only release scenarios; no request ever reaches GitHub. The
+    # scenario file is read for every request, so the owner can switch between
+    # success, 304, error, rate-limit and recovery without rebuilding.
+    release_mock=true
+    mock_port_file="${diagnostic_root}/logs/update-checker-review-mock.port"
+    mock_scenario_file="${diagnostic_root}/profiles/update-checker-review/scenario"
+    mock_open_log="${diagnostic_root}/profiles/update-checker-review/opened-release-urls.log"
+    install -d -m 0700 "$(dirname -- "$mock_port_file")" "$(dirname -- "$mock_scenario_file")" \
+        "$(dirname -- "$mock_open_log")" || fail "could not create the update-checker mock state directories"
+    if [[ ! -f "$mock_scenario_file" ]]; then
+        printf 'success\n' >"$mock_scenario_file" || fail "could not create the update-checker scenario file"
+    fi
+    rm -f -- "$mock_port_file"
 fi
 if [[ "$media_hover_debug" == true ]]; then
     [[ -n "$profile_name" ]] || fail "--media-hover-debug requires an isolated --profile"
@@ -204,6 +234,141 @@ data_home="$(sed -n 's/^XDG_DATA_HOME=//p' <<<"$manager_env")"
 manager_cache_home="$(sed -n 's/^XDG_CACHE_HOME=//p' <<<"$manager_env")"
 [[ -n "$manager_cache_home" ]] || manager_cache_home="${HOME}/.cache"
 desktop_file="${data_home}/applications/${candidate_desktop_id}"
+
+refresh_user_sycoca() {
+    local target_data_home="$1"
+    local target_data_dirs="$2"
+    [[ -n "$target_data_home" && -n "$dbus_address" ]] || return 1
+    env DBUS_SESSION_BUS_ADDRESS="$dbus_address" XDG_DATA_HOME="$target_data_home" \
+        XDG_DATA_DIRS="$target_data_dirs" XDG_CACHE_HOME="$manager_cache_home" kbuildsycoca6 >/dev/null
+}
+
+# A session record whose service and candidate process are both gone is a
+# crashed or rebooted run. Recover only the exact Desktop Entry recorded by
+# that launch; never guess from a backup or from a process name alone.
+recover_recorded_session() {
+    local state_path="$1"
+    local recorded_service recorded_candidate recorded_desktop recorded_sha
+    local recorded_data_home recorded_data_dirs recorded_candidate_entry recorded_local_state recorded_mock_service
+    local recorded_desktop_id recorded_diagnostic_root
+    local main_pid executable removed_desktop=false archived
+    if ! kdockw_state_read "$state_path"; then
+        return 10
+    fi
+    if ! kdockw_state_require candidate_binary desktop_file; then
+        return 11
+    fi
+    recorded_service="$(kdockw_state_get service)"
+    recorded_service="${recorded_service:-$service}"
+    recorded_candidate="$(kdockw_state_get candidate_binary)"
+    recorded_desktop="$(kdockw_state_get desktop_file)"
+    recorded_sha="$(kdockw_state_get desktop_sha256)"
+    recorded_data_home="$(kdockw_state_get data_home)"
+    recorded_data_dirs="$(kdockw_state_get data_dirs)"
+    recorded_candidate_entry="$(kdockw_state_get desktop_candidate)"
+    recorded_local_state="$(kdockw_state_get local_state_file)"
+    recorded_mock_service="$(kdockw_state_get mock_service)"
+    recorded_desktop_id="$(kdockw_state_get desktop_id)"
+    recorded_diagnostic_root="$(kdockw_state_get diagnostic_root)"
+    if [[ -n "$recorded_data_home" && -n "$recorded_desktop_id" \
+            && "$recorded_desktop" != "${recorded_data_home}/applications/${recorded_desktop_id}" ]]; then
+        return 11
+    fi
+    if [[ -n "$recorded_diagnostic_root" ]]; then
+        case "$recorded_candidate_entry" in
+            "$recorded_diagnostic_root"/*) ;;
+            *) recorded_candidate_entry="" ;;
+        esac
+    else
+        recorded_candidate_entry=""
+    fi
+    if [[ -z "$recorded_sha" ]]; then
+        if [[ -n "$recorded_candidate_entry" && -f "$recorded_candidate_entry" ]]; then
+            recorded_sha="$(kdockw_file_sha256 "$recorded_candidate_entry")" || return 11
+        elif [[ -f "$desktop_candidate" ]]; then
+            recorded_candidate_entry="$desktop_candidate"
+            recorded_sha="$(kdockw_file_sha256 "$recorded_candidate_entry")" || return 11
+        else
+            return 11
+        fi
+    fi
+
+    if systemctl --user is-active --quiet "$recorded_service"; then
+        main_pid="$(systemctl --user show "$recorded_service" -p MainPID --value 2>/dev/null || true)"
+        executable="$(readlink -f "/proc/${main_pid}/exe" 2>/dev/null || true)"
+        executable="${executable% (deleted)}"
+        [[ "$executable" == "$recorded_candidate" ]] && return 3
+        return 6
+    fi
+
+    while IFS= read -r main_pid; do
+        [[ -n "$main_pid" ]] || continue
+        executable="$(readlink -f "/proc/${main_pid}/exe" 2>/dev/null || true)"
+        executable="${executable% (deleted)}"
+        [[ "$executable" == "$recorded_candidate" ]] && return 4
+    done < <(pgrep -x kdockw || true)
+
+    [[ -e "$recorded_desktop" ]] && removed_desktop=true
+    kdockw_remove_owned_desktop "$recorded_desktop" "$recorded_sha" || return 5
+    if [[ "$removed_desktop" == true ]]; then
+        refresh_user_sycoca "${recorded_data_home:-$data_home}" "${recorded_data_dirs:-$manager_data_dirs}" || return 1
+    fi
+    if [[ -n "$recorded_candidate_entry" && -f "$recorded_candidate_entry" ]]; then
+        kdockw_remove_owned_desktop "$recorded_candidate_entry" "$recorded_sha" >/dev/null 2>&1 || true
+    fi
+    if [[ -n "$recorded_mock_service" ]]; then
+        if [[ ! "$recorded_mock_service" =~ ^[A-Za-z0-9_.@-]+$ ]]; then
+            return 11
+        fi
+        systemctl --user is-active --quiet "$recorded_mock_service" \
+            && systemctl --user stop "$recorded_mock_service" >/dev/null 2>&1 || true
+    fi
+
+    archived="$(kdockw_state_archive "$state_path")" || return 1
+    [[ -z "$archived" ]] || printf 'Archived stale diagnostic session: %s\n' "$archived" >&2
+    if [[ -n "$recorded_local_state" && "$recorded_local_state" != "$state_path" && -f "$recorded_local_state" ]]; then
+        archived="$(kdockw_state_archive "$recorded_local_state")" || return 1
+        [[ -z "$archived" ]] || printf 'Archived stale local restore record: %s\n' "$archived" >&2
+    fi
+    printf 'Recovered stale diagnostic session; the candidate was not running.\n' >&2
+    return 0
+}
+
+handle_recovery_result() {
+    local result="$1"
+    local state_path="$2"
+    case "$result" in
+        0) ;;
+        3) fail "a diagnostic session is already active; restore it first with ${restore_script} (state: $state_path)" ;;
+        4) fail "the recorded diagnostic candidate is still running outside its service; stop it and retry (state: $state_path)" ;;
+        5) fail "the recorded KWin authorization Desktop Entry changed; preserving it and the session record at $state_path" ;;
+        6) fail "the recorded service is active with an unexpected executable; preserving the session record at $state_path" ;;
+        10) fail "the active diagnostic session record is unreadable; preserving it at $state_path" ;;
+        11) fail "the active diagnostic session record is incomplete; preserving it at $state_path" ;;
+        *) fail "could not safely recover the stale diagnostic session at $state_path" ;;
+    esac
+}
+
+recorded_state=""
+if [[ -f "$KDOCKW_SESSION_FILE" ]]; then
+    recorded_state="$KDOCKW_SESSION_FILE"
+elif [[ -f "$state_file" ]]; then
+    recorded_state="$state_file"
+fi
+if [[ -n "$recorded_state" && "$preflight_only" == true ]]; then
+    fail "a diagnostic session record exists and preflight is read-only: $recorded_state"
+fi
+if [[ -n "$recorded_state" ]]; then
+    recovery_result=0
+    recover_recorded_session "$recorded_state" || recovery_result=$?
+    handle_recovery_result "$recovery_result" "$recorded_state"
+fi
+if [[ -f "$state_file" && "$recorded_state" != "$state_file" ]]; then
+    recovery_result=0
+    recover_recorded_session "$state_file" || recovery_result=$?
+    handle_recovery_result "$recovery_result" "$state_file"
+fi
+
 [[ ! -e "$state_file" ]] \
     || fail "a previous diagnostic launch needs restoration first: $state_dir"
 [[ ! -e "$desktop_candidate" ]] || fail "a stale candidate Desktop Entry needs review: $desktop_candidate"
@@ -311,17 +476,18 @@ backup_name="kdockwrc.production"
 [[ -z "$profile_name" ]] || backup_name="${backup_name}.${profile_name}"
 config_backup="${backup_dir}/${backup_name}"
 [[ -f "$production_config" ]] || fail "production KDockW config is unavailable; refusing an unbacked candidate run"
-install -d -m 0700 "$backup_dir"
-if [[ -e "$config_backup" ]]; then
-    cmp -s "$production_config" "$config_backup" \
-        || fail "existing production config backup differs; preserving it and refusing candidate run"
-else
-    cp -a -- "$production_config" "$config_backup"
+backup_result=0
+kdockw_backup_prepare "$production_config" "$config_backup" || backup_result=$?
+if [[ "$backup_result" -eq 2 ]]; then
+    fail "the production config backup belongs to an active session; restore it first: $config_backup"
+elif [[ "$backup_result" -ne 0 ]]; then
+    fail "could not safely preserve the production config backup at $config_backup"
 fi
 [[ "$(stat -c '%a:%u:%g' -- "$production_config")" == "$(stat -c '%a:%u:%g' -- "$config_backup")" ]] \
     || fail "production config backup permissions or ownership do not match"
 cmp -s "$production_config" "$config_backup" \
     || fail "production config backup does not match the current file"
+kdockw_git_metadata "$repo_root"
 
 mkdir -p "$state_dir" "$(dirname -- "$config_file")" "$(dirname -- "$log_file")" \
     "$runtime_data_home/applications" "$runtime_cache_home"
@@ -334,6 +500,29 @@ if [[ ! -s "$config_file" && -f "$source_config_file" \
     kdockw_seed_config_if_empty "$config_file" "$source_config_file" \
         || fail "could not safely initialize the empty diagnostic config"
     printf 'Initialized the empty diagnostic config from installed user settings; later runs preserve this candidate config.\n'
+fi
+if [[ "$fresh_update_state" == true ]]; then
+    command -v python3 >/dev/null 2>&1 || fail "--fresh-update-state requires python3"
+    python3 - "$config_file" <<'PY' || fail "could not reset the profile update-checker state"
+import sys
+
+path = sys.argv[1]
+keys = {
+    "LastSuccessfulUpdateCheck",
+    "LastAutomaticUpdateAttempt",
+    "ReleasesApiETag",
+    "CachedReleaseVersion",
+    "CachedReleaseUrl",
+    "LastNotifiedReleaseVersion",
+    "ReleaseApiRetryAfter",
+}
+lines = open(path, encoding="utf-8").read().splitlines()
+kept = [line for line in lines if not ("=" in line and line.split("=", 1)[0].strip() in keys)]
+if "[General]" not in kept:
+    kept.insert(0, "[General]")
+open(path, "w", encoding="utf-8").write("\n".join(kept).rstrip("\n") + "\n")
+PY
+    printf 'Reset the profile update-checker history for a fresh diagnostic scenario.\n'
 fi
 cat > "$desktop_candidate" <<EOF
 [Desktop Entry]
@@ -348,10 +537,87 @@ X-KDE-Wayland-Interfaces=org_kde_plasma_window_management,org_kde_plasma_activat
 EOF
 chmod 0644 "$desktop_candidate"
 desktop-file-validate "$desktop_candidate" || fail "generated KWin authorization Desktop Entry is invalid"
-printf '%s\n%s\n%s\n%s\n%s\n%s\n%s\n' "$canonical_binary" "$desktop_file" "$stable_binary" \
-    "$runtime_data_home" "$runtime_cache_home" "$data_home" "$candidate_desktop_id" > "$state_file"
+desktop_sha256="$(kdockw_file_sha256 "$desktop_candidate")" || fail "could not hash the generated Desktop Entry"
+
+stop_release_mock() {
+    [[ -n "$mock_service" ]] || return 0
+    if systemctl --user is-active --quiet "$mock_service"; then
+        systemctl --user stop "$mock_service" >/dev/null 2>&1 || true
+    fi
+    return 0
+}
+
+if [[ "$release_mock" == true ]]; then
+    mock_service="kdockw-v070-release-mock-$$-$(date +%s)"
+    systemd-run --user --no-block --collect --unit="$mock_service" \
+        --property=Type=exec \
+        --setenv="KDOCKW_UPDATE_CHECKER_MOCK_SCENARIO_FILE=${mock_scenario_file}" \
+        --setenv=KDOCKW_UPDATE_CHECKER_MOCK_RELEASE=0.8.1 \
+        --setenv=KDOCKW_UPDATE_CHECKER_MOCK_EQUAL=0.8.0 \
+        python3 "${script_dir}/kdockw-update-checker-manual-test.py" --serve-only \
+        --port-file "$mock_port_file" --scenario-file "$mock_scenario_file" \
+        --release-version 0.8.1 --equal-version 0.8.0 \
+        || { stop_release_mock; fail "could not start the update-checker mock service"; }
+    for _ in {1..50}; do
+        [[ -s "$mock_port_file" ]] && break
+        sleep 0.1
+    done
+    if [[ ! -s "$mock_port_file" ]]; then
+        stop_release_mock
+        fail "update-checker mock did not publish a loopback port"
+    fi
+    mock_port="$(head -n 1 "$mock_port_file" | tr -d '[:space:]')"
+    if [[ ! "$mock_port" =~ ^[0-9]+$ ]]; then
+        stop_release_mock
+        fail "update-checker mock published an invalid port"
+    fi
+    mock_api_url="http://127.0.0.1:${mock_port}/repos/thicking/kdockw/releases"
+    printf 'Update-checker mock: %s (scenario file %s)\n' "$mock_api_url" "$mock_scenario_file"
+fi
+
+launch_id="$(date -u +%Y%m%dT%H%M%S.%N)-$$"
+session_state=(
+    launch_id "$launch_id"
+    candidate_binary "$canonical_binary"
+    desktop_file "$desktop_file"
+    desktop_candidate "$desktop_candidate"
+    desktop_sha256 "$desktop_sha256"
+    stable_binary "$stable_binary"
+    runtime_data_home "$runtime_data_home"
+    runtime_cache_home "$runtime_cache_home"
+    data_home "$data_home"
+    data_dirs "$manager_data_dirs"
+    desktop_id "$candidate_desktop_id"
+    service "$service"
+    restore_service "$restore_service"
+    diagnostic_root "$diagnostic_root"
+    config_backup "$config_backup"
+    local_state_file "$state_file"
+    profile "${profile_name:-default}"
+    worktree "$repo_root"
+    git_commit "$KDOCKW_GIT_COMMIT"
+    git_branch "$KDOCKW_GIT_BRANCH"
+    git_upstream "$KDOCKW_GIT_UPSTREAM"
+    mock_service "$mock_service"
+    mock_port_file "$mock_port_file"
+    mock_scenario_file "$mock_scenario_file"
+    mock_open_log "$mock_open_log"
+    mock_api_url "$mock_api_url"
+    started_at "$(date -u +%Y-%m-%dT%H:%M:%SZ)"
+)
+if ! kdockw_state_write "$KDOCKW_SESSION_FILE" "${session_state[@]}"; then
+    stop_release_mock
+    rm -f -- "$state_file" "$KDOCKW_SESSION_FILE" "$desktop_candidate"
+    fail "could not write the shared diagnostic session record"
+fi
+if ! kdockw_state_write "$state_file" "${session_state[@]}"; then
+    stop_release_mock
+    rm -f -- "$state_file" "$KDOCKW_SESSION_FILE" "$desktop_candidate"
+    fail "could not write the local restore state"
+fi
 
 restore_desktop_entry() {
+    stop_release_mock
     [[ -f "$desktop_candidate" ]] || fail "candidate Desktop Entry ownership record is missing"
     if [[ -e "$desktop_file" ]]; then
         cmp -s "$desktop_candidate" "$desktop_file" || fail "KWin authorization Desktop Entry changed; preserving it and restore state"
@@ -361,7 +627,7 @@ restore_desktop_entry() {
         XDG_DATA_DIRS="$manager_data_dirs" XDG_CACHE_HOME="$manager_cache_home" kbuildsycoca6 >/dev/null; then
         fail "could not refresh the user Sycoca after removing the owned diagnostic Desktop Entry"
     fi
-    rm -f -- "$desktop_candidate" "$state_file"
+    rm -f -- "$desktop_candidate" "$state_file" "$KDOCKW_SESSION_FILE"
 }
 
 cleanup_failed_start() {
@@ -485,6 +751,16 @@ downloads_dir_args=()
 if [[ -n "$downloads_dir" ]]; then
     downloads_dir_args+=(--setenv="KDOCKW_DIAGNOSTIC_DOWNLOADS_DIR=${downloads_dir}")
 fi
+release_mock_args=()
+if [[ "$release_mock" == true ]]; then
+    release_mock_args+=(
+        --setenv=KDOCKW_DIAGNOSTIC_RELEASE_MOCK=1
+        --setenv="KDOCKW_DIAGNOSTIC_RELEASE_API_URL=${mock_api_url}"
+        --setenv="KDOCKW_DIAGNOSTIC_RELEASE_OPEN_LOG=${mock_open_log}"
+        --setenv=KDOCKW_DIAGNOSTIC_UPDATE_INTERVAL_SECONDS=60
+        --setenv=KDOCKW_DIAGNOSTIC_UPDATE_RETRY_SECONDS=15
+    )
+fi
 plasma_config_args=(--setenv="KDOCKW_PLASMA_CONFIG_HOME=${source_config_home}")
 runtime_observer_log="${diagnostic_root}/logs/runtime-${profile_name:-default}-$(date +%Y%m%d-%H%M%S).jsonl"
 runtime_observer_service="kdockw-v070-runtime-observer-$(date +%s)"
@@ -524,6 +800,7 @@ systemd-run --user --no-block --collect --unit="$service" \
     "${launcher_probe_args[@]}" \
     "${controls_style_args[@]}" \
     "${downloads_dir_args[@]}" \
+    "${release_mock_args[@]}" \
     "${plasma_config_args[@]}" \
     --setenv=KDOCKW_GEOMETRY_TRACE=1 \
     --setenv="XDG_DATA_HOME=${runtime_data_home}" \
@@ -549,8 +826,12 @@ done
 restore_pending=false
 trap - EXIT
 
-printf 'Started %s\nBinary: %s\nKWin authorization Desktop ID: %s\nPreview capture mode: %s\nTask diagnostics: %s\nMedia popup trace: %s\nMedia hover debug: %s\nLauncher timing: %s\nModel debug logging: %s\nPerformance diagnostics: %s\nQML Profiler: %s\nKService query trace: %s\nProduction config backup: %s\nSeparate config: %s\nIsolated XDG_CONFIG_HOME: %s\nIsolated XDG_DATA_HOME: %s\nIsolated XDG_CACHE_HOME: %s\nLog: %s\n' \
-    "$service" "$canonical_binary" "$candidate_desktop_id" "$preview_capture_mode" "$task_diagnostics" "$media_popup_trace" "$media_hover_debug" "$launcher_timing" "$model_debug" "$performance_diagnostics" "$qml_profiler" "$kservice_trace" "$config_backup" "$config_file" "$diagnostic_xdg_config_home" "$runtime_data_home" "$runtime_cache_home" "$log_file"
+printf 'Started %s\nBinary: %s\nKWin authorization Desktop ID: %s\nPreview capture mode: %s\nTask diagnostics: %s\nMedia popup trace: %s\nMedia hover debug: %s\nLauncher timing: %s\nModel debug logging: %s\nPerformance diagnostics: %s\nQML Profiler: %s\nKService query trace: %s\nProduction config backup: %s\nSeparate config: %s\nIsolated XDG_CONFIG_HOME: %s\nIsolated XDG_DATA_HOME: %s\nIsolated XDG_CACHE_HOME: %s\nLog: %s\nSession record: %s\nGit: %s (%s), upstream: %s\n' \
+    "$service" "$canonical_binary" "$candidate_desktop_id" "$preview_capture_mode" "$task_diagnostics" "$media_popup_trace" "$media_hover_debug" "$launcher_timing" "$model_debug" "$performance_diagnostics" "$qml_profiler" "$kservice_trace" "$config_backup" "$config_file" "$diagnostic_xdg_config_home" "$runtime_data_home" "$runtime_cache_home" "$log_file" "$KDOCKW_SESSION_FILE" "$KDOCKW_GIT_COMMIT" "$KDOCKW_GIT_BRANCH" "${KDOCKW_GIT_UPSTREAM:-none}"
+if [[ "$release_mock" == true ]]; then
+    printf 'Update-checker mock: %s\nUpdate-checker scenario file: %s\nUpdate-checker release action log: %s\nDiagnostic schedule: 60 s interval, 15 s retry (loopback mock only)\n' \
+        "$mock_api_url" "$mock_scenario_file" "$mock_open_log"
+fi
 if [[ "$media_hover_debug" == true ]]; then
     printf 'Media hover event log: %s\n' "$media_hover_debug_log"
 fi

@@ -15,50 +15,133 @@ candidate_desktop_id="${KDOCKW_CANDIDATE_DESKTOP_ID:-kdockw-v070-diagnostic-rele
 service="${KDOCKW_CANDIDATE_SERVICE:-kdockw-v070-diagnostic-release.service}"
 restore_service="${KDOCKW_RESTORE_SERVICE:-kdockw-v051-restored.service}"
 
-fail() { printf 'KDockW v%s restore refused: %s\n' "$candidate_version" "$1" >&2; exit 1; }
+source "${script_dir}/lib/kdockw-diagnostic-session.sh"
 
-[[ -f "$state_file" ]] || fail "no restore state is recorded"
-mapfile -t restore_values < "$state_file"
-(( ${#restore_values[@]} == 7 )) || fail "restore state is incomplete; preserving it at $state_dir"
-test_binary="${restore_values[0]}"
-desktop_file="${restore_values[1]}"
-stable_binary="${restore_values[2]}"
-runtime_data_home="${restore_values[3]}"
-runtime_cache_home="${restore_values[4]}"
-data_home="${restore_values[5]}"
-desktop_id="${restore_values[6]}"
-expected_binary="$(readlink -f -- "${build_dir}/stage/bin/kdockw" 2>/dev/null || true)"
-[[ -n "$expected_binary" && "$test_binary" == "$expected_binary" ]] || fail "restore state does not match this diagnostic binary"
-[[ "$desktop_file" == "${data_home}/applications/${desktop_id}" \
-    && "$desktop_id" == "$candidate_desktop_id" \
-    && "$runtime_data_home" == "${state_dir}/runtime-data" \
-    && "$runtime_cache_home" == "${state_dir}/runtime-cache" \
-    && -f "$desktop_candidate" ]] || fail "isolated candidate Desktop Entry record is invalid"
+fail() { printf 'KDockW v%s restore refused: %s\n' "$candidate_version" "$1" >&2; exit 1; }
+kdockw_session_init "$repo_root" || fail "could not initialize shared diagnostic session state"
+kdockw_session_lock || fail "could not lock shared diagnostic session state"
+
+state_path=""
+state_source=""
+if [[ -f "$KDOCKW_SESSION_FILE" ]]; then
+    state_path="$KDOCKW_SESSION_FILE"
+    state_source="shared session record"
+elif [[ -f "$state_file" ]]; then
+    state_path="$state_file"
+    state_source="local restore record"
+else
+    printf 'No active KDockW diagnostic session is recorded; nothing to restore.\n'
+    exit 0
+fi
+
+kdockw_state_read "$state_path" || fail "restore state is unreadable; preserving it at $state_path"
+kdockw_state_require candidate_binary desktop_file stable_binary runtime_data_home runtime_cache_home data_home desktop_id \
+    || fail "restore state is incomplete; preserving it at $state_path"
+
+candidate_binary="$(kdockw_state_get candidate_binary)"
+desktop_file="$(kdockw_state_get desktop_file)"
+recorded_desktop_candidate="$(kdockw_state_get desktop_candidate)"
+desktop_sha256="$(kdockw_state_get desktop_sha256)"
+stable_binary="$(kdockw_state_get stable_binary)"
+runtime_data_home="$(kdockw_state_get runtime_data_home)"
+runtime_cache_home="$(kdockw_state_get runtime_cache_home)"
+data_home="$(kdockw_state_get data_home)"
+data_dirs="$(kdockw_state_get data_dirs)"
+desktop_id="$(kdockw_state_get desktop_id)"
+recorded_service="$(kdockw_state_get service)"
+recorded_service="${recorded_service:-$service}"
+recorded_restore_service="$(kdockw_state_get restore_service)"
+recorded_restore_service="${recorded_restore_service:-$restore_service}"
+recorded_diagnostic_root="$(kdockw_state_get diagnostic_root)"
+recorded_diagnostic_root="${recorded_diagnostic_root:-$diagnostic_root}"
+recorded_local_state="$(kdockw_state_get local_state_file)"
+recorded_local_state="${recorded_local_state:-$state_file}"
+recorded_profile="$(kdockw_state_get profile)"
+recorded_worktree="$(kdockw_state_get worktree)"
+recorded_mock_service="$(kdockw_state_get mock_service)"
+
+for absolute_path in "$candidate_binary" "$desktop_file" "$stable_binary" "$runtime_data_home" \
+    "$runtime_cache_home" "$data_home" "$recorded_local_state" "$recorded_diagnostic_root"; do
+    [[ "$absolute_path" == /* ]] || fail "restore state contains a non-absolute path: $absolute_path"
+done
+[[ "$recorded_service" =~ ^[A-Za-z0-9_.@-]+$ ]] \
+    || fail "restore state contains an invalid service name: $recorded_service"
+[[ "$recorded_restore_service" =~ ^[A-Za-z0-9_.@-]+$ ]] \
+    || fail "restore state contains an invalid restore service name: $recorded_restore_service"
+[[ "$desktop_id" == "$candidate_desktop_id" ]] \
+    || fail "restore state belongs to a different desktop ID: $desktop_id"
+[[ "$desktop_file" == "${data_home}/applications/${desktop_id}" ]] \
+    || fail "restore state Desktop Entry path is outside the recorded data home"
+[[ "$recorded_local_state" == "${recorded_diagnostic_root}/launcher-state/restore-state" ]] \
+    || fail "restore state local record is outside the recorded diagnostic root"
+case "$recorded_desktop_candidate" in
+    "$recorded_diagnostic_root"/*) ;;
+    *) recorded_desktop_candidate="" ;;
+esac
+
+if [[ "$state_source" == "local restore record" && "$candidate_binary" != "$(readlink -f -- "${build_dir}/stage/bin/kdockw" 2>/dev/null || true)" ]]; then
+    fail "local restore state does not match this diagnostic binary; preserving it at $state_path"
+fi
+
+if [[ -z "$desktop_sha256" ]]; then
+    # Legacy seven-line restore state has no ownership hash. Derive it only
+    # from the exact candidate Desktop Entry recorded by that launch.
+    if [[ -n "$recorded_desktop_candidate" && -f "$recorded_desktop_candidate" ]]; then
+        desktop_sha256="$(kdockw_file_sha256 "$recorded_desktop_candidate")" \
+            || fail "could not hash the legacy candidate Desktop Entry"
+    elif [[ "$state_source" == "local restore record" && -f "$desktop_candidate" ]]; then
+        recorded_desktop_candidate="$desktop_candidate"
+        desktop_sha256="$(kdockw_file_sha256 "$recorded_desktop_candidate")" \
+            || fail "could not hash the legacy candidate Desktop Entry"
+    else
+        fail "restore state has no Desktop Entry ownership hash; preserving it at $state_path"
+    fi
+    [[ -z "$desktop_sha256" ]] && fail "restore state has no usable Desktop Entry ownership hash"
+fi
+
+if [[ -z "$data_dirs" ]]; then
+    manager_environment="$(systemctl --user show-environment 2>/dev/null || true)"
+    data_dirs="$(sed -n 's/^XDG_DATA_DIRS=//p' <<<"$manager_environment")"
+    [[ -n "$data_dirs" ]] || data_dirs="/usr/local/share:/usr/share"
+fi
+[[ -x "$stable_binary" ]] || fail "recorded stable binary is missing: $stable_binary"
 [[ "$("$stable_binary" --version 2>/dev/null || true)" == "kdockw ${stable_version}" ]] \
     || fail "installed stable binary is no longer KDockW v${stable_version}: $stable_binary"
 
-if systemctl --user is-active --quiet "$service"; then
-    main_pid="$(systemctl --user show "$service" -p MainPID --value 2>/dev/null || true)"
+if systemctl --user is-active --quiet "$recorded_service"; then
+    main_pid="$(systemctl --user show "$recorded_service" -p MainPID --value 2>/dev/null || true)"
     [[ "$main_pid" =~ ^[1-9][0-9]*$ ]] || fail "diagnostic service has no valid MainPID"
-    [[ "$(readlink -f "/proc/${main_pid}/exe" 2>/dev/null || true)" == "$test_binary" ]] \
-        || fail "active diagnostic service is not running the expected candidate"
-    systemctl --user stop "$service"
+    running_executable="$(readlink -f "/proc/${main_pid}/exe" 2>/dev/null || true)"
+    running_executable="${running_executable% (deleted)}"
+    [[ "$running_executable" == "$candidate_binary" ]] \
+        || fail "active diagnostic service is not running the recorded candidate"
+    systemctl --user stop "$recorded_service" || fail "could not stop $recorded_service"
 fi
 for _ in {1..50}; do
-    systemctl --user is-active --quiet "$service" || break
+    systemctl --user is-active --quiet "$recorded_service" || break
     sleep 0.1
 done
-systemctl --user is-active --quiet "$service" && fail "diagnostic service did not stop"
+systemctl --user is-active --quiet "$recorded_service" && fail "diagnostic service did not stop"
+
+if [[ -n "$recorded_mock_service" ]]; then
+    [[ "$recorded_mock_service" =~ ^[A-Za-z0-9_.@-]+$ ]] \
+        || fail "restore state contains an invalid mock service name: $recorded_mock_service"
+    if systemctl --user is-active --quiet "$recorded_mock_service"; then
+        systemctl --user stop "$recorded_mock_service" >/dev/null 2>&1 \
+            || printf 'Warning: could not stop the update-checker mock service %s\n' "$recorded_mock_service" >&2
+    fi
+fi
 
 mapfile -t remaining_pids < <(pgrep -x kdockw || true)
 stable_already_running=false
 for pid in "${remaining_pids[@]}"; do
-    exe="$(readlink -f "/proc/${pid}/exe" 2>/dev/null || true)"
-    [[ "$exe" != "$test_binary" ]] || fail "diagnostic process $pid remains outside its service; preserving restore records"
-    if [[ "$exe" == "$stable_binary" ]]; then
+    executable="$(readlink -f "/proc/${pid}/exe" 2>/dev/null || true)"
+    executable="${executable% (deleted)}"
+    [[ "$executable" != "$candidate_binary" ]] || fail "diagnostic process $pid remains outside its service; preserving restore records"
+    if [[ "$executable" == "$stable_binary" ]]; then
         stable_already_running=true
     else
-        fail "another KDockW process ($pid, $exe) is running; preserving restore records"
+        fail "another KDockW process ($pid, $executable) is running; preserving restore records"
     fi
 done
 
@@ -66,32 +149,50 @@ manager_env="$(systemctl --user show-environment)" || fail "cannot read Plasma u
 manager_data_home="$(sed -n 's/^XDG_DATA_HOME=//p' <<<"$manager_env")"
 [[ -n "$manager_data_home" ]] || manager_data_home="${HOME}/.local/share"
 [[ "$data_home" == "$manager_data_home" ]] || fail "restore data home does not match KWin's current user data home"
-data_dirs="$(sed -n 's/^XDG_DATA_DIRS=//p' <<<"$manager_env")"
 manager_cache_home="$(sed -n 's/^XDG_CACHE_HOME=//p' <<<"$manager_env")"
 [[ -n "$manager_cache_home" ]] || manager_cache_home="${HOME}/.cache"
+dbus_address="$(sed -n 's/^DBUS_SESSION_BUS_ADDRESS=//p' <<<"$manager_env")"
 
 # Remove only the exact diagnostic entry recorded by this launch, then refresh
 # the same user Sycoca once so KWin stops authorizing the staged executable.
+removed_desktop=false
 if [[ -e "$desktop_file" ]]; then
-    cmp -s "$desktop_candidate" "$desktop_file" \
-        || fail "KWin authorization Desktop Entry changed; preserving it and restore state"
-    rm -- "$desktop_file"
+    removed_desktop=true
+    removal_result=0
+    kdockw_remove_owned_desktop "$desktop_file" "$desktop_sha256" || removal_result=$?
+    case "$removal_result" in
+        0) ;;
+        2) fail "KWin authorization Desktop Entry changed; preserving it and restore state" ;;
+        3) fail "restore state has no Desktop Entry ownership hash; preserving it and restore state" ;;
+        *) fail "could not remove the owned KWin authorization Desktop Entry" ;;
+    esac
 fi
-dbus_address="$(sed -n 's/^DBUS_SESSION_BUS_ADDRESS=//p' <<<"$manager_env")"
-env DBUS_SESSION_BUS_ADDRESS="$dbus_address" XDG_DATA_HOME="$data_home" \
-    XDG_DATA_DIRS="$data_dirs" XDG_CACHE_HOME="$manager_cache_home" kbuildsycoca6 >/dev/null \
-    || fail "could not refresh user Sycoca after removing the owned diagnostic Desktop Entry"
-rm -f -- "$desktop_candidate" "$state_file"
+if [[ "$removed_desktop" == true ]]; then
+    env DBUS_SESSION_BUS_ADDRESS="$dbus_address" XDG_DATA_HOME="$data_home" \
+        XDG_DATA_DIRS="$data_dirs" XDG_CACHE_HOME="$manager_cache_home" kbuildsycoca6 >/dev/null \
+        || fail "could not refresh user Sycoca after removing the owned diagnostic Desktop Entry"
+fi
+if [[ -n "$recorded_desktop_candidate" && -f "$recorded_desktop_candidate" ]]; then
+    kdockw_remove_owned_desktop "$recorded_desktop_candidate" "$desktop_sha256" >/dev/null 2>&1 || true
+fi
+
+archived="$(kdockw_state_archive "$state_path")" || fail "could not archive the completed session record"
+[[ -z "$archived" ]] || printf 'Archived completed diagnostic session: %s\n' "$archived"
+if [[ "$recorded_local_state" != "$state_path" && -f "$recorded_local_state" ]]; then
+    archived="$(kdockw_state_archive "$recorded_local_state")" || fail "could not archive the local restore record"
+    [[ -z "$archived" ]] || printf 'Archived completed local restore record: %s\n' "$archived"
+fi
 
 mapfile -t running_pids < <(pgrep -x kdockw || true)
 if ((${#running_pids[@]} > 0)); then
     stable_running="$stable_already_running"
     for pid in "${running_pids[@]}"; do
-        exe="$(readlink -f "/proc/${pid}/exe" 2>/dev/null || true)"
-        if [[ "$exe" == "$stable_binary" ]]; then
+        executable="$(readlink -f "/proc/${pid}/exe" 2>/dev/null || true)"
+        executable="${executable% (deleted)}"
+        if [[ "$executable" == "$stable_binary" ]]; then
             stable_running=true
         else
-            fail "another KDockW process ($pid, $exe) started during restore; candidate remains stopped"
+            fail "another KDockW process ($pid, $executable) started during restore; candidate remains stopped"
         fi
     done
     if [[ "$stable_running" == true ]]; then
@@ -100,16 +201,16 @@ if ((${#running_pids[@]} > 0)); then
     fi
 fi
 
-systemctl --user is-active --quiet "$restore_service" && fail "$restore_service is already active"
-systemd-run --user --no-block --collect --unit="$restore_service" \
+systemctl --user is-active --quiet "$recorded_restore_service" && fail "$recorded_restore_service is already active"
+systemd-run --user --no-block --collect --unit="$recorded_restore_service" \
     --property=Type=exec \
     --setenv="XDG_DATA_HOME=${data_home}" \
     --setenv="XDG_DATA_DIRS=${data_dirs}" \
     "$stable_binary"
 restored=false
 for _ in {1..50}; do
-    if systemctl --user is-active --quiet "$restore_service"; then
-        main_pid="$(systemctl --user show "$restore_service" -p MainPID --value 2>/dev/null || true)"
+    if systemctl --user is-active --quiet "$recorded_restore_service"; then
+        main_pid="$(systemctl --user show "$recorded_restore_service" -p MainPID --value 2>/dev/null || true)"
         if [[ "$main_pid" =~ ^[1-9][0-9]*$ ]] \
                 && [[ "$(readlink -f "/proc/${main_pid}/exe" 2>/dev/null || true)" == "$stable_binary" ]]; then
             restored=true
@@ -120,3 +221,6 @@ for _ in {1..50}; do
 done
 [[ "$restored" == true ]] || fail "installed KDockW v${stable_version} did not become active"
 printf 'Stopped the diagnostic candidate and started installed KDockW v%s: %s\n' "$stable_version" "$stable_binary"
+if [[ -n "$recorded_profile" || -n "$recorded_worktree" ]]; then
+    printf 'Completed session: profile %s, worktree %s\n' "${recorded_profile:-default}" "${recorded_worktree:-unknown}"
+fi
