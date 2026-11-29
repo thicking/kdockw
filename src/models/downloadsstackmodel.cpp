@@ -3,14 +3,13 @@
 
 #include "downloadsstackmodel.h"
 
-#include "utils/launchenvironment.h"
+#include "utils/applicationlaunch.h"
 
 #include "config/applicationconfig.h"
 #include "downloadprogresssource.h"
 
 #include <KIO/Global>
 #include <KIO/OpenFileManagerWindowJob>
-#include <KIO/OpenUrlJob>
 #include <KIO/PreviewJob>
 #include <KJob>
 #include <KLocalizedString>
@@ -1059,19 +1058,11 @@ void DownloadsStackModel::openUrl(const QUrl &url, const QString &mimeType)
         Q_EMIT itemOpenFailed(m_errorMessage);
         return;
     }
-    auto *job = new KIO::OpenUrlJob(url, mimeType, this);
     // Downloaded executables and .desktop files must never run implicitly.
-    job->setRunExecutables(false);
-    job->setShowOpenOrExecuteDialog(false);
-    connect(job, &KJob::result, this, [this, job](KJob *) {
-        if (job->error() != KJob::NoError) {
-            setErrorMessage(i18n("Could not open this item"));
-            Q_EMIT itemOpenFailed(m_errorMessage);
-        }
-    });
-    {
-        LaunchEnvironment::ScopedProduction environment;
-        job->start();
+    // The helper keeps the asynchronous KIO launch in a production environment.
+    if (!ApplicationLaunch::openUrl(url, mimeType, false)) {
+        setErrorMessage(i18n("Could not open this item"));
+        Q_EMIT itemOpenFailed(m_errorMessage);
     }
 }
 

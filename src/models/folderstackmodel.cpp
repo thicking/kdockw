@@ -3,7 +3,7 @@
 
 #include "folderstackmodel.h"
 
-#include "utils/launchenvironment.h"
+#include "utils/applicationlaunch.h"
 
 #include <KDirModel>
 #include <KDirLister>
@@ -12,7 +12,6 @@
 #include <KIO/Global>
 #include <KIO/Job>
 #include <KIO/OpenFileManagerWindowJob>
-#include <KIO/OpenUrlJob>
 #include <KJob>
 #include <KLocalizedString>
 
@@ -253,17 +252,10 @@ void FolderStackModel::setLoading(bool loading)
 
 void FolderStackModel::openUrlWithDefaultApplication(const QUrl &url)
 {
-    auto *job = new KIO::OpenUrlJob(url, this);
-    connect(job, &KJob::result, this, [this, job](KJob *) {
-        if (job->error() != KJob::NoError) {
-            const QString message = i18n("Could not open this item");
-            setErrorMessage(message);
-            Q_EMIT itemOpenFailed(message);
-        }
-    });
-    {
-        LaunchEnvironment::ScopedProduction environment;
-        job->start();
+    if (!ApplicationLaunch::openUrl(url)) {
+        const QString message = i18n("Could not open this item");
+        setErrorMessage(message);
+        Q_EMIT itemOpenFailed(message);
     }
 }
 
