@@ -26,6 +26,7 @@
 #include <QTemporaryDir>
 #include <QtTest/QTest>
 #include <QtQml>
+#include <QTextOption>
 
 #include <algorithm>
 #include <memory>
@@ -588,10 +589,20 @@ TEST_CASE("The settings window language selector shows real options and retransl
     QObject *updateChecksHeader = aboutPage->findChild<QObject *>(QStringLiteral("updateChecksSectionHeader"));
     QObject *automaticUpdateChecks = aboutPage->findChild<QObject *>(QStringLiteral("automaticUpdateChecksSwitch"));
     QObject *updateNotifications = aboutPage->findChild<QObject *>(QStringLiteral("updateNotificationsSwitch"));
+    QObject *updateStatusDetail = aboutPage->findChild<QObject *>(QStringLiteral("updateCheckerStatusDetail"));
     REQUIRE(updateChecksHeader);
     REQUIRE(automaticUpdateChecks);
     REQUIRE(updateNotifications);
+    REQUIRE(updateStatusDetail);
     CHECK(updateChecksHeader->property("title").toString() == QLatin1String("Update Checks"));
+    QObject *updateStatusText = updateStatusDetail->property("textItem").value<QObject *>();
+    REQUIRE(updateStatusText);
+    CHECK(updateStatusText->property("wrapMode").toInt() == static_cast<int>(QTextOption::WrapAtWordBoundaryOrAnywhere));
+    CHECK(updateStatusText->property("elide").toInt() == static_cast<int>(Qt::ElideNone));
+    updateStatusDetail->setProperty("text", QStringLiteral("GitHub temporarily limits update checks. Try again after tomorrow at 18:30. This sentence exists to force more than one line in the settings card."));
+    updateStatusDetail->setProperty("visible", true);
+    QCoreApplication::processEvents();
+    CHECK(updateStatusDetail->property("height").toReal() > 40.0);
 #ifdef KDOCKW_DIAGNOSTIC_BUILD
     CHECK(QFile::exists(QStringLiteral(":/qml/settings/DiagnosticUpdateNotificationControls.qml")));
     QObject *diagnosticControls = aboutPage->findChild<QObject *>(QStringLiteral("diagnosticUpdateNotificationControls"));

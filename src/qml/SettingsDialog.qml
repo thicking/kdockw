@@ -280,6 +280,8 @@ Kirigami.AbstractApplicationWindow {
                     objectName: "updateCheckerStatusDetail"
                     visible: UpdateChecker.statusDetail.length > 0
                     text: UpdateChecker.statusDetail
+                    textItem.wrapMode: Text.Wrap
+                    textItem.elide: Text.ElideNone
                 }
 
                 FormCard.FormDelegateSeparator {}
