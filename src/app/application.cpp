@@ -153,6 +153,7 @@ void Application::connectSettingsAutoSave(KDockWSettings *settings, QObject *con
     }
     connect(settings, &KDockWSettings::IconSizeChanged, context, saveSettings);
     connect(settings, &KDockWSettings::CheckForUpdatesAutomaticallyChanged, context, saveSettings);
+    connect(settings, &KDockWSettings::UpdateChannelChanged, context, saveSettings);
     connect(settings, &KDockWSettings::NotifyAboutUpdatesChanged, context, saveSettings);
     connect(settings, &KDockWSettings::IconSpacingChanged, context, saveSettings);
     connect(settings, &KDockWSettings::ContentPaddingLeftChanged, context, saveSettings);
@@ -400,8 +401,14 @@ int Application::run(const KAboutData &aboutData)
             return;
         }
         auto *notification = new KNotification(QStringLiteral("release-update"), KNotification::CloseOnTimeout, this);
-        notification->setTitle(i18n("New KDockW version %1 is available", version));
-        notification->setText(i18n("Installed version %1. Open the release page?", m_releaseUpdateChecker->installedVersion()));
+        if (isPublicPrereleaseVersion(version)) {
+            notification->setTitle(i18n("KDockW %1 is available", releaseDisplayVersion(version)));
+            notification->setText(i18n("Pre-release version. Installed version %1. Open the release page?",
+                                       m_releaseUpdateChecker->installedVersion()));
+        } else {
+            notification->setTitle(i18n("New KDockW version %1 is available", version));
+            notification->setText(i18n("Installed version %1. Open the release page?", m_releaseUpdateChecker->installedVersion()));
+        }
         notification->setIconName(QStringLiteral("com.thicking.kdockw"));
         if (auto *action = notification->addDefaultAction(i18n("Open release"))) {
             connect(action, &KNotificationAction::activated, this, [this, url, version] {

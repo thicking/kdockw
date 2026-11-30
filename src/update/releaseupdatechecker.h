@@ -5,6 +5,9 @@
 
 #include <QByteArray>
 #include <QDateTime>
+#include <QJsonArray>
+#include <QStringList>
+#include <QUrlQuery>
 #include "update/updatecheckschedule.h"
 
 #include <QNetworkAccessManager>
@@ -21,6 +24,19 @@ class QNetworkReply;
 namespace kdockw
 {
 
+enum class UpdateChannel : int {
+    Stable = 0,
+    Beta = 1,
+};
+
+/// True for a valid SemVer prerelease that is a public beta.N or rc.N release.
+[[nodiscard]] bool isPublicPrereleaseVersion(const QString &version);
+/// True when the version is a stable or public beta/RC release without build
+/// metadata, i.e. a version that may have a KDockW GitHub release tag.
+[[nodiscard]] bool isAllowedReleaseVersion(const QString &version, UpdateChannel channel);
+/// Prefix a version with ``v`` for display; empty input stays empty.
+[[nodiscard]] QString releaseDisplayVersion(const QString &version);
+
 struct StableRelease {
     QString version;
     QUrl url;
@@ -32,13 +48,19 @@ struct ReleaseCatalogResult {
     QString error;
 };
 
-/// Parse the supported x.y.z and x.y.z-dev forms and compare numerically.
+/// Parse a SemVer version (optional ``v`` prefix, prerelease and build
+/// metadata) and compare by SemVer 2.0.0 precedence. The internal ``-dev``
+/// suffix sorts below every public prerelease. Build metadata is ignored.
 [[nodiscard]] bool isValidInstalledVersion(const QString &version);
 [[nodiscard]] std::optional<int> compareVersions(const QString &left, const QString &right);
 
-/// Validate a GitHub Releases API array and select the numerically newest
-/// stable KDockW release, regardless of the order returned by GitHub.
-[[nodiscard]] ReleaseCatalogResult parseReleaseCatalog(const QByteArray &json);
+/// Validate a GitHub Releases API array and select the newest KDockW release
+/// allowed by @p channel, regardless of the order returned by GitHub. Drafts,
+/// malformed/arbitrary tags, and releases whose prerelease flag disagrees with
+/// the tag are ignored. Stable accepts only stable tags; Beta accepts stable,
+/// beta.N and rc.N tags.
+[[nodiscard]] ReleaseCatalogResult parseReleaseCatalog(const QByteArray &json,
+                                                       UpdateChannel channel = UpdateChannel::Stable);
 [[nodiscard]] QUrl canonicalReleaseUrl(const QString &version);
 
 class ReleaseUpdateChecker final : public QObject
@@ -54,6 +76,9 @@ class ReleaseUpdateChecker final : public QObject
     Q_PROPERTY(QString latestReleaseVersion READ latestReleaseVersion NOTIFY releaseChanged)
     Q_PROPERTY(QUrl latestReleaseUrl READ latestReleaseUrl NOTIFY releaseChanged)
     Q_PROPERTY(bool updateAvailable READ updateAvailable NOTIFY releaseChanged)
+    Q_PROPERTY(QString latestReleaseDisplayVersion READ latestReleaseDisplayVersion NOTIFY releaseChanged)
+    Q_PROPERTY(bool latestReleasePrerelease READ latestReleasePrerelease NOTIFY releaseChanged)
+    Q_PROPERTY(int updateChannel READ updateChannel WRITE setUpdateChannel NOTIFY updateChannelChanged)
     Q_PROPERTY(QString lastSuccessfulCheck READ lastSuccessfulCheck NOTIFY lastSuccessfulCheckChanged)
     Q_PROPERTY(bool diagnosticMode READ diagnosticMode CONSTANT)
     Q_PROPERTY(QString diagnosticReleaseVersion READ diagnosticReleaseVersion NOTIFY diagnosticReleaseVersionChanged)
@@ -93,6 +118,10 @@ public:
     [[nodiscard]] QString latestReleaseVersion() const;
     [[nodiscard]] QUrl latestReleaseUrl() const;
     [[nodiscard]] bool updateAvailable() const;
+    [[nodiscard]] QString latestReleaseDisplayVersion() const;
+    [[nodiscard]] bool latestReleasePrerelease() const;
+    [[nodiscard]] int updateChannel() const;
+    void setUpdateChannel(int channel);
     [[nodiscard]] QString lastSuccessfulCheck() const;
     [[nodiscard]] bool diagnosticMode() const;
     [[nodiscard]] QString diagnosticReleaseVersion() const;
@@ -120,6 +149,7 @@ Q_SIGNALS:
     void notificationsEnabledChanged();
     void statusChanged();
     void releaseChanged();
+    void updateChannelChanged();
     void lastSuccessfulCheckChanged();
     void diagnosticReleaseVersionChanged();
     void newReleaseAvailable(const QString &version, const QUrl &url);
@@ -128,9 +158,11 @@ private:
     enum class CheckOrigin {
         Automatic,
         Manual,
+        ChannelChange,
     };
 
     void startCheck(CheckOrigin origin);
+    void requestNextPage(bool firstPage);
     void scheduleAutomaticCheck();
     void scheduleTimerUntil(const QDateTime &dueAt);
     void consumeReplyData();
@@ -141,6 +173,10 @@ private:
     void reportRateLimit(const QDateTime &retryAt);
     void acceptSuccessfulCheck(const std::optional<StableRelease> &release, const QByteArray &etag);
     void setCachedRelease(const std::optional<StableRelease> &release);
+    void revalidateCachedRelease();
+    [[nodiscard]] UpdateChannel effectiveUpdateChannel() const;
+    [[nodiscard]] bool releaseAllowedForChannel(const QString &version) const;
+    [[nodiscard]] QUrl releaseListRequestUrl() const;
     void maybeNotifyAboutRelease();
     void openValidatedReleasePage(const QUrl &url);
     [[nodiscard]] std::optional<QDateTime> storedDateTime(const QString &value) const;
@@ -161,6 +197,11 @@ private:
     QPointer<QNetworkReply> m_reply;
     QTimer m_scheduleTimer;
     QByteArray m_response;
+    QJsonArray m_catalogPages;
+    QByteArray m_catalogETag;
+    QUrl m_nextPageUrl;
+    int m_pagesFetched = 0;
+    qsizetype m_totalResponseBytes = 0;
     bool m_responseTooLarge = false;
     qint64 m_automaticIntervalSeconds = kAutomaticCheckIntervalSeconds;
     qint64 m_transientRetrySeconds = kTransientRetryIntervalSeconds;

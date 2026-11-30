@@ -82,6 +82,9 @@ Item {
             compare(page.title, "Расположение и позиция")
             const slider = findWindowGapSlider(page)
             compare(slider.text, "Зазор между доком и окнами")
+            compare(i18n("Update channel"), "Канал обновлений")
+            compare(i18n("Stable"), "Стабильный (Stable)")
+            compare(i18n("Beta"), "Тестовый (Beta)")
         }
     }
 }

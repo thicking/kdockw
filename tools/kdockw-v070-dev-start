@@ -162,17 +162,19 @@ if [[ "$profile_name" == launcher-review ]]; then
     performance_diagnostics=true
     kservice_trace=true
 fi
-if [[ "$profile_name" == update-checker-review ]]; then
+if [[ "$profile_name" == update-checker-review || "$profile_name" == update-channel-review ]]; then
     # Loopback-only release scenarios; no request ever reaches GitHub. The
     # scenario file is read for every request, so the owner can switch between
     # success, 304, error, rate-limit and recovery without rebuilding.
     release_mock=true
-    mock_port_file="${diagnostic_root}/logs/update-checker-review-mock.port"
-    mock_scenario_file="${diagnostic_root}/profiles/update-checker-review/scenario"
-    mock_open_log="${diagnostic_root}/profiles/update-checker-review/opened-release-urls.log"
+    mock_port_file="${diagnostic_root}/logs/${profile_name}-mock.port"
+    mock_scenario_file="${diagnostic_root}/profiles/${profile_name}/scenario"
+    mock_open_log="${diagnostic_root}/profiles/${profile_name}/opened-release-urls.log"
     install -d -m 0700 "$(dirname -- "$mock_port_file")" "$(dirname -- "$mock_scenario_file")" \
         "$(dirname -- "$mock_open_log")" || fail "could not create the update-checker mock state directories"
-    if [[ ! -f "$mock_scenario_file" ]]; then
+    if [[ "$profile_name" == update-channel-review ]]; then
+        printf 'channel-fixture\n' >"$mock_scenario_file" || fail "could not create the update-channel fixture scenario"
+    elif [[ ! -f "$mock_scenario_file" ]]; then
         printf 'success\n' >"$mock_scenario_file" || fail "could not create the update-checker scenario file"
     fi
     mock_major="${candidate_numeric_version%%.*}"

@@ -932,6 +932,45 @@ void checkSettingsTornDown(const QPointer<QQuickWindow> &window)
 
 } // namespace
 
+TEST_CASE("Update channel selector and beta warning follow the live setting", "[settings][updates]")
+{
+    resetTo(MultiDockManager::PrimaryOnly);
+    app().updateChecker->setAutomaticChecksEnabled(false);
+    app().updateChecker->setUpdateChannel(0);
+    app().settings->save();
+
+    openSettingsFrom(app().manager->primaryShell());
+    QPointer<QQuickWindow> dialog = settingsWindow();
+    REQUIRE(dialog);
+    QMetaObject::invokeMethod(dialog, "openModule", Q_ARG(QVariant, QStringLiteral("about")));
+
+    QQuickItem *selector = nullptr;
+    REQUIRE(QTest::qWaitFor(
+        [&] {
+            selector = findInSettings(QStringLiteral("Update channel"), nullptr, true, [](QQuickItem *item) {
+                return item->objectName() == QLatin1String("updateChannelSelector");
+            });
+            return selector != nullptr;
+        },
+        kTimeoutMs));
+    QQuickItem *warning = dialog->findChild<QQuickItem *>(QStringLiteral("updateChannelWarning"));
+    REQUIRE(warning);
+    CHECK(selector->property("currentIndex").toInt() == 0);
+    CHECK_FALSE(warning->isVisible());
+
+    CHECK(QMetaObject::invokeMethod(selector, "activated", Q_ARG(int, 1)));
+    QTRY_COMPARE(app().settings->updateChannel(), 1);
+    QTRY_COMPARE(selector->property("currentIndex").toInt(), 1);
+    QTRY_VERIFY(warning->isVisible());
+
+    CHECK(QMetaObject::invokeMethod(selector, "activated", Q_ARG(int, 0)));
+    QTRY_COMPARE(app().settings->updateChannel(), 0);
+    QTRY_COMPARE(selector->property("currentIndex").toInt(), 0);
+    QTRY_VERIFY(!warning->isVisible());
+    CHECK(g_qmlErrors.isEmpty());
+    closeSettings();
+}
+
 TEST_CASE("Every settings page loads without QML warnings", "[settings][pages]")
 {
     resetTo(MultiDockManager::PrimaryOnly);

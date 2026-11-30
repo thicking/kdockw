@@ -1545,6 +1545,54 @@ msgid "Show a KDE notification when a newer stable release is available."
 msgstr "Показывать уведомление KDE, когда выйдет более новая стабильная версия."
 
 #: src/qml/SettingsDialog.qml
+msgid "Update channel"
+msgstr "Канал обновлений"
+
+#: src/qml/SettingsDialog.qml
+msgid "Stable"
+msgstr "Стабильный (Stable)"
+
+#: src/qml/SettingsDialog.qml
+msgid "Beta"
+msgstr "Тестовый (Beta)"
+
+#: src/qml/SettingsDialog.qml
+msgid "Receive notifications only for stable releases."
+msgstr "Получать уведомления только о стабильных версиях."
+
+#: src/qml/SettingsDialog.qml
+msgid "Receive notifications for beta versions, release candidates and stable releases. Pre-release versions may contain bugs."
+msgstr "Получать уведомления о бета-версиях, кандидатах в релиз и стабильных версиях. Предварительные версии могут содержать ошибки."
+
+#: src/qml/SettingsDialog.qml
+msgid "Pre-release versions may contain bugs."
+msgstr "Предварительные версии могут содержать ошибки."
+
+#: src/qml/SettingsDialog.qml
+msgid "Check for KDockW releases about every 3 hours while the dock is running."
+msgstr "Проверять выпуски KDockW примерно каждые 3 часа, пока док запущен."
+
+#: src/qml/SettingsDialog.qml
+msgid "Show a KDE notification when a newer release is available in the selected channel."
+msgstr "Показывать уведомление KDE, когда в выбранном канале появится более новый выпуск."
+
+#: src/qml/SettingsDialog.qml
+msgid "Pre-release from the Beta channel."
+msgstr "Предварительная версия из канала Beta."
+
+#: src/qml/SettingsDialog.qml
+msgid "Stable release."
+msgstr "Стабильный выпуск."
+
+#: src/app/application.cpp
+msgid "KDockW %1 is available"
+msgstr "Доступна версия KDockW %1"
+
+#: src/app/application.cpp
+msgid "Pre-release version. Installed version %1. Open the release page?"
+msgstr "Предварительная версия. Установлена версия %1. Открыть страницу выпуска?"
+
+#: src/qml/SettingsDialog.qml
 msgid "Installed version: %1"
 msgstr "Установленная версия: %1"
 
