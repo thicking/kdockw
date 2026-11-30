@@ -12,7 +12,8 @@ Feature branch: `fix/v080-panel-inherit`
 Integrated into `feat/v0.8.0-adaptive-dock-sizing` by fast-forward at
 `becfa33c729cff921fd17192bdc7c2b9bca60204`.
 
-Implementation commit: `4083b750886cbe86a5cc35a5a3f3c601c6724c6e`
+Implementation commits: `4083b750886cbe86a5cc35a5a3f3c601c6724c6e` (theme artwork)
+and `b4b1b5a` (compositor region follows the frame mask).
 
 ## Reported behavior
 
@@ -51,8 +52,11 @@ effect. A custom panel background with low alpha could not appear.
 - The dock and the Settings style miniature both use the same component. The
   existing opacity setting scales the theme artwork; it no longer replaces the
   theme's tint.
-- The dock background rectangle stays transparent for Panel Inherit, and the
-  existing KWin blur/contrast region continues to follow the panel rect.
+- The dock background rectangle stays transparent for Panel Inherit. The
+  `FrameSvgItem` mask is passed to `DockView`, so the KWin blur/contrast region
+  follows the Plasma frame's actual rounded shape instead of a wider
+  `cornerRadius` rectangle. If the mask is unavailable or stale, the existing
+  rounded rectangle remains the fallback.
 - The "Use accent color" switch is no longer shown for Panel Inherit because the
   theme artwork supplies the colors. Acrylic and Tinted keep it.
 - Popup cards still use `DockView.backgroundColor` (resolved header/accent
@@ -64,12 +68,12 @@ the settings layout are otherwise unchanged.
 
 ## Automated verification
 
-- Production CTest: **310/310**
+- Production CTest: **311/311**
   (`build/v080-production-release`, log
-  `.agent-work/worktrees/panel-inherit/.agent-work/logs/ctest-prod-panel-inherit-final.log`).
-- Diagnostic CTest: **317/317**
+  `.agent-work/logs/trash-hardening/ctest-prod-panel-inherit-mask.log`).
+- Diagnostic CTest: **318/318**
   (`build/v080-diagnostic-release`, log
-  `.agent-work/worktrees/panel-inherit/.agent-work/logs/ctest-diag-panel-inherit-final.log`).
+  `.agent-work/logs/trash-hardening/ctest-diag-panel-inherit-mask.log`).
 - New regression checks:
   - `DockMain::test_panelInheritRendersPlasmaPanelBackground` verifies that the
     dock uses `widgets/panel-background` for style 0 and hides it for style 3.
@@ -96,12 +100,13 @@ Staged review candidate (integrated branch, not started on the owner desktop):
   (Panel Inherit, opacity 1.0, always visible, bottom edge).
 - `tools/kdockw-v080-dev-start --preflight-only --profile panel-inherit-review`
   passed; metadata resolves and stable KDockW remains running.
-- GNU Build ID: `6ec54f74bbcf0ee92a5236272c8c9f4dd25f8dc7`
+- GNU Build ID: `d8cb8cf065ee6a01813535c43482efd22fa3856f`
 - SHA-256:
-  `848fb145479f044f064303ab124867e35fc08b6998fd4086136da98decfeb50e`
+  `a77e40ffd4b4937d8a2dd155733ad66a541639998cf1763cb27a74956504aeda`
 - A nested capture with this staged binary and the synthetic green theme
-  produced the same `(0,255,0,216)` panel pixel
-  (`.agent-work/issues/issue-4/candidate-panel-inherit-test/`).
+  produced the same `(0,255,0,216)` panel pixel and reported
+  `themeMaskRects=7`, `regionRects=7`
+  (`.agent-work/issues/issue-4/candidate-mask-panel-inherit-test/`).
 
 ## Visual verification
 
@@ -126,7 +131,7 @@ Screenshots:
 - `.agent-work/issues/issue-4/nested-test-acrylic/shots/dock.png`
 - `.agent-work/issues/issue-4/final-panel-inherit-kite/shots/dock.png`
 - `.agent-work/issues/issue-4/nested-theme-switch/shots/dock-second.png`
-- `.agent-work/issues/issue-4/candidate-panel-inherit-test/shots/dock.png`
+- `.agent-work/issues/issue-4/candidate-mask-panel-inherit-test/shots/dock.png`
 
 **CONFIRMED:** Panel Inherit now renders the selected Plasma theme's panel
 background, and a live theme change updates it. Acrylic remains independent of
