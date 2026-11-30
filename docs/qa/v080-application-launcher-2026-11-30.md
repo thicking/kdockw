@@ -10,7 +10,8 @@ Branch: `feat/v080-application-launcher`
 Base: `3884195` (`feat/v0.8.0-adaptive-dock-sizing`)
 
 Implementation commits: `f96f439`, `7980540`, `e43bbec`, `a3a7c10`,
-`a6ce51a` (rejected by owner acceptance), `a0b8e1c` (current candidate)
+`a6ce51a` (rejected by owner acceptance), `a0b8e1c`, `0b93d65`
+(current candidate)
 
 Worktree: `.agent-work/worktrees/trash-hardening-integration`
 
@@ -196,16 +197,15 @@ awaiting owner re-test.
 
 ### Full suites
 
-- Production CTest: **310/310** passed on `a0b8e1c`; log
-  `.agent-work/logs/trash-hardening/ctest-prod-al-final5.log`.
-- Diagnostic CTest: **317/317** passed on `a0b8e1c`; log
-  `.agent-work/logs/trash-hardening/ctest-diag-al-final5.log`.
+- Production CTest: **310/310** passed on `0b93d65`; log
+  `.agent-work/logs/trash-hardening/ctest-prod-al-final6.log`.
+- Diagnostic CTest: **317/317** passed on `0b93d65`; log
+  `.agent-work/logs/trash-hardening/ctest-diag-al-final6.log`.
 - The counts increased by one from the 309/316 baseline because a new Catch2
   case, “Application Launcher opacity below the supported minimum is clamped”,
   was registered as an individual CTest in both configurations.
-- The final QML-only style-handle test was added after those full runs; the
-  same `qml_tst_application_launcher_popup` executable was rerun directly and
-  passed 31/31. Production code was unchanged by that test-only commit.
+- The final runs include the 31-test QML popup executable and the Catch2
+  opacity clamp case.
 
 ### Tests that failed during development
 
@@ -228,10 +228,11 @@ awaiting owner re-test.
 ## Live candidate
 
 - Version: `0.8.0-dev`
-- Source HEAD: `a0b8e1c` (production code; documentation commits follow)
-- GNU Build ID: `c6dd8add239ba7a776ae5b7414ab573876971d4e` (build tree and
+- Source HEAD: `0b93d65` (production code; documentation commits follow)
+- GNU Build ID: `c46cc244b597e140d19020aadb657882368311e4` (build tree and
   staged ELF match)
 - Profile: `application-launcher-review`
+- PID at handoff: `636093`
 - Profile config SHA-256:
   `3e5256e6bbdbcc49c02417a4a0264e6bb3805d8ec63f63482cc4fc7691641bef`
   (snapshot at handoff; the diagnostic app autosaves this isolated profile,
@@ -304,8 +305,8 @@ awaiting owner re-test.
 ## Evidence
 
 - Automated logs: worktree
-  `.agent-work/logs/trash-hardening/ctest-prod-al-final5.log` and
-  `.agent-work/logs/trash-hardening/ctest-diag-al-final5.log`; targeted
+  `.agent-work/logs/trash-hardening/ctest-prod-al-final6.log` and
+  `.agent-work/logs/trash-hardening/ctest-diag-al-final6.log`; targeted
   logs `.agent-work/logs/trash-hardening/targeted-al-final4.log` and
   `.agent-work/logs/trash-hardening/targeted-al-diag-final4.log`.
 - Diagnostic trace command for one physical gesture:
