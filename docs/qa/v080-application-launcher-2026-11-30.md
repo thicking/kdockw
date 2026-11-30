@@ -230,7 +230,9 @@ awaiting owner re-test.
   staged ELF match)
 - Profile: `application-launcher-review`
 - Profile config SHA-256:
-  `7936687b2f22d960b1c9ea6d2466abaa8ac41252d7f7a032b61a9d5549a0eab3`
+  `3e5256e6bbdbcc49c02417a4a0264e6bb3805d8ec63f63482cc4fc7691641bef`
+  (snapshot at handoff; the diagnostic app autosaves this isolated profile,
+  so the hash can change when the owner changes a setting)
 - Session: Wayland, `eDP-1`, 1920x1080, scale 1
 - Production configuration remained at SHA-256
   `48d3d333052880d8726e091fe38821f4e070e27bcccba5f6955c8fa0e05d8416`
