@@ -260,6 +260,10 @@ awaiting owner re-test.
   covered by offscreen geometry tests for all four dock edges; it has not yet
   been re-observed in a live owner session. The previous top-left screenshot
   belongs to the rejected candidate and is not current evidence.
+- The live candidate's `[KDOCKW_LAUNCHER_OPACITY]` trace at setting 0.55
+  recorded `backgroundAlpha: 0.549996` and `contentOpacity: 1`, confirming
+  that the KConfig value reaches the popup background with the expected alpha.
+  This is not a measurement of the final compositor blend.
 - Windows Start and KDE Hierarchical both opened in their own layouts. The
   Start profile had no Plasma favorites, so its pinned area showed the empty
   state; the layout itself was visible.
