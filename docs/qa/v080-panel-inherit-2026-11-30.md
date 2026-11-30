@@ -137,6 +137,22 @@ Screenshots:
 background, and a live theme change updates it. Acrylic remains independent of
 the theme artwork.
 
+## Owner acceptance checklist
+
+1. Unlock the Plasma session (the investigation session was locked).
+2. Start the staged review candidate with
+   `tools/kdockw-v080-dev-start --profile panel-inherit-review`.
+3. Open Settings → Background and confirm the Panel Inherit miniature shows
+   the Plasma panel artwork.
+4. Confirm the dock matches the real Plasma panel, including a custom theme
+   with low Alpha.
+5. Change the Plasma desktop theme while KDockW runs and confirm the dock
+   updates without a restart.
+6. Check the dock corners and the blur/contrast edge on a wallpaper; the effect
+   should follow the theme shape, not a wider rounded rectangle.
+7. Confirm Acrylic, Tinted and Transparent are unchanged, then stop the
+   candidate and restore stable v0.7.2.
+
 ## Limitations / not verified
 
 - The reporter's custom theme is not available locally. The fix was verified
