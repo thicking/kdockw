@@ -238,6 +238,6 @@ Every new entry is connected to `Application::connectSettingsAutoSave()`.
   `evidence-final-launchpad-page3.png`, `evidence-final-launchpad-page4.png`,
   `evidence-compact-opacity.png`, `evidence-start.png`,
   `evidence-hierarchical.png`, `evidence-resized-600x400.png`,
-  `final-launcher-55-fixture.png`, `handle-final-open.png`.
+  `evidence-launcher-55-fixture.png`, `evidence-handle-top-left.png`.
 - The candidate was left running for owner acceptance. Stop and restore stable
   with `tools/kdockw-v080-dev-stop-and-restore`.
