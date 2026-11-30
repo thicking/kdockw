@@ -170,8 +170,8 @@ awaiting owner re-test.
 
 ### Targeted tests
 
-- `qml_tst_application_launcher_popup`: 30 tests passed, including
-  bottom-right handle geometry for all four dock edges, direct size-delta
+- `qml_tst_application_launcher_popup`: 31 tests passed, including
+  bottom-right handle geometry for all four dock edges and all three styles, direct size-delta
   direction and reversal, real pointer press reaching the `DragHandler` and
   starting the gesture, per-style persistence, clamping, compact close/page
   counter switching, opacity alpha at 0/25/50/55/60/75/90/100%, live opacity

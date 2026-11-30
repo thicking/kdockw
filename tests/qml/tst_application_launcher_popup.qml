@@ -600,6 +600,27 @@ Item {
             DockView.availableGeometry = Qt.rect(0, 0, 0, 0)
         }
 
+        function test_resize_handle_is_bottom_right_in_every_style() {
+            DockView.availableGeometry = Qt.rect(0, 0, root.width, root.height)
+            resetLauncherSizes()
+            for (const style of ["launchpad", "start", "hierarchical"]) {
+                DockModel.applicationLauncherState.style = style
+                placeAnchorForEdge(1)
+                popup.openFor(anchor)
+                tryVerify(() => popup.visible)
+                const handle = findChild(popup, "applicationLauncherResizeHandle")
+                verify(handle && handle.visible, "resize handle is missing for " + style)
+                compare(handle.x + handle.width, popup.contentItem.width,
+                    "the handle must touch the right edge for " + style)
+                compare(handle.y + handle.height, popup.contentItem.height,
+                    "the handle must touch the bottom edge for " + style)
+                popup.close()
+                tryVerify(() => !popup.visible)
+            }
+            resetLauncherSizes()
+            DockView.availableGeometry = Qt.rect(0, 0, 0, 0)
+        }
+
         function test_resize_handle_receives_a_real_pointer_press() {
             // Qt Quick Test can press the popup handle and observe handler
             // activation, but it does not deliver further synthetic moves to
