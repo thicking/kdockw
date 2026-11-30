@@ -21,9 +21,12 @@ Both profiles share the same ELF. Switching profiles uses separate
 `diagnostics/v080-dev/profiles/<name>/kdockwrc` files and does not copy one
 profile's settings into the other.
 
-Always Visible #5 is **not included as a fix**: its investigation is blocked on
-KWin/panel coordination and reporter evidence. The profile is provided so the
-owner can reproduce the reported edge reservation, not as an accepted change.
+Always Visible #5 is **not included as a fix**: the full-edge request,
+KWin work-area mechanics and the dock-first panel move were reproduced in
+nested KWin 6.6.6, but no KDockW-only partial-reservation fix is proven. The
+profile is provided for reproduction, not as an accepted change. The
+recommended upstream change is to prioritize every Top/Bottom-anchored layer
+surface, not only full-width horizontal panels, in KWin's placement order.
 
 Stable v0.7.2 remains installed and running. Production configuration hash
 remains
@@ -72,9 +75,10 @@ QML module is not compiled or linked.
 
 1. **Panel Inherit #4** — owner visual acceptance in a real Plasma/Wayland
    session, including the Settings miniature and a custom Plasma theme.
-2. **Always Visible #5** — decide whether the full-edge reservation behavior
-   requires an upstream KWin change or an agreed documented limitation. The
-   reporter's exact 6.3/6.7 session evidence is missing.
+2. **Always Visible #5** — decide whether to pursue the upstream KWin
+   placement change or an agreed documented limitation. The reporter's exact
+   6.3/6.7 session evidence is still missing; nested 6.6.6 only reproduces the
+   dock-first order.
 3. **Background Rendering #3** — reporter environment, config, background style
    and `[KDOCKW_BACKGROUND_RENDERING]` trace; remains blocked.
 4. **Package builds** — build the DEB/RPM for Debian 13, Ubuntu 26.04 and
