@@ -1541,6 +1541,19 @@ Item {
             }, 1000, "transparent interaction region did not follow the aligned icon row")
         }
 
+        function test_panelInheritRendersPlasmaPanelBackground() {
+            DockView.backgroundStyleType = 0
+            addTasks(["A"])
+            makeDock(1)
+            settleDeferredCallbacks()
+            const panelBackground = findChild(root, "panelInheritBackground")
+            verify(panelBackground !== null, "Panel Inherit has no Plasma panel background")
+            compare(panelBackground.imagePath, "widgets/panel-background")
+            verify(panelBackground.visible)
+            DockView.backgroundStyleType = 3
+            tryVerify(() => !panelBackground.visible)
+        }
+
         function test_spacingChangeRelayoutsLive() {
             addTasks(["A", "B"])
             let its = items(makeDock(2))

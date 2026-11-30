@@ -21,6 +21,7 @@ class DownloadsStackModel;
 class LauncherEntryTracker;
 class MultiDockManager;
 class NotificationTracker;
+class PlasmaDesktopTheme;
 class ReleaseUpdateChecker;
 
 class Application : public QApplication
@@ -63,6 +64,7 @@ private:
     std::unique_ptr<KDockWSettings> m_settings;
     std::unique_ptr<DockModel> m_dockModel;
     std::unique_ptr<NotificationTracker> m_notificationTracker;
+    std::unique_ptr<PlasmaDesktopTheme> m_plasmaTheme;
     std::unique_ptr<ReleaseUpdateChecker> m_releaseUpdateChecker;
     std::unique_ptr<LauncherEntryTracker> m_launcherEntryTracker;
     std::unique_ptr<DownloadsStackModel> m_downloadsStackModel;

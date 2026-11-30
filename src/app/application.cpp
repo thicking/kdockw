@@ -15,6 +15,7 @@
 #include "models/notificationtracker.h"
 #include "models/plasmafavoritesreader.h"
 #include "models/taskiconprovider.h"
+#include "style/plasmadtheme.h"
 #include "update/releaseupdatechecker.h"
 #include "scenegraph/clippedpipewiresourceitem.h"
 #include "shell/dockshell.h"
@@ -444,6 +445,12 @@ int Application::run(const KAboutData &aboutData)
     // Register global QML singletons (must be before any QML loading)
     // Use qmlRegisterSingletonType (not qmlRegisterSingletonInstance) so multiple
     // QML engines (dock + settings window) can access the same C++ objects.
+    m_plasmaTheme = std::make_unique<PlasmaDesktopTheme>();
+    auto *plasmaTheme = m_plasmaTheme.get();
+    qmlRegisterSingletonType<PlasmaDesktopTheme>("com.thicking.kdockw", 1, 0, "DockTheme", [plasmaTheme](QQmlEngine *, QJSEngine *) -> QObject * {
+        QQmlEngine::setObjectOwnership(plasmaTheme, QQmlEngine::CppOwnership);
+        return plasmaTheme;
+    });
     auto *model = m_dockModel.get();
     qmlRegisterSingletonType<DockModel>("com.thicking.kdockw", 1, 0, "DockModel", [model](QQmlEngine *, QJSEngine *) -> QObject * {
         QQmlEngine::setObjectOwnership(model, QQmlEngine::CppOwnership);

@@ -51,6 +51,8 @@ add_library(kdockw_lib STATIC
 
     style/backgroundstyle.h
     style/backgroundstyle.cpp
+    style/plasmadtheme.h
+    style/plasmadtheme.cpp
 
     scenegraph/clippedpipewiresourceitem.h
     scenegraph/clippedpipewiresourceitem.cpp

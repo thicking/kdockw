@@ -40,6 +40,17 @@ Item {
             return dock
         }
 
+        function test_panelInheritUsesPlasmaPanelBackground() {
+            const dock = makeDock(1)
+            dock.backgroundStyle = 0
+            const background = findChild(dock, "panelInheritBackground")
+            verify(background !== null, "MiniDock has no Plasma panel background")
+            compare(background.imagePath, "widgets/panel-background")
+            verify(background.visible)
+            dock.backgroundStyle = 3
+            tryVerify(() => !background.visible)
+        }
+
         function test_newMagnificationDefaultsFlowIntoMiniDock() {
             const dock = makeDock(1)
             compare(DockSettings.magnificationMode, 1)

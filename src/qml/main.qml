@@ -2491,7 +2491,7 @@ Item {
             width: parent.width + (DockView.isVertical ? 0 : leadingGrowth + trailingGrowth)
             height: parent.height + (DockView.isVertical ? leadingGrowth + trailingGrowth : 0)
             radius: DockSettings.cornerRadius
-            color: DockView.backgroundStyleType === 3
+            color: DockView.backgroundStyleType === 0 || DockView.backgroundStyleType === 3
                    ? "transparent"
                    : DockView.backgroundColor
 
@@ -2499,6 +2499,16 @@ Item {
             onYChanged: dockPanel.reportPanelRect()
             onWidthChanged: dockPanel.reportPanelRect()
             onHeightChanged: dockPanel.reportPanelRect()
+
+            // Panel Inherit: draw the current Plasma desktop theme's panel
+            // background, the same artwork a real Plasma panel uses. The
+            // opacity setting scales it without replacing its tint.
+            PanelInheritBackground {
+                objectName: "panelInheritBackground"
+                anchors.fill: parent
+                visible: DockView.backgroundStyleType === 0
+                opacity: DockSettings.backgroundOpacity
+            }
 
             // Acrylic overlay: tint + noise via GPU shader, composited over KWin blur.
             // Shader handles rounded corners via SDF mask — no clip wrapper needed.

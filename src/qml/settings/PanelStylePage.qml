@@ -216,13 +216,15 @@ SettingsPage {
         }
 
         FormCard.FormDelegateSeparator {
-            // Use accent color: Panel Inherit, Acrylic, or Tinted + system color
-            visible: DockSettings.backgroundStyle !== 2 || DockSettings.useSystemColor
+            // Use accent color: Acrylic, or Tinted + system color. Panel Inherit
+            // takes its colors from the Plasma theme artwork.
+            visible: DockSettings.backgroundStyle === 3
+                     || (DockSettings.backgroundStyle === 2 && DockSettings.useSystemColor)
         }
 
         FormCard.FormSwitchDelegate {
-            visible: DockSettings.backgroundStyle !== 1
-                     && (DockSettings.backgroundStyle !== 2 || DockSettings.useSystemColor)
+            visible: DockSettings.backgroundStyle === 3
+                     || (DockSettings.backgroundStyle === 2 && DockSettings.useSystemColor)
             text: i18n("Use accent color")
             description: i18n("Use the system accent color instead of the default panel color")
             checked: DockSettings.useAccentColor

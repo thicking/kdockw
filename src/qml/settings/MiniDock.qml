@@ -357,9 +357,17 @@ Item {
 
         Rectangle {
             anchors.fill: parent
-            visible: dock.backgroundStyle !== 3
+            visible: dock.backgroundStyle !== 0 && dock.backgroundStyle !== 3
             radius: background.radius
             color: background.panelColor
+        }
+
+        // Panel Inherit: the same Plasma theme artwork as the real dock.
+        PanelInheritBackground {
+            objectName: "panelInheritBackground"
+            anchors.fill: parent
+            visible: dock.backgroundStyle === 0
+            opacity: dock.backgroundOpacity
         }
 
         // Acrylic: the dock's own tint + noise overlay (see main.qml).

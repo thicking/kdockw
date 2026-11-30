@@ -2,6 +2,7 @@
     <qresource prefix="/qml">
         <file>fixtures/preview-clip-pattern.svg</file>
         <file>main.qml</file>
+        <file>PanelInheritBackground.qml</file>
         <file>DockItem.qml</file>
         <file>MediaPlayerWidget.qml</file>
         <file>OverflowStackPopup.qml</file>
