@@ -30,7 +30,9 @@ Firefox/app-name tooltip use `DockView.backgroundColor` (the resolved panel
 style, tint/accent, and opacity) with a theme fallback only when the panel color
 is transparent. Panel Inherit is the exception on the dock surface itself: the
 dock renders the active Plasma theme's `widgets/panel-background` frame, so its
-artwork and alpha match the real panel. Popup cards keep the resolved
+artwork and alpha match the real panel. Its reported frame mask also becomes the
+dock's compositor blur/contrast region, so the effect follows the theme shape
+rather than a wider rounded rectangle. Popup cards keep the resolved
 header/accent color for readable content instead of nine-patching that artwork. Inactive thumbnails have a separate one-logical-pixel neutral
 outline; its grayscale shade is selected from sRGB relative luminance of the
 configured card color composited over the known KDE window surface. This is a
