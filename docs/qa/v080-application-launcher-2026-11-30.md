@@ -9,7 +9,8 @@ Branch: `feat/v080-application-launcher`
 
 Base: `3884195` (`feat/v0.8.0-adaptive-dock-sizing`)
 
-Implementation commits: `f96f439`, `7980540`, `e43bbec`, `a3a7c10`
+Implementation commits: `f96f439`, `7980540`, `e43bbec`, `a3a7c10`,
+`a6ce51a` (rejected by owner acceptance), `a0b8e1c` (current candidate)
 
 Worktree: `.agent-work/worktrees/trash-hardening-integration`
 
@@ -31,38 +32,41 @@ Worktree: `.agent-work/worktrees/trash-hardening-integration`
 
 ### Per-style mouse resizing
 
-- The resize handle sits at the popup corner away from the dock and the close
-  button. Bottom-dock popups use the top-left corner, top-dock popups the
-  bottom-right, left-dock popups the bottom-right and right-dock popups the
-  bottom-left.
-- The handle is now fully inside the popup content input region, has a visible
-  circular background and a header reserve so it does not cover the search
-  field.
-- A gesture captures one reference frame. The pointer scene position and the
-  current popup origin are converted to logical screen space on every sample,
-  so moving the popup cannot feed its own movement back into the delta.
-- The dock-side edge stays fixed: bottom-dock popups keep the bottom edge,
-  top-dock popups keep the top edge, left-dock popups keep the left edge and
-  right-dock popups keep the right edge.
-- Width and height are clamped to the available work area and saved separately
-  for macOS Launchpad, Windows Start and KDE Hierarchical.
-- Defaults remain 900x600, 680x600 and 800x600.
-- The size is persisted through KConfig and reused on the next open.
-- The settings page offers a reset action for the current style.
+- The resize handle is always at the bottom-right corner of the popup, in all
+  three styles and for bottom, top, left and right docks. This is an explicit
+  owner requirement after the previous candidate moved the handle by dock edge.
+- The 28x28 handle is fully inside `contentItem`, so it is inside the popup
+  window input region. It has a visible circular background and the diagonal
+  resize cursor.
+- The popup top-left stays fixed for the whole gesture. `beginResize()` stores
+  the starting size and one local scene position; `updateResize()` adds the
+  local scene delta to the starting size. The popup is not repositioned while
+  the pointer is down, so the pointer reference frame does not move under the
+  gesture.
+- Width and height are clamped to the available work area. Reaching the work
+  area edge limits further growth without closing the popup.
+- The popup's top-left fixed behavior means a bottom-dock popup cannot grow
+  downward past the work-area edge; that growth is clamped, as specified.
+- Size is saved separately for macOS Launchpad, Windows Start and KDE
+  Hierarchical, defaults remain 900x600, 680x600 and 800x600, and the settings
+  page offers a reset action for the current style.
 
-### Why the previous resize was unstable
+### Why the `a6ce51a` candidate regressed
 
-The previous gesture mixed two coordinate systems: it used the moving popup's
-scene coordinates while also changing the popup position, so the next sample
-described the pointer relative to a different surface. The handle was also on
-the dock-side bottom-right corner, so growing downward pushed the popup into
-the dock/work-area clamp, and part of its hit area could fall outside the
-popup content input region. Moving the handle to the top-right made it collide
-with the compact close button. The final implementation uses a stable
-screen-space delta, a fixed dock-side edge, a free-corner handle fully inside
-the content, and a 24 px header reserve. QML tests simulate movement while
-compensating for popup movement and check that a reversed drag returns to the
-starting size.
+The owner re-acceptance failed resize in all three styles and all dock
+positions:
+
+> «Вообще не работает. Иконка должна быть в нижнем правом углу всегда»
+
+`a6ce51a` moved the handle to a dock-dependent corner and repositioned the
+popup on every resize sample. That combined a moving window with pointer
+coordinates taken from the moving window's scene, added coordinate-conversion
+and clamp feedback, and moved the affordance away from the owner-required
+bottom-right corner. The current candidate reverts the corner movement and the
+popup repositioning; it keeps only the simpler local scene delta. The
+automated pointer test proves that a press on the handle reaches the
+`DragHandler` and starts the gesture; it does not prove physical pointer
+movement on Wayland, which remains an owner acceptance step.
 
 ### Optional compact close button
 
@@ -73,15 +77,27 @@ starting size.
 
 ### Background opacity
 
-- Added an Application Launcher surface opacity setting.
-- Default is 100% opaque; range is 55–100% in 5% steps.
-- Only the launcher surface becomes translucent. Text and icons stay opaque.
-- The launcher background color keeps its alpha channel. A controlled
-  black/white stripe fixture showed the stripes and the fixture title through
-  the launcher at 55% and no see-through at 100%.
+- The control is **Launcher background opacity**, separate from the dock panel
+  opacity. The range is 55–100% in 5% steps; the default is 100%. The settings
+  description now states both facts explicitly.
+- The value is stored as `ApplicationLauncherBackgroundOpacity` (Double,
+  0.55–1.0) and is applied as the alpha of the popup background rectangle.
+  Text, icons and controls stay opaque.
+- The owner reported “fully transparent at 0%, otherwise about 75%”. The
+  Launcher slider cannot produce 0%: its minimum is 55%. A 0% value can only
+  come from the separate dock `BackgroundOpacity` slider (0–100%), from a
+  hand-edited configuration value, or from a different surface. The exact
+  control used by the owner is still to be confirmed.
+- `[KDOCKW_LAUNCHER_OPACITY]` now records the setting, the background color
+  alpha, content opacity, and popup size when the popup opens and whenever the
+  background color changes. It is enabled by `KDOCKW_LAUNCHER_TIMING`.
+- QML tests cover 0/25/50/55/60/75/90/100% alpha propagation, live changes while
+  the popup is open, and the 55–100 slider range. Offscreen alpha tests are not
+  proof of the final Wayland compositor blend.
 - Downloads Stack previously composited `DockView.backgroundColor` against
   `Kirigami.Theme.backgroundColor`, which forced alpha to 1.0. It now keeps the
-  dock surface alpha, matching the Window Preview implementation.
+  dock surface alpha, matching the Window Preview implementation. This fix
+  remains accepted and unchanged.
 
 ### Optional Launchpad page counter
 
@@ -121,18 +137,48 @@ New KConfig entries:
 
 Every new entry is connected to `Application::connectSettingsAutoSave()`.
 
+## Owner re-acceptance after `a6ce51a`
+
+Result: **3 PASS, 1 Partial, 4 FAIL**. The seven previously accepted
+scenarios keep their PASS status and are not re-tested unless a real
+regression is proven.
+
+| Scenario | Result | Evidence |
+| --- | --- | --- |
+| macOS Launchpad resize | FAIL | Owner acceptance |
+| Windows Start resize | FAIL | Owner acceptance |
+| KDE Hierarchical resize | FAIL | Owner acceptance |
+| Resize at other dock positions | FAIL | Owner acceptance |
+| Application Launcher opacity | Partial | 0% transparent, other values visually similar |
+| Downloads Stack transparency | PASS | Owner acceptance |
+| Window Preview | PASS | Owner acceptance |
+| Light and dark themes | PASS | Owner acceptance |
+
+Owner statements:
+
+- Resize: «Вообще не работает. Иконка должна быть в нижнем правом углу всегда»
+- Opacity: «Она либо полностью прозрачная если поставить 0%, либо полупрозрачная примерно 75%, других вариантов нет»
+
+The current candidate implements the mandatory bottom-right handle rule and
+keeps the popup in one place during the gesture. The physical drag is still
+awaiting owner re-test.
+
 ## Automated verification
 
 ### Targeted tests
 
-- `qml_tst_application_launcher_popup`: 27 tests passed, including work-area
-  placement for all edges, tiny work areas, fixed-edge resize direction for
-  all four dock edges, reversed drags, per-style persistence, clamping,
-  compact close/page counter switching, opacity at 55/75/100% across all three
-  styles, and the diagnostic Launchpad route.
+- `qml_tst_application_launcher_popup`: 30 tests passed, including
+  bottom-right handle geometry for all four dock edges, direct size-delta
+  direction and reversal, real pointer press reaching the `DragHandler` and
+  starting the gesture, per-style persistence, clamping, compact close/page
+  counter switching, opacity alpha at 0/25/50/55/60/75/90/100%, live opacity
+  changes while open, and all three styles.
 - `qml_tst_application_launcher_settings`: 4 tests passed, including the new
-  switches, opacity slider, reset-size action and the internal-to-visible
-  style label table.
+  switches, the 55–100 opacity slider range, reset-size action and the
+  internal-to-visible style label table.
+- The pointer test intentionally stops at handler activation: Qt Quick Test
+  does not deliver synthetic moves to the grabbed popup window. It does not
+  claim that the physical drag completes.
 - `qml_tst_downloads_stack`: passed, including the new check that the popup
   surface preserves the dock's alpha channel.
 - `kdockw_unit_tests '[taskiconprovider]'`: 75 assertions in 7 test cases
@@ -144,8 +190,12 @@ Every new entry is connected to `Application::connectSettingsAutoSave()`.
 
 ### Full suites
 
-- Production CTest: 309/309 passed after the final code change.
-- Diagnostic CTest: 316/316 passed after the final code change.
+- Production CTest: 309/309 passed on `a0b8e1c`; log
+  `.agent-work/logs/trash-hardening/ctest-prod-al-final4.log`.
+- Diagnostic CTest: 316/316 passed on `a0b8e1c`; log
+  `.agent-work/logs/trash-hardening/ctest-diag-al-final4.log`.
+- Test counts are unchanged because the new coverage lives inside the existing
+  QML test executables; no CTest entry was added or removed.
 
 ### Tests that failed during development
 
@@ -156,17 +206,20 @@ Every new entry is connected to `Application::connectSettingsAutoSave()`.
 - A resize test initially measured the test host window instead of the popup
   window. The production implementation was corrected to rely on the popup's
   implicit size, and the test now checks the popup itself.
-- The resize control was moved from a `MouseArea` to a `DragHandler` after a
-  press inside the launcher page could cancel the mouse-area grab. A later
-  synthetic-pointer attempt still showed the popup canceling the grab; that
-  limitation is recorded under live verification, not treated as proof that
-  the physical gesture fails.
+- The new pointer test first expected a full drag inside the popup window.
+  The press reached the handler, but Qt Quick Test delivered no further
+  synthetic moves after the grab; the test was narrowed to the verifiable
+  press/activation/release path, and the limitation is recorded as
+  NOT VERIFIED instead of turning it into a false pass.
+- The owner's re-acceptance after `a6ce51a` failed four resize scenarios and
+  marked launcher opacity Partial. Those failures are the reason for the
+  current revert and are not hidden behind green automated runs.
 
 ## Live candidate
 
 - Version: `0.8.0-dev`
-- Source HEAD: `a6ce51a` (production code; documentation commits follow)
-- GNU Build ID: `4d2e3900bcf1e7793047a3eb93e3564678f28003` (build tree and
+- Source HEAD: `a0b8e1c` (production code; documentation commits follow)
+- GNU Build ID: `c6dd8add239ba7a776ae5b7414ab573876971d4e` (build tree and
   staged ELF match)
 - Profile: `application-launcher-review`
 - Profile config SHA-256:
@@ -181,7 +234,7 @@ Every new entry is connected to `Application::connectSettingsAutoSave()`.
 - The launcher opened from the dock icon in the real Plasma Wayland session.
 - macOS Launchpad opened at the default 900x600, below the top of the work
   area and above the dock, with the labelled Close button, “Страница 1 из 6”,
-  page dots and the corner resize affordance.
+  page dots.
 - Mouse-wheel input changed the Launchpad page from 1 to 2, 3 and 4, with the
   page counter updating each time. This confirms that existing wheel page
   switching still works.
@@ -189,13 +242,15 @@ Every new entry is connected to `Application::connectSettingsAutoSave()`.
   absolute `Icon=/usr/share/pixmaps/max.png` path. Before the provider change
   this was the missing-icon class reported in Issue #7.
 - The compact red circular close button replaced the labelled button when
-  enabled. At 55% surface opacity over a black/white stripe fixture, the
-  stripes and fixture title were visible through the launcher; at 100% they
-  were not. Text and icons stayed opaque and readable.
-- The launcher resize handle was visible at the free top-left corner with a
-  circular background and did not cover the search field. A synthetic drag
-  still does not complete in the popup; that remains the known automation
-  limitation below.
+  enabled. In the earlier live fixture at 55% surface opacity over a
+  black/white stripe background, the stripes and fixture title were visible
+  through the launcher; at 100% they were not. Text and icons stayed opaque
+  and readable.
+- The current code places the resize handle at the bottom-right corner with a
+  circular background, fully inside the content input region. This location is
+  covered by offscreen geometry tests for all four dock edges; it has not yet
+  been re-observed in a live owner session. The previous top-left screenshot
+  belongs to the rejected candidate and is not current evidence.
 - Windows Start and KDE Hierarchical both opened in their own layouts. The
   Start profile had no Plasma favorites, so its pinned area showed the empty
   state; the layout itself was visible.
@@ -204,12 +259,17 @@ Every new entry is connected to `Application::connectSettingsAutoSave()`.
 
 ### Not verified live
 
-- The physical mouse drag on the corner handle could not be observed with the
-  synthetic pointer: the popup canceled the synthetic drag after the press.
-  The same synthetic drag works in a normal QML window, so the limitation is
-  specific to the popup/synthetic-input combination. Automated tests cover
-  direction, popup movement, reversal, clamping and persistence, but the owner
-  must confirm the real drag gesture in the candidate.
+- The physical mouse drag on the bottom-right handle is **NOT VERIFIED**.
+  Qt Quick Test confirms that a press reaches the handle and activates the
+  resize gesture, but its synthetic moves are not delivered after the popup
+  grab. Direct size-delta tests cover direction, reversal, clamping and
+  persistence; they do not replace the real Wayland gesture. The owner must
+  confirm it in the running candidate, with the `[KDOCKW_LAUNCHER_RESIZE]`
+  trace available if it fails.
+- The compositor-level appearance of the Launcher opacity at 55/75/100% was
+  not measured. The QML alpha chain is covered by tests, but the final Wayland
+  blend still requires owner observation with the
+  `[KDOCKW_LAUNCHER_OPACITY]` trace.
 - Downloads Stack transparency was not captured over the stripe fixture; its
   surface alpha is covered by the QML test and the code now matches the
   Window Preview rule.
@@ -228,9 +288,15 @@ Every new entry is connected to `Application::connectSettingsAutoSave()`.
 ## Evidence
 
 - Automated logs: worktree
-  `.agent-work/logs/trash-hardening/ctest-prod-al-final3.log` and
-  `.agent-work/logs/trash-hardening/ctest-diag-al-final3.log`; targeted
-  logs `targeted-al-fixes.log` and `targeted-al-fixes-diag.log`.
+  `.agent-work/logs/trash-hardening/ctest-prod-al-final4.log` and
+  `.agent-work/logs/trash-hardening/ctest-diag-al-final4.log`; targeted
+  logs `.agent-work/logs/trash-hardening/targeted-al-final4.log` and
+  `.agent-work/logs/trash-hardening/targeted-al-diag-final4.log`.
+- Diagnostic trace command for one physical gesture:
+  `tools/kdockw-v080-dev-start --profile application-launcher-review --launcher-timing`
+  then open the Launcher from the dock and drag the bottom-right handle. The
+  log is `diagnostics/v080-dev/logs/kdockw.log`; look for
+  `[KDOCKW_LAUNCHER_RESIZE]` and `[KDOCKW_LAUNCHER_OPACITY]`.
 - Candidate profile:
   `diagnostics/v080-dev/profiles/application-launcher-review/kdockwrc`.
 - Screenshots (worktree main `.agent-work/screenshots/application-launcher/`):
@@ -238,6 +304,8 @@ Every new entry is connected to `Application::connectSettingsAutoSave()`.
   `evidence-final-launchpad-page3.png`, `evidence-final-launchpad-page4.png`,
   `evidence-compact-opacity.png`, `evidence-start.png`,
   `evidence-hierarchical.png`, `evidence-resized-600x400.png`,
-  `evidence-launcher-55-fixture.png`, `evidence-handle-top-left.png`.
+  `evidence-launcher-55-fixture.png`. These earlier screenshots document the
+  accepted layouts and sizes; `evidence-handle-top-left.png` belongs to the
+  rejected `a6ce51a` candidate and must not be used as current evidence.
 - The candidate was left running for owner acceptance. Stop and restore stable
   with `tools/kdockw-v080-dev-stop-and-restore`.
