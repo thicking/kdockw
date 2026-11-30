@@ -7,9 +7,12 @@ Issue: [thicking/kdockw#4](https://github.com/thicking/kdockw/issues/4)
 Reporter: `Sadi58`. Distribution: Debian 13 and Debian 14. No comments at
 investigation time.
 
-Branch: `fix/v080-panel-inherit`
+Feature branch: `fix/v080-panel-inherit`
 
-Commit: `4083b750886cbe86a5cc35a5a3f3c601c6724c6e`
+Integrated into `feat/v0.8.0-adaptive-dock-sizing` by fast-forward at
+`becfa33c729cff921fd17192bdc7c2b9bca60204`.
+
+Implementation commit: `4083b750886cbe86a5cc35a5a3f3c601c6724c6e`
 
 ## Reported behavior
 
@@ -81,11 +84,24 @@ Production binary:
 - SHA-256:
   `09b02515eebdc8a8690acb4220f9187c3d3a2769f5c69f1febd7e3606e6aaca7`
 
-Diagnostic binary:
+Diagnostic binary (feature worktree):
 
 - GNU Build ID: `d25be6aa0bf97c6ee1eb14c0826dfc04471a2a67`
 - SHA-256:
   `58c6588ee9ecc59aa61d0e12b6094cf9dfef42e40195d61be0ad601e73e82547`
+
+Staged review candidate (integrated branch, not started on the owner desktop):
+
+- Profile: `diagnostics/v080-dev/profiles/panel-inherit-review/kdockwrc`
+  (Panel Inherit, opacity 1.0, always visible, bottom edge).
+- `tools/kdockw-v080-dev-start --preflight-only --profile panel-inherit-review`
+  passed; metadata resolves and stable KDockW remains running.
+- GNU Build ID: `6ec54f74bbcf0ee92a5236272c8c9f4dd25f8dc7`
+- SHA-256:
+  `848fb145479f044f064303ab124867e35fc08b6998fd4086136da98decfeb50e`
+- A nested capture with this staged binary and the synthetic green theme
+  produced the same `(0,255,0,216)` panel pixel
+  (`.agent-work/issues/issue-4/candidate-panel-inherit-test/`).
 
 ## Visual verification
 
@@ -110,6 +126,7 @@ Screenshots:
 - `.agent-work/issues/issue-4/nested-test-acrylic/shots/dock.png`
 - `.agent-work/issues/issue-4/final-panel-inherit-kite/shots/dock.png`
 - `.agent-work/issues/issue-4/nested-theme-switch/shots/dock-second.png`
+- `.agent-work/issues/issue-4/candidate-panel-inherit-test/shots/dock.png`
 
 **CONFIRMED:** Panel Inherit now renders the selected Plasma theme's panel
 background, and a live theme change updates it. Acrylic remains independent of
