@@ -166,7 +166,7 @@ Every new entry is connected to `Application::connectSettingsAutoSave()`.
 
 - Version: `0.8.0-dev`
 - Source HEAD: `a3a7c10` (implementation commit; test-only commits follow)
-- GNU Build ID: `becbd6f34e7c8982e9fb72ef95ec3ef976b8ee98` (build tree and
+- GNU Build ID: `ebb8d77f1af1bed8d6d22b16c8797d1172bcd8e6` (build tree and
   staged ELF match)
 - Profile: `application-launcher-review`
 - Profile config SHA-256:
