@@ -204,7 +204,9 @@ The owner confirmed interactive resize with a physical mouse. This closes the
 previous physical-resize NOT VERIFIED item for Application Launcher.
 
 The accepted feature branch was fast-forwarded into
-`feat/v0.8.0-adaptive-dock-sizing` at `5722959`. The integration build passed
+`feat/v0.8.0-adaptive-dock-sizing` at `5722959`; `51bf206` is an ancestor of the
+result and no synthetic squash/cherry-pick was used. Stable v0.7.2 was restored
+after the candidate run. The integration build passed
 Production 310/310 and Diagnostic 317/317; its GNU Build ID is
 `e8ae2a071eaea3e8017da7413a221f0f6c239e85`.
 
