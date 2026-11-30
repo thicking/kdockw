@@ -98,8 +98,10 @@ up as height grew and returned down on reversal.
 
 Evidence is retained in
 `.agent-work/sessions/application-launcher-resize/native-production/`
-(`candidate.log`, `geometry.txt`, `sizes.txt`, `trace.txt`) and the Sol audit
-directory `.agent-work/sessions/application-launcher-resize/`.
+(`candidate.log`, `geometry.txt`, `sizes.txt`, `trace.txt`, `popup.png`) and
+the Sol audit directory `.agent-work/sessions/application-launcher-resize/`.
+The `popup.png` capture shows the live popup over the virtual output; it is
+visual context, not a controlled per-opacity compositor measurement.
 
 The integrated binary in this run was GNU Build ID
 `7247a02356f3534432d46748e102f209465ea205`, staged SHA-256
