@@ -670,7 +670,7 @@ Item {
 
         function test_popupSurfacePreservesDockAlpha() {
             const previousColor = DockView.backgroundColor
-            DockView.backgroundColor = Qt.rgba(0.24, 0.28, 0.32, 0.7)
+            const previousOpacity = DockSettings.backgroundOpacity
             const anchor = makeAnchor(1)
             const component = Qt.createComponent("../../src/qml/DownloadsStackPopup.qml")
             compare(component.status, Component.Ready, component.errorString())
@@ -681,12 +681,20 @@ Item {
                 dockEdge: 1
             })
             verify(popup)
-            compare(Math.round(popup.surfaceColor.a * 100), 70,
-                "the popup must keep the dock surface alpha instead of compositing it away")
+            for (const alpha of [0.25, 0.50, 0.75, 0.95, 1.0]) {
+                DockView.backgroundColor = Qt.rgba(0.24, 0.28, 0.32, alpha)
+                compare(Math.round(popup.surfaceColor.a * 100), Math.round(alpha * 100),
+                    "the popup must keep the dock surface alpha instead of compositing it away")
+            }
             compare(Math.round(popup.surfaceColor.r * 255), Math.round(0.24 * 255))
+            DockSettings.backgroundOpacity = 0.0
+            DockView.backgroundColor = Qt.rgba(0.24, 0.28, 0.32, 0.0)
+            compare(popup.surfaceColor.a, 0.0,
+                "a transparent dock must produce a transparent popup surface")
             popup.destroy()
             anchor.destroy()
             DockView.backgroundColor = previousColor
+            DockSettings.backgroundOpacity = previousOpacity
         }
 
         function test_popupClassicLabelPositionAndFallback() {

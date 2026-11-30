@@ -310,18 +310,26 @@ Item {
 
         function test_popupSurfacePreservesDockAlpha() {
             const previous = DockView.backgroundColor
-            DockView.backgroundColor = Qt.rgba(0.24, 0.28, 0.32, 0.7)
+            const previousOpacity = DockSettings.backgroundOpacity
             const popupRoot = makePopup()
             show(0, "Kate")
             const card = T.findFirst(popupRoot, object => object.objectName === "previewCardPopup")
             verify(card, "preview card is missing")
-            compare(Math.round(card.surfaceColor.a * 100), 70,
-                "the preview card must keep the dock surface alpha")
+            for (const alpha of [0.25, 0.50, 0.75, 0.95, 1.0]) {
+                DockView.backgroundColor = Qt.rgba(0.24, 0.28, 0.32, alpha)
+                compare(Math.round(card.surfaceColor.a * 100), Math.round(alpha * 100),
+                    "the preview card must keep the dock surface alpha")
+            }
             compare(card.foregroundColor.a, 1.0,
                 "preview content must stay opaque")
+            DockSettings.backgroundOpacity = 0.0
+            DockView.backgroundColor = Qt.rgba(0.24, 0.28, 0.32, 0.0)
+            compare(card.surfaceColor.a, 0.0,
+                "a transparent dock must produce a transparent preview card")
             PreviewController.visible = false
             popupRoot.destroy()
             DockView.backgroundColor = previous
+            DockSettings.backgroundOpacity = previousOpacity
         }
 
         function test_inactiveBordersAdaptLiveAndPreserveActiveAccent() {
