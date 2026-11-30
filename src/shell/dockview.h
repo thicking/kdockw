@@ -208,6 +208,10 @@ public:
     [[nodiscard]] bool mediaPopupTraceEnabled() const;
     [[nodiscard]] bool mediaHoverDebugEnabled() const;
     [[nodiscard]] bool launcherTimingEnabled() const;
+    /// Panel Inherit frame mask reported by QML, in panel-local coordinates.
+    /// It replaces the plain rounded rectangle for compositor blur/contrast so
+    /// the effect follows the Plasma theme's actual panel shape.
+    Q_INVOKABLE void setPanelInheritMask(const QVariant &mask);
     Q_INVOKABLE qint64 monotonicNowMs() const;
     Q_INVOKABLE void traceMediaHover(const QString &event, const QVariantMap &details) const;
     Q_INVOKABLE void registerDiagnosticSurface(QObject *windowObject, const QString &role);
@@ -274,6 +278,7 @@ private:
     QPointer<QScreen> m_dockScreen;
     KDockWSettings *m_settings = nullptr;
     BackgroundEffectPlan m_backgroundEffectPlan;
+    QRegion m_panelInheritMask;
     ScreenSettings *m_screenSettings = nullptr;
     QPointer<DockPresentationModel> m_presentationModel;
     qreal m_effectiveIconSize = 0.0;

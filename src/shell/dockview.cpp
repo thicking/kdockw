@@ -26,7 +26,6 @@
 #include <QLocalServer>
 #include <QLocalSocket>
 #include <QPalette>
-#include <QPainterPath>
 #include <QRegularExpression>
 #include <QQuickStyle>
 #include <QRegion>
@@ -1476,6 +1475,20 @@ void DockView::traceLayerGeometry(const QString &phase)
                                  << "exposed=" << isExposed();
 }
 
+void DockView::setPanelInheritMask(const QVariant &mask)
+{
+    QRegion region;
+    if (mask.isValid() && mask.canConvert<QRegion>()) {
+        region = mask.value<QRegion>();
+    }
+    if (region == m_panelInheritMask) {
+        return;
+    }
+
+    m_panelInheritMask = region;
+    applyBackgroundStyle();
+}
+
 void DockView::applyBackgroundStyle()
 {
     auto type = static_cast<BackgroundStyleType>(m_settings->backgroundStyle());
@@ -1494,20 +1507,12 @@ void DockView::applyBackgroundStyle()
     // Restrict blur/contrast to the panel rectangle only.
     // Without a region, KWindowEffects applies effects to the entire layer-shell surface,
     // which covers the full screen width and causes a colored bar across the bottom.
-    // Use a rounded rectangle to match the panel's corner radius.
+    // Panel Inherit uses the Plasma frame's own mask when QML has reported one,
+    // so the effect follows the theme shape; other styles use the configured
+    // rounded rectangle.
     QRegion region;
     if (m_visibilityController) {
-        const QRect panel = m_visibilityController->panelRect();
-        if (panel.width() > 0) {
-            const int radius = m_settings->cornerRadius();
-            if (radius > 0) {
-                QPainterPath path;
-                path.addRoundedRect(QRectF(panel), radius, radius);
-                region = QRegion(path.toFillPolygon().toPolygon());
-            } else {
-                region = QRegion(panel);
-            }
-        }
+        region = panelBackgroundRegion(type, m_visibilityController->panelRect(), m_settings->cornerRadius(), m_panelInheritMask);
     }
 
     // An empty region means "whole surface" to KWin, which would blur the entire
@@ -1530,7 +1535,9 @@ void DockView::applyBackgroundStyle()
             << "opacity=" << opacity
             << "surfaceSize=" << size()
             << "panelRect=" << panel
+            << "themeMaskRects=" << m_panelInheritMask.rectCount()
             << "regionBounds=" << region.boundingRect()
+            << "regionRects=" << region.rectCount()
             << "regionEmpty=" << region.isEmpty();
     }
 

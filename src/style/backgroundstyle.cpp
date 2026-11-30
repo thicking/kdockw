@@ -6,8 +6,30 @@
 #include <KColorScheme>
 #include <KWindowEffects>
 
+#include <QPainterPath>
+
 namespace kdockw
 {
+
+QRegion panelBackgroundRegion(BackgroundStyleType type, const QRect &panel, int cornerRadius, const QRegion &themeMask)
+{
+    if (panel.isEmpty()) {
+        return {};
+    }
+
+    const QRect maskBounds = themeMask.boundingRect();
+    if (type == BackgroundStyleType::PanelInherit && !themeMask.isEmpty() && qAbs(maskBounds.width() - panel.width()) <= 1
+        && qAbs(maskBounds.height() - panel.height()) <= 1) {
+        return themeMask.translated(panel.topLeft());
+    }
+
+    if (cornerRadius > 0) {
+        QPainterPath path;
+        path.addRoundedRect(QRectF(panel), cornerRadius, cornerRadius);
+        return QRegion(path.toFillPolygon().toPolygon());
+    }
+    return QRegion(panel);
+}
 
 BackgroundEffectPlan backgroundEffectPlan(BackgroundStyleType type, const QRegion &region)
 {

@@ -2508,6 +2508,7 @@ Item {
                 anchors.fill: parent
                 visible: DockView.backgroundStyleType === 0
                 opacity: DockSettings.backgroundOpacity
+                onMaskChanged: DockView.setPanelInheritMask(mask)
             }
 
             // Acrylic overlay: tint + noise via GPU shader, composited over KWin blur.

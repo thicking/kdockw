@@ -4,6 +4,7 @@
 #pragma once
 
 #include <QColor>
+#include <QRect>
 #include <QRegion>
 #include <QWindow>
 
@@ -30,6 +31,15 @@ struct BackgroundEffectTransition {
     bool setContrastRegion = false;
     bool disableContrast = false;
 };
+
+/// Region used for compositor effects behind the dock.
+/// @param themeMask Panel Inherit frame mask in panel-local coordinates; an
+///        empty mask or one that no longer matches the panel size falls back to
+///        the configured rounded rectangle.
+QRegion panelBackgroundRegion(BackgroundStyleType type,
+                              const QRect &panel,
+                              int cornerRadius,
+                              const QRegion &themeMask = {});
 
 /// Describe the compositor state for a style and its current visible region.
 BackgroundEffectPlan backgroundEffectPlan(BackgroundStyleType type, const QRegion &region);

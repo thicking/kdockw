@@ -7,6 +7,28 @@
 
 using kdockw::BackgroundStyleType;
 
+TEST_CASE("Panel Inherit uses the theme panel mask for compositor effects", "[background][effects][panel-inherit]")
+{
+    QRegion themeMask;
+    themeMask += QRect(0, 0, 100, 4);
+    themeMask += QRect(0, 4, 96, 12);
+    themeMask += QRect(0, 16, 100, 4);
+
+    const QRect panel(200, 100, 100, 20);
+    const QRegion inherited = kdockw::panelBackgroundRegion(BackgroundStyleType::PanelInherit, panel, 17, themeMask);
+    CHECK(inherited == themeMask.translated(panel.topLeft()));
+    CHECK(inherited.rectCount() == 3);
+
+    const QRegion staleMask = kdockw::panelBackgroundRegion(BackgroundStyleType::PanelInherit, QRect(200, 100, 120, 20), 17, themeMask);
+    CHECK(staleMask != themeMask.translated(QPoint(200, 100)));
+    CHECK(staleMask.boundingRect() == QRect(200, 100, 120, 20));
+
+    const QRegion acrylic = kdockw::panelBackgroundRegion(BackgroundStyleType::Acrylic, panel, 0, themeMask);
+    CHECK(acrylic == QRegion(panel));
+
+    CHECK(kdockw::panelBackgroundRegion(BackgroundStyleType::PanelInherit, QRect(), 17, themeMask).isEmpty());
+}
+
 TEST_CASE("Background effect plans match each visual style", "[background][effects]")
 {
     const QRegion region(QRect(200, 1020, 1509, 56));
