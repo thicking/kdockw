@@ -167,11 +167,6 @@ ColumnLayout {
         objectName: "startSearchRow"
         Layout.fillWidth: true
         spacing: Kirigami.Units.smallSpacing
-        Item {
-            visible: launcherPopup.resizeHandleAtTopLeft
-            Layout.preferredWidth: 24
-            Layout.preferredHeight: 1
-        }
         QQC2.TextField {
             id: searchField
             objectName: "startSearchField"

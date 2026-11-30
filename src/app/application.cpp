@@ -487,12 +487,17 @@ int Application::run(const KAboutData &aboutData)
     // briefly land on the wrong (first-announced) output before moving.
     m_dockManager = std::make_unique<MultiDockManager>(m_settings.get(), m_dockModel.get(), m_notificationTracker.get(), this);
     auto *outputOrder = OutputOrderMonitor::instance();
-    if (outputOrder->orderReady()) {
+    // DockView reads its diagnostic flags in initialize(). Keep the internal
+    // KDOCKW_* environment alive until the dock manager has actually been
+    // created, including the deferred output-order path.
+    const auto initializeDockManager = [this] {
         m_dockManager->initialize();
+        clearDiagnosticLaunchEnvironment();
+    };
+    if (outputOrder->orderReady()) {
+        initializeDockManager();
     } else {
-        connect(outputOrder, &OutputOrderMonitor::orderReadyChanged, this, [this] {
-            m_dockManager->initialize();
-        });
+        connect(outputOrder, &OutputOrderMonitor::orderReadyChanged, this, initializeDockManager);
     }
 
     // Apply initial virtual desktop display mode
@@ -571,7 +576,6 @@ int Application::run(const KAboutData &aboutData)
     });
 
     m_releaseUpdateChecker->checkAutomaticallyIfDue();
-    clearDiagnosticLaunchEnvironment();
     return exec();
 }
 

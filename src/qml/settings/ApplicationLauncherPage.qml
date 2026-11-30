@@ -87,8 +87,8 @@ SettingsPage {
         FormCard.FormDelegateSeparator {}
         SliderDelegate {
             objectName: "applicationLauncherBackgroundOpacity"
-            text: i18n("Background opacity")
-            description: i18n("Keep text and icons opaque; only the launcher surface becomes transparent.")
+            text: i18n("Launcher background opacity")
+            description: i18n("Separate from the dock panel background. Text and icons stay opaque; 55% is the minimum.")
             from: 55
             to: 100
             stepSize: 5

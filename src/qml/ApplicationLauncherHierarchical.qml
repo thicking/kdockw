@@ -82,11 +82,6 @@ ColumnLayout {
 
     RowLayout {
         Layout.fillWidth: true
-        Item {
-            visible: launcherPopup.resizeHandleAtTopLeft
-            Layout.preferredWidth: 24
-            Layout.preferredHeight: 1
-        }
         ApplicationLauncherToolButton {
             objectName: "hierarchicalBackButton"
             text: i18n("Back")

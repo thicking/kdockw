@@ -28,6 +28,8 @@ Item {
             const counter = T.findFirst(page, object => object.objectName === "applicationLauncherShowPageCounter")
             const opacity = T.findFirst(page, object => object.objectName === "applicationLauncherBackgroundOpacity")
             verify(compact && counter && opacity)
+            compare(opacity.from, 55)
+            compare(opacity.to, 100)
             compare(compact.checked, false)
             compact.checked = true
             compact.toggled()

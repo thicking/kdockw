@@ -273,11 +273,6 @@ ColumnLayout {
 
     RowLayout {
         Layout.fillWidth: true
-        Item {
-            visible: launcherPopup.resizeHandleAtTopLeft
-            Layout.preferredWidth: 24
-            Layout.preferredHeight: 1
-        }
         ApplicationLauncherToolButton {
             objectName: "launchpadBackButton"
             text: i18n("Back")

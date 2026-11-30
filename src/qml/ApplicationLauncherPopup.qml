@@ -73,26 +73,10 @@ QQC2.Popup {
     }
     readonly property int resizeMinimumWidth: 360
     readonly property int resizeMinimumHeight: 320
-    readonly property bool dockAtBottom: dockEdge === 1
-    readonly property bool dockAtTop: dockEdge === 0
-    readonly property bool dockAtRight: dockEdge === 3
-    // The handle sits on the popup corner away from the dock. The dock-side
-    // edge stays fixed, so growing the popup never pushes it under the dock.
-    // Bottom-dock popups use the top-left corner: the top-right corner is
-    // occupied by the launcher close button. The other edges keep the handle
-    // away from the close button as well.
-    readonly property bool resizeHandleOnRight: !dockAtRight && !dockAtBottom
-    readonly property bool resizeHandleOnBottom: !dockAtBottom
-    readonly property bool resizeHandleAtTopLeft: !resizeHandleOnRight && !resizeHandleOnBottom
-    property real rootScreenX: 0
-    property real rootScreenY: 0
     property bool resizeActive: false
     property real resizeStartWidth: 0
     property real resizeStartHeight: 0
-    property real resizeStartScreenX: 0
-    property real resizeStartScreenY: 0
-    property real resizeStartPointerX: 0
-    property real resizeStartPointerY: 0
+    property point resizeStartScene
 
     parent: dockRoot
     popupType: QQC2.Popup.Window
@@ -190,78 +174,54 @@ QQC2.Popup {
             Math.min(Math.round(requestedH), maxHeight))
     }
 
-    function applyPopupScreenPosition() {
-        x = screenX - rootScreenX
-        y = screenY - rootScreenY
-    }
-
-    // Capture one stable reference frame for the whole gesture. The pointer
-    // scene position is converted to logical screen space once, and every later
-    // sample is converted with the current popup origin. Repositioning the
-    // popup therefore cannot feed its own movement back into the pointer delta.
+    // Keep the popup's top-left fixed during a pointer gesture. The pointer
+    // delta is taken from the same scene in every sample, so no size update can
+    // move the reference frame underneath the gesture.
     function beginResize(pointerScene) {
         resizeActive = true
         resizeStartWidth = requestedWidth
         resizeStartHeight = requestedHeight
-        resizeStartScreenX = screenX
-        resizeStartScreenY = screenY
-        resizeStartPointerX = screenX + pointerScene.x
-        resizeStartPointerY = screenY + pointerScene.y
+        resizeStartScene = pointerScene
+        if (DockView.launcherTimingEnabled)
+            console.info("[KDOCKW_LAUNCHER_RESIZE]", JSON.stringify({
+                phase: "begin", pointerScene: pointerScene,
+                requested: { width: requestedWidth, height: requestedHeight },
+                actual: { width: width, height: height },
+                screen: { x: screenX, y: screenY }
+            }))
     }
 
     function updateResize(pointerScene) {
         if (!resizeActive)
             return
-        const pointerX = screenX + pointerScene.x
-        const pointerY = screenY + pointerScene.y
-        const dx = pointerX - resizeStartPointerX
-        const dy = pointerY - resizeStartPointerY
-        let width = resizeStartWidth
-        let height = resizeStartHeight
-        if (dockAtBottom) {
-            width -= dx
-            height -= dy
-        } else if (dockAtRight) {
-            width -= dx
-            height += dy
-        } else {
-            width += dx
-            height += dy
-        }
-
         const available = effectiveAvailableGeometry
         const inset = Kirigami.Units.largeSpacing
-        const maxWidth = Math.max(1, available.width - inset * 2)
-        const maxHeight = Math.max(1, available.height - inset * 2)
+        const maxWidth = Math.max(1, available.x + available.width - screenX - inset)
+        const maxHeight = Math.max(1, available.y + available.height - screenY - inset)
         const minWidth = Math.min(resizeMinimumWidth, maxWidth)
         const minHeight = Math.min(resizeMinimumHeight, maxHeight)
-        width = Math.max(minWidth, Math.min(Math.round(width), maxWidth))
-        height = Math.max(minHeight, Math.min(Math.round(height), maxHeight))
-
-        let nextX = resizeStartScreenX
-        let nextY = resizeStartScreenY
-        if (dockAtBottom) {
-            nextX = resizeStartScreenX + resizeStartWidth - width
-            nextY = resizeStartScreenY + resizeStartHeight - height
-        } else if (dockAtRight) {
-            nextX = resizeStartScreenX + resizeStartWidth - width
-        }
-        const right = available.x + available.width
-        const bottom = available.y + available.height
-        nextX = Math.max(available.x + inset, Math.min(right - width - inset, nextX))
-        nextY = Math.max(available.y + inset, Math.min(bottom - height - inset, nextY))
-
-        requestedWidth = width
-        requestedHeight = height
-        screenX = nextX
-        screenY = nextY
-        applyPopupScreenPosition()
+        const widthFromPointer = resizeStartWidth + pointerScene.x - resizeStartScene.x
+        const heightFromPointer = resizeStartHeight + pointerScene.y - resizeStartScene.y
+        requestedWidth = Math.max(minWidth, Math.min(Math.round(widthFromPointer), maxWidth))
+        requestedHeight = Math.max(minHeight, Math.min(Math.round(heightFromPointer), maxHeight))
+        if (DockView.launcherTimingEnabled)
+            console.info("[KDOCKW_LAUNCHER_RESIZE]", JSON.stringify({
+                phase: "move", pointerScene: pointerScene,
+                requested: { width: requestedWidth, height: requestedHeight },
+                actual: { width: width, height: height },
+                screen: { x: screenX, y: screenY }
+            }))
     }
 
     function endResize() {
         if (!resizeActive)
             return
         resizeActive = false
+        if (DockView.launcherTimingEnabled)
+            console.info("[KDOCKW_LAUNCHER_RESIZE]", JSON.stringify({
+                phase: "end", requested: { width: requestedWidth, height: requestedHeight },
+                actual: { width: width, height: height }, screen: { x: screenX, y: screenY }
+            }))
         saveCurrentSize()
     }
 
@@ -480,13 +440,26 @@ QQC2.Popup {
             Math.min(rightEdge - requestedWidth - inset, screenX))
         screenY = Math.max(available.y + inset,
             Math.min(bottomEdge - requestedHeight - inset, screenY))
-        rootScreenX = rootX
-        rootScreenY = rootY
-        applyPopupScreenPosition()
+        x = screenX - rootX
+        y = screenY - rootY
+    }
+
+    function traceOpacity(phase) {
+        if (!DockView.launcherTimingEnabled)
+            return
+        console.info("[KDOCKW_LAUNCHER_OPACITY]", JSON.stringify({
+            phase: phase,
+            setting: DockSettings.applicationLauncherBackgroundOpacity,
+            backgroundAlpha: popupBackground.color.a,
+            contentOpacity: contentItem ? contentItem.opacity : -1,
+            popupWidth: width,
+            popupHeight: height
+        }))
     }
 
     onOpened: {
         traceOpenTiming("popup-opened")
+        traceOpacity("opened")
         if (contentLoader.item && contentLoader.item.focusSearch)
             contentLoader.item.focusSearch()
         if (typeof DockView.launcherDiagnosticPage === "string" && DockView.launcherDiagnosticPage.length)
@@ -524,11 +497,13 @@ QQC2.Popup {
     }
 
     background: Rectangle {
+        id: popupBackground
         radius: DockSettings.cornerRadius
         color: Qt.rgba(popup.surface.r, popup.surface.g, popup.surface.b,
                        DockSettings.applicationLauncherBackgroundOpacity)
         border.width: 1
         border.color: popup.borderColor
+        onColorChanged: popup.traceOpacity("background-color")
     }
 
     contentItem: Item {
@@ -550,10 +525,10 @@ QQC2.Popup {
             objectName: "applicationLauncherResizeHandle"
             // Keep the whole hit area inside contentItem: the popup window's
             // input region follows the content bounds.
-            x: popup.resizeHandleOnRight ? parent.width - width : 0
-            y: popup.resizeHandleOnBottom ? parent.height - height : 0
-            width: 24
-            height: 24
+            x: parent.width - width
+            y: parent.height - height
+            width: 28
+            height: 28
             z: 100
             Accessible.role: Accessible.Button
             Accessible.name: i18n("Resize Application Launcher")
@@ -570,8 +545,7 @@ QQC2.Popup {
 
             HoverHandler {
                 id: resizeHover
-                cursorShape: popup.resizeHandleOnRight === popup.resizeHandleOnBottom
-                    ? Qt.SizeFDiagCursor : Qt.SizeBDiagCursor
+                cursorShape: Qt.SizeFDiagCursor
             }
 
             Rectangle {
@@ -588,6 +562,7 @@ QQC2.Popup {
 
             DragHandler {
                 id: resizeDrag
+                objectName: "applicationLauncherResizeDrag"
                 target: null
                 grabPermissions: PointerHandler.CanTakeOverFromAnything
                 onActiveChanged: {
