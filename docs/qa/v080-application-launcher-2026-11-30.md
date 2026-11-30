@@ -86,8 +86,11 @@ movement on Wayland, which remains an owner acceptance step.
 - The owner reported “fully transparent at 0%, otherwise about 75%”. The
   Launcher slider cannot produce 0%: its minimum is 55%. A 0% value can only
   come from the separate dock `BackgroundOpacity` slider (0–100%), from a
-  hand-edited configuration value, or from a different surface. The exact
-  control used by the owner is still to be confirmed.
+  hand-edited configuration value, or from a different surface. A new unit
+  test loads a hand-edited `ApplicationLauncherBackgroundOpacity=0.0` and
+  confirms KConfig clamps it to 0.55, so even a hand-edited Launcher value
+  cannot produce 0%. The exact control used by the owner is still to be
+  confirmed; the separate dock `Opacity` slider remains the likely source.
 - `[KDOCKW_LAUNCHER_OPACITY]` now records the setting, the background color
   alpha, content opacity, and popup size when the popup opens and whenever the
   background color changes. It is enabled by `KDOCKW_LAUNCHER_TIMING`.
@@ -183,19 +186,23 @@ awaiting owner re-test.
   surface preserves the dock's alpha channel.
 - `kdockw_unit_tests '[taskiconprovider]'`: 75 assertions in 7 test cases
   passed, including the absolute encoded-path regression.
-- `kdockw_unit_tests '[settings][launcher]'`: 11 assertions passed.
+- `kdockw_unit_tests '[settings][launcher]'`: 13 assertions in 2 test cases
+  passed, including a hand-edited `ApplicationLauncherBackgroundOpacity=0.0`
+  that must load as 0.55. The Launcher setting therefore cannot produce the
+  owner's 0% state.
 - `Changing any single setting persists it across a restart`: passed after
   adding the new autosave connections.
 - `msgfmt --check --check-format` passed for the Russian catalog.
 
 ### Full suites
 
-- Production CTest: 309/309 passed on `a0b8e1c`; log
-  `.agent-work/logs/trash-hardening/ctest-prod-al-final4.log`.
-- Diagnostic CTest: 316/316 passed on `a0b8e1c`; log
-  `.agent-work/logs/trash-hardening/ctest-diag-al-final4.log`.
-- Test counts are unchanged because the new coverage lives inside the existing
-  QML test executables; no CTest entry was added or removed.
+- Production CTest: **310/310** passed on `a0b8e1c`; log
+  `.agent-work/logs/trash-hardening/ctest-prod-al-final5.log`.
+- Diagnostic CTest: **317/317** passed on `a0b8e1c`; log
+  `.agent-work/logs/trash-hardening/ctest-diag-al-final5.log`.
+- The counts increased by one from the 309/316 baseline because a new Catch2
+  case, “Application Launcher opacity below the supported minimum is clamped”,
+  was registered as an individual CTest in both configurations.
 
 ### Tests that failed during development
 
@@ -288,8 +295,8 @@ awaiting owner re-test.
 ## Evidence
 
 - Automated logs: worktree
-  `.agent-work/logs/trash-hardening/ctest-prod-al-final4.log` and
-  `.agent-work/logs/trash-hardening/ctest-diag-al-final4.log`; targeted
+  `.agent-work/logs/trash-hardening/ctest-prod-al-final5.log` and
+  `.agent-work/logs/trash-hardening/ctest-diag-al-final5.log`; targeted
   logs `.agent-work/logs/trash-hardening/targeted-al-final4.log` and
   `.agent-work/logs/trash-hardening/targeted-al-diag-final4.log`.
 - Diagnostic trace command for one physical gesture:
