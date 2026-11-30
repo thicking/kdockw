@@ -190,6 +190,24 @@ limitation is recorded rather than silently changing the color.
 - Settings: the independent Launcher opacity control is absent.
 - Legacy config: old key is ignored without touching dock opacity.
 
+## Final owner acceptance
+
+The owner completed the final manual acceptance on the accepted candidate:
+
+- Resize in macOS Launchpad: **PASS**.
+- Resize in the other two styles: **PASS**.
+- Unified popup opacity: **PASS**.
+- Background style inheritance: **PASS**.
+- Total: **4 PASS, 0 Partial, 0 FAIL, 0 Skipped, 0 Not checked**.
+
+The owner confirmed interactive resize with a physical mouse. This closes the
+previous physical-resize NOT VERIFIED item for Application Launcher.
+
+The accepted feature branch was fast-forwarded into
+`feat/v0.8.0-adaptive-dock-sizing` at `5722959`. The integration build passed
+Production 310/310 and Diagnostic 317/317; its GNU Build ID is
+`e8ae2a071eaea3e8017da7413a221f0f6c239e85`.
+
 ## Preserved accepted functionality
 
 The seven earlier accepted scenarios keep their PASS status: per-style size
@@ -223,7 +241,8 @@ type is registered in `Application::run()`, the QML test harness and
 ## Candidate
 
 - Version: `0.8.0-dev`
-- Code HEAD: `51bf206`
+- Accepted feature code HEAD: `51bf206`; integration fast-forward: `5722959`
+- Integration build GNU Build ID: `e8ae2a071eaea3e8017da7413a221f0f6c239e85`
 - GNU Build ID: `7247a02356f3534432d46748e102f209465ea205`
 - Staged executable SHA-256:
   `a3a4adfadab900dd81fce105c4bf4db56c4da60686a64d23272b57059af1f39b`
@@ -244,9 +263,6 @@ tools/kdockw-v080-dev-stop-and-restore
 
 ## NOT VERIFIED
 
-- Owner manual acceptance of the new resize and unified popup appearance.
-- Owner physical mouse gesture; the native proof uses compositor fake input,
-  not the owner's hardware.
 - Multi-monitor and fractional scaling.
 - Light and dark theme visual comparison for the unified popup appearance.
 - Compositor-level alpha measurement for every popup; QML alpha and the
