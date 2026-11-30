@@ -289,6 +289,11 @@ ColumnLayout {
             }
             onClicked: page.goBack()
         }
+        Item {
+            visible: launcherPopup.resizeHandleOnLeft
+            Layout.preferredWidth: 24
+            Layout.preferredHeight: 1
+        }
         QQC2.TextField {
             id: searchField
             objectName: "launchpadSearchField"

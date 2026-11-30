@@ -108,6 +108,11 @@ ColumnLayout {
             font.bold: true
             color: launcherPopup.foreground
         }
+        Item {
+            visible: launcherPopup.resizeHandleOnLeft
+            Layout.preferredWidth: 24
+            Layout.preferredHeight: 1
+        }
         QQC2.TextField {
             id: searchField
             objectName: "hierarchicalSearchField"

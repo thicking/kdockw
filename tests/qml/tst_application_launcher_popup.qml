@@ -547,6 +547,114 @@ Item {
             DockSettings.applicationLauncherLaunchpadHeight = 600
         }
 
+        function resetLauncherSizes() {
+            DockSettings.applicationLauncherLaunchpadWidth = 900
+            DockSettings.applicationLauncherLaunchpadHeight = 600
+            DockSettings.applicationLauncherStartWidth = 680
+            DockSettings.applicationLauncherStartHeight = 600
+            DockSettings.applicationLauncherHierarchicalWidth = 800
+            DockSettings.applicationLauncherHierarchicalHeight = 600
+        }
+
+        function placeAnchorForEdge(edge) {
+            DockView.edge = edge
+            if (edge === 0) { anchor.x = 560; anchor.y = 0 }
+            if (edge === 1) { anchor.x = 560; anchor.y = root.height - anchor.height }
+            if (edge === 2) { anchor.x = 0; anchor.y = 370 }
+            if (edge === 3) { anchor.x = root.width - anchor.width; anchor.y = 370 }
+        }
+
+        function test_resize_gesture_anchors_each_dock_edge() {
+            const cases = [
+                { edge: 1, dx: -100, dy: -80, expectedWidthDelta: 100, expectedHeightDelta: 80 },
+                { edge: 0, dx: 100, dy: 80, expectedWidthDelta: 100, expectedHeightDelta: 80 },
+                { edge: 2, dx: 100, dy: 80, expectedWidthDelta: 100, expectedHeightDelta: 80 },
+                { edge: 3, dx: -100, dy: 80, expectedWidthDelta: 100, expectedHeightDelta: 80 }
+            ]
+            DockView.availableGeometry = Qt.rect(0, 0, root.width, root.height)
+            resetLauncherSizes()
+            for (const sample of cases) {
+                DockModel.applicationLauncherState.style = "launchpad"
+                placeAnchorForEdge(sample.edge)
+                popup.openFor(anchor)
+                tryVerify(() => popup.visible)
+                const startWidth = popup.requestedWidth
+                const startHeight = popup.requestedHeight
+                const startX = popup.screenX
+                const startY = popup.screenY
+                compare(popup.resizeHandleOnRight, sample.edge !== 3 && sample.edge !== 1)
+                compare(popup.resizeHandleOnBottom, sample.edge !== 1)
+
+                popup.beginResize(Qt.point(10, 10))
+                popup.updateResize(Qt.point(10 + sample.dx, 10 + sample.dy))
+                compare(popup.requestedWidth, startWidth + sample.expectedWidthDelta)
+                compare(popup.requestedHeight, startHeight + sample.expectedHeightDelta)
+                if (sample.edge === 0) {
+                    compare(popup.screenY, startY)
+                    compare(popup.screenX, startX)
+                } else if (sample.edge === 1) {
+                    compare(popup.screenY + popup.requestedHeight, startY + startHeight)
+                    compare(popup.screenX + popup.requestedWidth, startX + startWidth)
+                } else if (sample.edge === 2) {
+                    compare(popup.screenX, startX)
+                } else {
+                    compare(popup.screenX + popup.requestedWidth, startX + startWidth)
+                }
+
+                // The popup may have moved; feed the next scene sample with the
+                // movement compensated exactly as the live scene would.
+                const halfDx = sample.dx / 2
+                const halfDy = sample.dy / 2
+                const movedX = popup.screenX - startX
+                const movedY = popup.screenY - startY
+                popup.updateResize(Qt.point(10 + halfDx - movedX, 10 + halfDy - movedY))
+                compare(popup.requestedWidth, startWidth + sample.expectedWidthDelta / 2)
+                compare(popup.requestedHeight, startHeight + sample.expectedHeightDelta / 2)
+
+                const currentMovedX = popup.screenX - startX
+                const currentMovedY = popup.screenY - startY
+                popup.updateResize(Qt.point(10 - currentMovedX, 10 - currentMovedY))
+                compare(popup.requestedWidth, startWidth)
+                compare(popup.requestedHeight, startHeight)
+                popup.endResize()
+                popup.close()
+                tryVerify(() => !popup.visible)
+            }
+            resetLauncherSizes()
+            DockView.availableGeometry = Qt.rect(0, 0, 0, 0)
+        }
+
+        function test_resize_saves_each_style_independently() {
+            const styles = ["launchpad", "start", "hierarchical"]
+            DockView.availableGeometry = Qt.rect(0, 0, root.width, root.height)
+            resetLauncherSizes()
+            for (const style of styles) {
+                DockModel.applicationLauncherState.style = style
+                placeAnchorForEdge(1)
+                popup.openFor(anchor)
+                tryVerify(() => popup.visible)
+                popup.beginResize(Qt.point(10, 10))
+                popup.updateResize(Qt.point(80, -30))
+                popup.endResize()
+                const expectedWidth = Math.round(popup.requestedWidth)
+                const expectedHeight = Math.round(popup.requestedHeight)
+                if (style === "start") {
+                    compare(DockSettings.applicationLauncherStartWidth, expectedWidth)
+                    compare(DockSettings.applicationLauncherStartHeight, expectedHeight)
+                } else if (style === "hierarchical") {
+                    compare(DockSettings.applicationLauncherHierarchicalWidth, expectedWidth)
+                    compare(DockSettings.applicationLauncherHierarchicalHeight, expectedHeight)
+                } else {
+                    compare(DockSettings.applicationLauncherLaunchpadWidth, expectedWidth)
+                    compare(DockSettings.applicationLauncherLaunchpadHeight, expectedHeight)
+                }
+                popup.close()
+                tryVerify(() => !popup.visible)
+                resetLauncherSizes()
+            }
+            DockView.availableGeometry = Qt.rect(0, 0, 0, 0)
+        }
+
         function test_compact_close_button_and_page_counter_setting() {
             const apps = Array.from({ length: 200 }, (_, index) => ({
                 id: `org.example.launcher${index}.desktop`,
@@ -582,10 +690,23 @@ Item {
         }
 
         function test_background_opacity_only_changes_surface_alpha() {
-            DockSettings.applicationLauncherBackgroundOpacity = 0.6
-            compare(Math.round(popup.background.color.a * 100), 60)
+            for (const opacity of [0.55, 0.75, 1.0]) {
+                DockSettings.applicationLauncherBackgroundOpacity = opacity
+                compare(Math.round(popup.background.color.a * 100), Math.round(opacity * 100))
+                compare(popup.contentItem.opacity, 1.0)
+                compare(popup.foreground.a, 1.0)
+            }
+            DockSettings.applicationLauncherBackgroundOpacity = 0.55
+            for (const style of ["launchpad", "start", "hierarchical"]) {
+                DockModel.applicationLauncherState.style = style
+                popup.openFor(anchor)
+                tryVerify(() => popup.visible)
+                compare(Math.round(popup.background.color.a * 100), 55,
+                    "the common popup surface must be translucent for " + style)
+                popup.close()
+                tryVerify(() => !popup.visible)
+            }
             DockSettings.applicationLauncherBackgroundOpacity = 1.0
-            compare(Math.round(popup.background.color.a * 100), 100)
         }
 
         function test_page_counter_is_hidden_for_single_page() {

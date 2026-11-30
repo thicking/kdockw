@@ -76,10 +76,12 @@ QQC2.Popup {
     readonly property real springOverflow: iconSize * Math.max(0, DockSettings.maxZoomFactor - 1)
     readonly property real previewDockClearance: configuredDockGap + springOverflow
     readonly property real screenInset: Kirigami.Units.largeSpacing
+    // Keep the dock surface alpha. Compositing against the theme window color
+    // here forced the popup to an opaque color whenever the dock was
+    // translucent, so the opacity setting appeared as a tint change only.
     readonly property color surfaceColor: DockView.backgroundColor.a > 0
-        ? BadgeTextColor.composite(DockView.backgroundColor, Kirigami.Theme.backgroundColor)
-        : BadgeTextColor.composite(Qt.alpha(Kirigami.Theme.backgroundColor, DockSettings.backgroundOpacity),
-                                   Kirigami.Theme.backgroundColor)
+        ? DockView.backgroundColor
+        : Qt.alpha(Kirigami.Theme.backgroundColor, DockSettings.backgroundOpacity)
     readonly property color foregroundColor: BadgeTextColor.choose(surfaceColor, Kirigami.Theme.textColor)
     readonly property color outlineColor: Qt.alpha(foregroundColor, 0.27)
     readonly property color hoverSurfaceColor: BadgeTextColor.composite(

@@ -73,6 +73,26 @@ QQC2.Popup {
     }
     readonly property int resizeMinimumWidth: 360
     readonly property int resizeMinimumHeight: 320
+    readonly property bool dockAtBottom: dockEdge === 1
+    readonly property bool dockAtTop: dockEdge === 0
+    readonly property bool dockAtRight: dockEdge === 3
+    // The handle sits on the popup corner away from the dock. The dock-side
+    // edge stays fixed, so growing the popup never pushes it under the dock.
+    // Bottom-dock popups use the top-left corner: the top-right corner is
+    // occupied by the launcher close button. The other edges keep the handle
+    // away from the close button as well.
+    readonly property bool resizeHandleOnRight: !dockAtRight && !dockAtBottom
+    readonly property bool resizeHandleOnBottom: !dockAtBottom
+    readonly property bool resizeHandleOnLeft: !resizeHandleOnRight
+    property real rootScreenX: 0
+    property real rootScreenY: 0
+    property bool resizeActive: false
+    property real resizeStartWidth: 0
+    property real resizeStartHeight: 0
+    property real resizeStartScreenX: 0
+    property real resizeStartScreenY: 0
+    property real resizeStartPointerX: 0
+    property real resizeStartPointerY: 0
 
     parent: dockRoot
     popupType: QQC2.Popup.Window
@@ -168,6 +188,81 @@ QQC2.Popup {
             Math.min(Math.round(requestedW), maxWidth))
         requestedHeight = Math.max(Math.min(resizeMinimumHeight, maxHeight),
             Math.min(Math.round(requestedH), maxHeight))
+    }
+
+    function applyPopupScreenPosition() {
+        x = screenX - rootScreenX
+        y = screenY - rootScreenY
+    }
+
+    // Capture one stable reference frame for the whole gesture. The pointer
+    // scene position is converted to logical screen space once, and every later
+    // sample is converted with the current popup origin. Repositioning the
+    // popup therefore cannot feed its own movement back into the pointer delta.
+    function beginResize(pointerScene) {
+        resizeActive = true
+        resizeStartWidth = requestedWidth
+        resizeStartHeight = requestedHeight
+        resizeStartScreenX = screenX
+        resizeStartScreenY = screenY
+        resizeStartPointerX = screenX + pointerScene.x
+        resizeStartPointerY = screenY + pointerScene.y
+    }
+
+    function updateResize(pointerScene) {
+        if (!resizeActive)
+            return
+        const pointerX = screenX + pointerScene.x
+        const pointerY = screenY + pointerScene.y
+        const dx = pointerX - resizeStartPointerX
+        const dy = pointerY - resizeStartPointerY
+        let width = resizeStartWidth
+        let height = resizeStartHeight
+        if (dockAtBottom) {
+            width -= dx
+            height -= dy
+        } else if (dockAtRight) {
+            width -= dx
+            height += dy
+        } else {
+            width += dx
+            height += dy
+        }
+
+        const available = effectiveAvailableGeometry
+        const inset = Kirigami.Units.largeSpacing
+        const maxWidth = Math.max(1, available.width - inset * 2)
+        const maxHeight = Math.max(1, available.height - inset * 2)
+        const minWidth = Math.min(resizeMinimumWidth, maxWidth)
+        const minHeight = Math.min(resizeMinimumHeight, maxHeight)
+        width = Math.max(minWidth, Math.min(Math.round(width), maxWidth))
+        height = Math.max(minHeight, Math.min(Math.round(height), maxHeight))
+
+        let nextX = resizeStartScreenX
+        let nextY = resizeStartScreenY
+        if (dockAtBottom) {
+            nextX = resizeStartScreenX + resizeStartWidth - width
+            nextY = resizeStartScreenY + resizeStartHeight - height
+        } else if (dockAtRight) {
+            nextX = resizeStartScreenX + resizeStartWidth - width
+        }
+        const right = available.x + available.width
+        const bottom = available.y + available.height
+        nextX = Math.max(available.x + inset, Math.min(right - width - inset, nextX))
+        nextY = Math.max(available.y + inset, Math.min(bottom - height - inset, nextY))
+
+        requestedWidth = width
+        requestedHeight = height
+        screenX = nextX
+        screenY = nextY
+        applyPopupScreenPosition()
+    }
+
+    function endResize() {
+        if (!resizeActive)
+            return
+        resizeActive = false
+        saveCurrentSize()
     }
 
     function saveCurrentSize() {
@@ -385,8 +480,9 @@ QQC2.Popup {
             Math.min(rightEdge - requestedWidth - inset, screenX))
         screenY = Math.max(available.y + inset,
             Math.min(bottomEdge - requestedHeight - inset, screenY))
-        x = screenX - rootX
-        y = screenY - rootY
+        rootScreenX = rootX
+        rootScreenY = rootY
+        applyPopupScreenPosition()
     }
 
     onOpened: {
@@ -452,10 +548,10 @@ QQC2.Popup {
         Item {
             id: resizeHandle
             objectName: "applicationLauncherResizeHandle"
-            anchors.right: parent.right
-            anchors.bottom: parent.bottom
-            anchors.rightMargin: -popup.rightPadding
-            anchors.bottomMargin: -popup.bottomPadding
+            // Keep the whole hit area inside contentItem: the popup window's
+            // input region follows the content bounds.
+            x: popup.resizeHandleOnRight ? parent.width - width : 0
+            y: popup.resizeHandleOnBottom ? parent.height - height : 0
             width: 24
             height: 24
             z: 100
@@ -467,38 +563,42 @@ QQC2.Popup {
                 width: Kirigami.Units.iconSizes.small
                 height: width
                 source: "transform-scale"
-                color: popup.secondaryForeground
-                opacity: 0.65
+                color: popup.foreground
+                opacity: 0.9
                 Accessible.ignored: true
             }
 
             HoverHandler {
-                cursorShape: Qt.SizeFDiagCursor
+                id: resizeHover
+                cursorShape: popup.resizeHandleOnRight === popup.resizeHandleOnBottom
+                    ? Qt.SizeFDiagCursor : Qt.SizeBDiagCursor
+            }
+
+            Rectangle {
+                anchors.fill: parent
+                radius: width / 2
+                color: popup.alternateSurface
+                border.width: 1
+                border.color: popup.borderColor
+                opacity: resizeHover.hovered || resizeDrag.active ? 1 : 0.65
+                Behavior on opacity {
+                    NumberAnimation { duration: Kirigami.Units.shortDuration }
+                }
             }
 
             DragHandler {
                 id: resizeDrag
                 target: null
                 grabPermissions: PointerHandler.CanTakeOverFromAnything
-                property real startWidth: 0
-                property real startHeight: 0
-                property point startScene
-
                 onActiveChanged: {
-                    if (active) {
-                        startWidth = popup.requestedWidth
-                        startHeight = popup.requestedHeight
-                        startScene = centroid.scenePosition
-                    } else {
-                        popup.saveCurrentSize()
-                    }
+                    if (active)
+                        popup.beginResize(centroid.scenePosition)
+                    else
+                        popup.endResize()
                 }
                 onCentroidChanged: {
-                    if (!active || !startScene)
-                        return
-                    const point = centroid.scenePosition
-                    popup.applyResize(startWidth + point.x - startScene.x,
-                                      startHeight + point.y - startScene.y)
+                    if (active)
+                        popup.updateResize(centroid.scenePosition)
                 }
             }
         }

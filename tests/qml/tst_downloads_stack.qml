@@ -668,6 +668,27 @@ Item {
             anchor.destroy()
         }
 
+        function test_popupSurfacePreservesDockAlpha() {
+            const previousColor = DockView.backgroundColor
+            DockView.backgroundColor = Qt.rgba(0.24, 0.28, 0.32, 0.7)
+            const anchor = makeAnchor(1)
+            const component = Qt.createComponent("../../src/qml/DownloadsStackPopup.qml")
+            compare(component.status, Component.Ready, component.errorString())
+            const popup = createTemporaryObject(component, stage, {
+                dockRoot: stage,
+                anchorItem: anchor,
+                verticalDock: false,
+                dockEdge: 1
+            })
+            verify(popup)
+            compare(Math.round(popup.surfaceColor.a * 100), 70,
+                "the popup must keep the dock surface alpha instead of compositing it away")
+            compare(Math.round(popup.surfaceColor.r * 255), Math.round(0.24 * 255))
+            popup.destroy()
+            anchor.destroy()
+            DockView.backgroundColor = previousColor
+        }
+
         function test_popupClassicLabelPositionAndFallback() {
             addItems(1, "label")
             const anchor = makeAnchor(2)

@@ -68,6 +68,15 @@ Item {
             compare(DockSettings.applicationLauncherHierarchicalHeight, 600)
         }
 
+        function test_style_labels_match_the_internal_style_ids() {
+            const page = createTemporaryObject(pageComponent, stage)
+            verify(page)
+            compare(page.styleIds, ["launchpad", "start", "hierarchical"])
+            compare(page.styleLabel(0), "macOS Launchpad")
+            compare(page.styleLabel(1), "Windows Start")
+            compare(page.styleLabel(2), "KDE Hierarchical")
+        }
+
         function test_all_styles_are_selectable_and_apply_immediately() {
             const page = createTemporaryObject(pageComponent, stage)
             verify(page)
