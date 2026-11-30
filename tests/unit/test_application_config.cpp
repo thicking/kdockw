@@ -279,3 +279,19 @@ TEST_CASE("Application Launcher window settings persist with safe defaults", "[s
     CHECK(restarted.applicationLauncherLaunchpadWidth() == 420);
     CHECK(restarted.applicationLauncherLaunchpadHeight() == 380);
 }
+
+TEST_CASE("Application Launcher opacity below the supported minimum is clamped", "[settings][launcher]")
+{
+    QTemporaryDir directory;
+    REQUIRE(directory.isValid());
+    const QString configPath = directory.filePath(QStringLiteral("kdockwrc"));
+    const auto config = KSharedConfig::openConfig(configPath, KConfig::SimpleConfig);
+    config->group(QStringLiteral("ApplicationLauncher")).writeEntry(
+        QStringLiteral("ApplicationLauncherBackgroundOpacity"), 0.0);
+    config->sync();
+
+    KDockWSettings settings;
+    settings.setSharedConfig(KSharedConfig::openConfig(configPath, KConfig::SimpleConfig));
+    settings.load();
+    CHECK(settings.applicationLauncherBackgroundOpacity() == 0.55);
+}
