@@ -19,6 +19,7 @@ carried forward from the Krema-based development period.
 - Added an honest, visible download indicator: temporary browser files show a progress ring and percentage badge on the dock icon, and a percentage appears only when a known browser reports aggregate progress. Discover updates and ordinary file copies are never counted as downloads. A short bounce marks a reliably detected completion and does not repeat for the same file.
 - Added a compact circular close button option to the Application Launcher. The existing labelled button remains the default.
 - Added mouse resizing to the Application Launcher with per-style remembered width and height, plus a reset action for the current style.
+- Made mouse resizing in the Application Launcher predictable from every dock edge: the handle now follows the pointer, the dock-side edge stays fixed, and the handle is easier to see and grab.
 - Added an Application Launcher background opacity setting and an option to hide the Launchpad “Page X of Y” text while keeping the page dots.
 - Added a Trash widget. It shows a full or empty trash can, moves files dropped on it to the trash, opens the trash on click, and offers Empty Trash with confirmation in its right-click menu.
 
@@ -38,6 +39,7 @@ carried forward from the Krema-based development period.
 - Kept the vertical dock's top and bottom spacing symmetrical after automatic sizing and prevented the last icon from being clipped when the available screen area is shorter than the full display.
 - The Application Launcher now stays inside the available screen work area, including space reserved by panels and the dock.
 - Applications whose desktop shortcuts use an absolute `Icon=` path now show their icons in the Application Launcher.
+- Fixed the Downloads Stack background becoming opaque when the dock surface was translucent. App Launcher and Downloads Stack now keep the actual surface alpha, so the desktop remains visible through them.
 - Downloads Stack folder icons now follow the active system icon theme, and the Folder and Custom icon styles match the size of other dock icons on every dock edge, with automatic sizing, and during magnification.
 - Fixed the Trash widget not magnifying with other icons. It now uses the same effective icon size, automatic sizing and horizontal or vertical dock geometry as an application icon.
 - Loading a saved configuration with more than one Trash widget now keeps the first one and ignores duplicate hand-edited entries.
