@@ -273,6 +273,11 @@ ColumnLayout {
 
     RowLayout {
         Layout.fillWidth: true
+        Item {
+            visible: launcherPopup.resizeHandleOnLeft
+            Layout.preferredWidth: 24
+            Layout.preferredHeight: 1
+        }
         ApplicationLauncherToolButton {
             objectName: "launchpadBackButton"
             text: i18n("Back")
@@ -288,11 +293,6 @@ ColumnLayout {
                 radius: Kirigami.Units.smallSpacing
             }
             onClicked: page.goBack()
-        }
-        Item {
-            visible: launcherPopup.resizeHandleOnLeft
-            Layout.preferredWidth: 24
-            Layout.preferredHeight: 1
         }
         QQC2.TextField {
             id: searchField

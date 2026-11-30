@@ -82,6 +82,11 @@ ColumnLayout {
 
     RowLayout {
         Layout.fillWidth: true
+        Item {
+            visible: launcherPopup.resizeHandleOnLeft
+            Layout.preferredWidth: 24
+            Layout.preferredHeight: 1
+        }
         ApplicationLauncherToolButton {
             objectName: "hierarchicalBackButton"
             text: i18n("Back")
@@ -107,11 +112,6 @@ ColumnLayout {
             elide: Text.ElideMiddle
             font.bold: true
             color: launcherPopup.foreground
-        }
-        Item {
-            visible: launcherPopup.resizeHandleOnLeft
-            Layout.preferredWidth: 24
-            Layout.preferredHeight: 1
         }
         QQC2.TextField {
             id: searchField
