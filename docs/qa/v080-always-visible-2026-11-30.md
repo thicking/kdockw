@@ -197,7 +197,10 @@ Do not publish a GitHub comment without owner approval.
   GNU Build ID `d8cb8cf065ee6a01813535c43482efd22fa3856f`,
   SHA-256
   `a77e40ffd4b4937d8a2dd155733ad66a541639998cf1763cb27a74956504aeda`.
-- Existing Production/Diagnostic test baselines remain 311/311 and 318/318.
+- Full Production CTest re-run on the integrated app code: **311/311**
+  (`.agent-work/logs/trash-hardening/ctest-prod-always-visible-audit.log`).
+- Full Diagnostic CTest re-run: **318/318**
+  (`.agent-work/logs/trash-hardening/ctest-diag-always-visible-audit.log`).
 - Local nested KWin: **6.6.6** only. Plasma 6.3 and 6.7 runtime behavior:
   **NOT VERIFIED**.
 - The owner is temporarily unavailable for physical acceptance; no manual
