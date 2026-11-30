@@ -83,7 +83,7 @@ QQC2.Popup {
     // away from the close button as well.
     readonly property bool resizeHandleOnRight: !dockAtRight && !dockAtBottom
     readonly property bool resizeHandleOnBottom: !dockAtBottom
-    readonly property bool resizeHandleOnLeft: !resizeHandleOnRight
+    readonly property bool resizeHandleAtTopLeft: !resizeHandleOnRight && !resizeHandleOnBottom
     property real rootScreenX: 0
     property real rootScreenY: 0
     property bool resizeActive: false

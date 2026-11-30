@@ -83,7 +83,7 @@ ColumnLayout {
     RowLayout {
         Layout.fillWidth: true
         Item {
-            visible: launcherPopup.resizeHandleOnLeft
+            visible: launcherPopup.resizeHandleAtTopLeft
             Layout.preferredWidth: 24
             Layout.preferredHeight: 1
         }

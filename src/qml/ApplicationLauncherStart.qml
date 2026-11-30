@@ -168,7 +168,7 @@ ColumnLayout {
         Layout.fillWidth: true
         spacing: Kirigami.Units.smallSpacing
         Item {
-            visible: launcherPopup.resizeHandleOnLeft
+            visible: launcherPopup.resizeHandleAtTopLeft
             Layout.preferredWidth: 24
             Layout.preferredHeight: 1
         }
