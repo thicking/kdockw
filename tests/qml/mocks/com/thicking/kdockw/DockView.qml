@@ -45,6 +45,8 @@ QtObject {
     property bool launcherTimingEnabled: false
     property int monotonicTimeMs: 0
     property string launcherDiagnosticPage: ""
+    property var lastPanelInheritMask: null
+    function setPanelInheritMask(mask) { lastPanelInheritMask = mask }
     function monotonicNowMs() { return ++monotonicTimeMs }
     function traceMediaHover(event, details) {
         if (mediaHoverDebugEnabled)
