@@ -121,7 +121,9 @@ warning, beta notification and pre-release status.
 ## Automated verification
 
 - Production CTest: **317/317** (baseline 311; +6 new test cases)
-- Diagnostic CTest: **324/324** (baseline 318; +6)
+- Diagnostic CTest: **324/324** (baseline 318; +6). The first full diagnostic
+  run had one unrelated `kdockw_hittest_tests` pointer-timing failure; the
+  isolated retry and the final full run passed.
 - Existing Update Checker scheduling, rate-limit, ETag, timeout, notification
   and manual-check tests remain green.
 - New tests cover:
