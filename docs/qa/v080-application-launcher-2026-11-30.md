@@ -165,8 +165,8 @@ Every new entry is connected to `Application::connectSettingsAutoSave()`.
 ## Live candidate
 
 - Version: `0.8.0-dev`
-- Source HEAD: `479a44a` (production code; documentation commits follow)
-- GNU Build ID: `247f00c9a15452891a79c10c43a07f574450c36e` (build tree and
+- Source HEAD: `a6ce51a` (production code; documentation commits follow)
+- GNU Build ID: `4d2e3900bcf1e7793047a3eb93e3564678f28003` (build tree and
   staged ELF match)
 - Profile: `application-launcher-review`
 - Profile config SHA-256:
@@ -228,8 +228,8 @@ Every new entry is connected to `Application::connectSettingsAutoSave()`.
 ## Evidence
 
 - Automated logs: worktree
-  `.agent-work/logs/trash-hardening/ctest-prod-al-final2.log` and
-  `.agent-work/logs/trash-hardening/ctest-diag-al-final2.log`; targeted
+  `.agent-work/logs/trash-hardening/ctest-prod-al-final3.log` and
+  `.agent-work/logs/trash-hardening/ctest-diag-al-final3.log`; targeted
   logs `targeted-al-fixes.log` and `targeted-al-fixes-diag.log`.
 - Candidate profile:
   `diagnostics/v080-dev/profiles/application-launcher-review/kdockwrc`.
