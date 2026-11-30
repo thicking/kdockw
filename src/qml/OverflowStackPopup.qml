@@ -46,17 +46,17 @@ QQC2.Popup {
         DockView.effectiveIconSize * Math.max(0, DockSettings.maxZoomFactor - 1)
     readonly property real previewDockClearance: configuredDockGap + springOverflow
     readonly property color surfaceColor: DockView.backgroundColor.a > 0
-        ? BadgeTextColor.composite(DockView.backgroundColor, Kirigami.Theme.backgroundColor)
-        : BadgeTextColor.composite(Qt.alpha(Kirigami.Theme.backgroundColor,
-                                               DockSettings.backgroundOpacity),
-                                   Kirigami.Theme.backgroundColor)
+        ? DockView.backgroundColor
+        : Qt.alpha(Kirigami.Theme.backgroundColor, DockSettings.backgroundOpacity)
+    readonly property color opaqueSurfaceColor: Qt.rgba(surfaceColor.r, surfaceColor.g,
+                                                          surfaceColor.b, 1.0)
     readonly property color foregroundColor: BadgeTextColor.choose(
-        surfaceColor, Kirigami.Theme.textColor)
+        opaqueSurfaceColor, Kirigami.Theme.textColor)
     readonly property color outlineColor: Qt.alpha(foregroundColor, 0.27)
     readonly property color gridHoverSurfaceColor: BadgeTextColor.composite(
-        Qt.alpha(Kirigami.Theme.highlightColor, 0.08), surfaceColor)
+        Qt.alpha(Kirigami.Theme.highlightColor, 0.08), opaqueSurfaceColor)
     readonly property color gridSelectionSurfaceColor: BadgeTextColor.composite(
-        Qt.alpha(Kirigami.Theme.highlightColor, 0.16), surfaceColor)
+        Qt.alpha(Kirigami.Theme.highlightColor, 0.16), opaqueSurfaceColor)
     readonly property color gridHoverForegroundColor: BadgeTextColor.choose(
         gridHoverSurfaceColor, Kirigami.Theme.textColor)
     readonly property color gridSelectionForegroundColor: BadgeTextColor.choose(

@@ -8,6 +8,7 @@
 #include "models/folderstackmodel.h"
 #include "models/mediaartworkitem.h"
 #include "utils/springzoomcontroller.h"
+#include "utils/launcherresizecontroller.h"
 
 #include <QDir>
 #include <QtQml>
@@ -19,6 +20,7 @@ inline void registerDockQmlTypes()
 {
     qmlRegisterType<kdockw::ClippedPipeWireSourceItem>("com.thicking.kdockw", 1, 0, "ClippedPipeWireSourceItem");
     qmlRegisterType<kdockw::SpringZoomController>("com.thicking.kdockw", 1, 0, "SpringZoomController");
+    qmlRegisterType<LauncherResizeController>("com.thicking.kdockw", 1, 0, "LauncherResizeController");
     qmlRegisterType<kdockw::FolderStackModel>("com.thicking.kdockw", 1, 0, "FolderStackModel");
     qmlRegisterType<kdockw::MediaArtworkItem>("com.thicking.kdockw", 1, 0, "MediaArtworkItem");
     qmlRegisterSingletonType<kdockw::DownloadsStackModel>(

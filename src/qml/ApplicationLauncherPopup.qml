@@ -40,11 +40,14 @@ QQC2.Popup {
     readonly property var favoritesSource: favoritesLoader.item
     readonly property var favoritesSourceLoader: favoritesLoader
     readonly property var favoriteIds: favoritesSourceAvailable ? favoritesLoader.item.favoriteIds : []
-    readonly property color surface: DockView.backgroundColor.a > 0
-        ? Qt.rgba(DockView.backgroundColor.r, DockView.backgroundColor.g,
-                  DockView.backgroundColor.b, 1.0)
-        : Qt.rgba(dockRoot.Kirigami.Theme.backgroundColor.r, dockRoot.Kirigami.Theme.backgroundColor.g,
-                  dockRoot.Kirigami.Theme.backgroundColor.b, 1.0)
+    // One appearance source for every own popup: the dock surface carries the
+    // selected background style, effective color and opacity. Keep an opaque
+    // copy for theme/contrast calculations so content never inherits the
+    // surface alpha.
+    readonly property color dockSurface: DockView.backgroundColor.a > 0
+        ? DockView.backgroundColor
+        : Qt.alpha(dockRoot.Kirigami.Theme.backgroundColor, DockSettings.backgroundOpacity)
+    readonly property color surface: Qt.rgba(dockSurface.r, dockSurface.g, dockSurface.b, 1.0)
     readonly property color foreground: BadgeTextColor.choose(surface, dockRoot.Kirigami.Theme.textColor)
     readonly property color secondaryForeground: BadgeTextColor.secondary(
         surface, dockRoot.Kirigami.Theme.disabledTextColor)
@@ -77,6 +80,8 @@ QQC2.Popup {
     property real resizeStartWidth: 0
     property real resizeStartHeight: 0
     property point resizeStartScene
+    property real surfaceOriginX: 0
+    property real surfaceOriginY: 0
 
     parent: dockRoot
     popupType: QQC2.Popup.Window
@@ -225,19 +230,40 @@ QQC2.Popup {
         saveCurrentSize()
     }
 
-    function saveCurrentSize() {
-        const w = Math.round(requestedWidth)
-        const h = Math.round(requestedHeight)
-        if (launcherState.style === "start") {
+    function applyResizeGeometry(rect) {
+        const w = Math.max(1, Math.round(rect.width))
+        const h = Math.max(1, Math.round(rect.height))
+        requestedWidth = w
+        requestedHeight = h
+        screenX = rect.x
+        screenY = rect.y
+        x = screenX - surfaceOriginX
+        y = screenY - surfaceOriginY
+        if (DockView.launcherTimingEnabled)
+            console.info("[KDOCKW_LAUNCHER_GEOMETRY]", JSON.stringify({
+                screenX: screenX, screenY: screenY,
+                originX: surfaceOriginX, originY: surfaceOriginY,
+                x: x, y: y, width: requestedWidth, height: requestedHeight
+            }))
+    }
+
+    function saveSizeForStyle(style, width, height) {
+        const w = Math.round(width)
+        const h = Math.round(height)
+        if (style === "start") {
             DockSettings.applicationLauncherStartWidth = w
             DockSettings.applicationLauncherStartHeight = h
-        } else if (launcherState.style === "hierarchical") {
+        } else if (style === "hierarchical") {
             DockSettings.applicationLauncherHierarchicalWidth = w
             DockSettings.applicationLauncherHierarchicalHeight = h
         } else {
             DockSettings.applicationLauncherLaunchpadWidth = w
             DockSettings.applicationLauncherLaunchpadHeight = h
         }
+    }
+
+    function saveCurrentSize() {
+        saveSizeForStyle(launcherState.style, requestedWidth, requestedHeight)
     }
 
     function configureDiagnosticRoute() {
@@ -440,8 +466,10 @@ QQC2.Popup {
             Math.min(rightEdge - requestedWidth - inset, screenX))
         screenY = Math.max(available.y + inset,
             Math.min(bottomEdge - requestedHeight - inset, screenY))
-        x = screenX - rootX
-        y = screenY - rootY
+        surfaceOriginX = rootX
+        surfaceOriginY = rootY
+        x = screenX - surfaceOriginX
+        y = screenY - surfaceOriginY
     }
 
     function traceOpacity(phase) {
@@ -449,7 +477,7 @@ QQC2.Popup {
             return
         console.info("[KDOCKW_LAUNCHER_OPACITY]", JSON.stringify({
             phase: phase,
-            setting: DockSettings.applicationLauncherBackgroundOpacity,
+            setting: DockSettings.backgroundOpacity,
             backgroundAlpha: popupBackground.color.a,
             contentOpacity: contentItem ? contentItem.opacity : -1,
             popupWidth: width,
@@ -468,6 +496,8 @@ QQC2.Popup {
             diagnosticTraceTimer.start()
     }
     onClosed: {
+        if (resizeController)
+            resizeController.cancel()
         contentLoader.active = false
         openRequestTimestampMs = 0
     }
@@ -499,8 +529,7 @@ QQC2.Popup {
     background: Rectangle {
         id: popupBackground
         radius: DockSettings.cornerRadius
-        color: Qt.rgba(popup.surface.r, popup.surface.g, popup.surface.b,
-                       DockSettings.applicationLauncherBackgroundOpacity)
+        color: popup.dockSurface
         border.width: 1
         border.color: popup.borderColor
         onColorChanged: popup.traceOpacity("background-color")
@@ -554,38 +583,40 @@ QQC2.Popup {
                 color: popup.alternateSurface
                 border.width: 1
                 border.color: popup.borderColor
-                opacity: resizeHover.hovered || resizeDrag.active ? 1 : 0.65
+                opacity: resizeHover.hovered || popup.resizeActive ? 1 : 0.65
                 Behavior on opacity {
                     NumberAnimation { duration: Kirigami.Units.shortDuration }
                 }
             }
-
-            DragHandler {
-                id: resizeDrag
-                objectName: "applicationLauncherResizeDrag"
-                target: null
-                grabPermissions: PointerHandler.CanTakeOverFromAnything
-                onActiveChanged: {
-                    if (active)
-                        popup.beginResize(centroid.scenePosition)
-                    else
-                        popup.endResize()
-                }
-                onCentroidChanged: {
-                    if (active)
-                        popup.updateResize(centroid.scenePosition)
-                }
-                onGrabChanged: function(transition, point) {
-                    if (!DockView.launcherTimingEnabled)
-                        return
-                    console.info("[KDOCKW_LAUNCHER_RESIZE]", JSON.stringify({
-                        phase: "grab", transition: transition, active: active,
-                        pointerScene: point.scenePosition,
-                        requested: { width: popup.requestedWidth, height: popup.requestedHeight }
-                    }))
-                }
-            }
         }
+    }
+
+    LauncherResizeController {
+        id: resizeController
+        objectName: "applicationLauncherResizeController"
+        handle: resizeHandle
+        minimumWidth: popup.resizeMinimumWidth
+        minimumHeight: popup.resizeMinimumHeight
+        edgeInset: Kirigami.Units.largeSpacing
+        availableGeometry: popup.effectiveAvailableGeometry
+        surfaceOriginX: popup.surfaceOriginX
+        surfaceOriginY: popup.surfaceOriginY
+        style: popup.launcherState.style
+        traceEnabled: DockView.launcherTimingEnabled
+        onGeometryRequested: function(rect) { popup.applyResizeGeometry(rect) }
+        onGestureFinished: function(style, width, height) {
+            popup.saveSizeForStyle(style, width, height)
+        }
+        onTrace: function(phase, data) {
+            console.info("[KDOCKW_LAUNCHER_RESIZE]", JSON.stringify({
+                phase: phase, data: data
+            }))
+        }
+    }
+
+    Connections {
+        target: resizeController
+        function onActiveChanged() { popup.resizeActive = resizeController.active }
     }
 
     Component {
@@ -652,6 +683,7 @@ QQC2.Popup {
         target: popup.launcherState
         function onStyleChanged() {
             if (popup.visible) {
+                resizeController.cancel()
                 const preferred = popup.preferredSize(popup.launcherState.style)
                 popup.requestedWidth = preferred.width
                 popup.requestedHeight = preferred.height

@@ -61,6 +61,32 @@ Item {
             tryCompare(popup, "visible", false)
         }
 
+        function test_popupSurfacePreservesDockAlpha() {
+            const previous = DockView.backgroundColor
+            DockView.backgroundColor = Qt.rgba(0.24, 0.28, 0.32, 0.7)
+            const model = Qt.createQmlObject(
+                'import QtQuick; ListModel { ListElement { taskIndex: 3; entryType: "task"; display: "Hidden A"; iconName: "a"; iconUrl: ""; widgetKind: ""; appId: "a"; launcherUrl: ""; isWindow: true; isGroupParent: false; childCount: 1; isActive: false; isMinimized: false } }',
+                stage, "overflowAlphaModel")
+            const anchor = Qt.createQmlObject(
+                'import QtQuick; Rectangle { x: 340; y: 180; width: 40; height: 40 }',
+                stage, "overflowAlphaAnchor")
+            const component = Qt.createComponent("../../src/qml/OverflowStackPopup.qml")
+            compare(component.status, Component.Ready, component.errorString())
+            const popup = createTemporaryObject(component, stage, {
+                dockRoot: stage,
+                anchorItem: anchor,
+                overflowModel: model
+            })
+            verify(popup)
+            compare(Math.round(popup.surfaceColor.a * 100), 70,
+                "the overflow popup must keep the dock surface alpha")
+            compare(popup.foregroundColor.a, 1.0,
+                "overflow content must stay opaque")
+            popup.destroy()
+            anchor.destroy()
+            DockView.backgroundColor = previous
+        }
+
         function test_popupUpdatesWhileOpen() {
             const model = Qt.createQmlObject(
                 'import QtQuick; ListModel {' +

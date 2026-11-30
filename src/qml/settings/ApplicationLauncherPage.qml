@@ -84,18 +84,6 @@ SettingsPage {
             checked: DockSettings.applicationLauncherShowPageCounter
             onToggled: DockSettings.applicationLauncherShowPageCounter = checked
         }
-        FormCard.FormDelegateSeparator {}
-        SliderDelegate {
-            objectName: "applicationLauncherBackgroundOpacity"
-            text: i18n("Launcher background opacity")
-            description: i18n("Separate from the dock panel background. Text and icons stay opaque; 55% is the minimum.")
-            from: 55
-            to: 100
-            stepSize: 5
-            value: Math.round(DockSettings.applicationLauncherBackgroundOpacity * 100)
-            valueText: i18nc("@label percentage", "%1%", value)
-            onMoved: value => DockSettings.applicationLauncherBackgroundOpacity = value / 100
-        }
         FormCard.FormTextDelegate {
             text: i18n("Launcher size")
             description: i18n("Drag the bottom-right corner of the launcher to resize it. The size is saved separately for each style.")

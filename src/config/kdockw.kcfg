@@ -640,12 +640,6 @@
       <label>Show the Launchpad page counter</label>
       <default>true</default>
     </entry>
-    <entry name="ApplicationLauncherBackgroundOpacity" type="Double">
-      <label>Application Launcher background opacity</label>
-      <default>1.0</default>
-      <min>0.55</min>
-      <max>1.0</max>
-    </entry>
     <entry name="ApplicationLauncherLaunchpadWidth" type="Int">
       <label>Launchpad width</label>
       <default>900</default>

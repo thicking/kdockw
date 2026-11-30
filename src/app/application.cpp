@@ -22,6 +22,7 @@
 #include "shell/dockvisibilitycontroller.h"
 #include "shell/multidockmanager.h"
 #include "utils/springzoomcontroller.h"
+#include "utils/launcherresizecontroller.h"
 #include "shell/outputordermonitor.h"
 
 #include <KAboutData>
@@ -241,7 +242,6 @@ void Application::connectSettingsAutoSave(KDockWSettings *settings, QObject *con
     connect(settings, &KDockWSettings::ApplicationLauncherStyleChanged, context, saveSettings);
     connect(settings, &KDockWSettings::ApplicationLauncherCompactCloseButtonChanged, context, saveSettings);
     connect(settings, &KDockWSettings::ApplicationLauncherShowPageCounterChanged, context, saveSettings);
-    connect(settings, &KDockWSettings::ApplicationLauncherBackgroundOpacityChanged, context, saveSettings);
     connect(settings, &KDockWSettings::ApplicationLauncherLaunchpadWidthChanged, context, saveSettings);
     connect(settings, &KDockWSettings::ApplicationLauncherLaunchpadHeightChanged, context, saveSettings);
     connect(settings, &KDockWSettings::ApplicationLauncherStartWidthChanged, context, saveSettings);
@@ -477,6 +477,7 @@ int Application::run(const KAboutData &aboutData)
     });
     qmlRegisterType<ClippedPipeWireSourceItem>("com.thicking.kdockw", 1, 0, "ClippedPipeWireSourceItem");
     qmlRegisterType<SpringZoomController>("com.thicking.kdockw", 1, 0, "SpringZoomController");
+    qmlRegisterType<LauncherResizeController>("com.thicking.kdockw", 1, 0, "LauncherResizeController");
     qmlRegisterType<FolderStackModel>("com.thicking.kdockw", 1, 0, "FolderStackModel");
     qmlRegisterType<PlasmaFavoritesReader>("com.thicking.kdockw", 1, 0, "PlasmaFavoritesReader");
     qmlRegisterType<MediaArtworkItem>("com.thicking.kdockw", 1, 0, "MediaArtworkItem");

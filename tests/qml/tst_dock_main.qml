@@ -966,19 +966,15 @@ Item {
                    "popup window must remain inside the selected output height")
             verify(stack.popupGridHeight > 0, "GridView must receive the popup's remaining layout height")
             const expectedSurface = DockView.backgroundColor.a > 0
-                ? BadgeTextColor.composite(DockView.backgroundColor, Kirigami.Theme.backgroundColor)
-                : BadgeTextColor.composite(Qt.alpha(Kirigami.Theme.backgroundColor,
-                                                      DockSettings.backgroundOpacity),
-                                            Kirigami.Theme.backgroundColor)
+                ? DockView.backgroundColor
+                : Qt.alpha(Kirigami.Theme.backgroundColor, DockSettings.backgroundOpacity)
             compare(stack.popupCardColor, expectedSurface,
-                    "Folder Stack must use the same resolved surface color as Window Preview")
+                    "Folder Stack must use the same resolved surface color and alpha as Window Preview")
             const customSurface = DockView.backgroundColor
             DockView.backgroundColor = "transparent"
             compare(stack.popupCardColor,
-                    BadgeTextColor.composite(Qt.alpha(Kirigami.Theme.backgroundColor,
-                                                        DockSettings.backgroundOpacity),
-                                              Kirigami.Theme.backgroundColor),
-                    "a transparent dock must use the current theme background")
+                    Qt.alpha(Kirigami.Theme.backgroundColor, DockSettings.backgroundOpacity),
+                    "a transparent dock must use the current theme background and opacity")
             DockView.backgroundColor = customSurface
             compare(stack.popupCardPadding, DockSettings.previewCardPadding,
                     "Folder Stack must use the Window Preview card padding setting")
@@ -1313,10 +1309,12 @@ Item {
                     Math.ceil(stack.iconSize * stack.maxZoomFactor * Screen.devicePixelRatio))
             compare(stack.folderIconSourceSize.height,
                     Math.ceil(stack.iconSize * stack.maxZoomFactor * Screen.devicePixelRatio))
-            compare(stack.popupCardColor.a, 1,
-                    "the folder popup surface is opaque so text contrast is independent of the window behind it")
+            compare(stack.popupCardColor.a, DockView.backgroundColor.a,
+                    "the folder popup surface must inherit the dock surface alpha")
+            const opaqueCard = Qt.rgba(stack.popupCardColor.r, stack.popupCardColor.g,
+                                       stack.popupCardColor.b, 1.0)
             verify(BadgeTextColor.contrastRatio(stack.popupControl.foregroundColor,
-                                                stack.popupCardColor) >= 4.5)
+                                                opaqueCard) >= 4.5)
         }
 
         function test_folderStackUsesDockTooltipAndHidesItForPopup() {

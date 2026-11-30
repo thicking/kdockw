@@ -11,6 +11,7 @@ find_program(KBUILDSYCOCA_EXECUTABLE NAMES kbuildsycoca6 REQUIRED)
 add_executable(kdockw_qml_tests
     main.cpp
     ${CMAKE_SOURCE_DIR}/src/utils/springzoomcontroller.cpp
+    ${CMAKE_SOURCE_DIR}/src/utils/launcherresizecontroller.cpp
     ${CMAKE_SOURCE_DIR}/src/models/applicationlauncherstate.cpp
     ${CMAKE_SOURCE_DIR}/src/models/applicationcatalog.cpp
     # List the generated KConfigXT header explicitly so AUTOMOC also processes

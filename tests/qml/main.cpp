@@ -19,6 +19,7 @@
 #include "models/applicationcatalog.h"
 #include "models/applicationlauncherstate.h"
 #include "utils/springzoomcontroller.h"
+#include "utils/launcherresizecontroller.h"
 
 #include <KLocalizedQmlContext>
 #include <KLocalizedString>
@@ -357,6 +358,8 @@ public Q_SLOTS:
       applicationLauncherStateFixture.initializeCatalog();
     qmlRegisterType<kdockw::SpringZoomController>("com.thicking.kdockw", 1,
                                                   0, "SpringZoomController");
+    qmlRegisterType<LauncherResizeController>("com.thicking.kdockw", 1,
+                                              0, "LauncherResizeController");
   }
 
   void qmlEngineAvailable(QQmlEngine *engine) {

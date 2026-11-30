@@ -308,6 +308,22 @@ Item {
             verify(header && header.visible, "app name header missing")
         }
 
+        function test_popupSurfacePreservesDockAlpha() {
+            const previous = DockView.backgroundColor
+            DockView.backgroundColor = Qt.rgba(0.24, 0.28, 0.32, 0.7)
+            const popupRoot = makePopup()
+            show(0, "Kate")
+            const card = T.findFirst(popupRoot, object => object.objectName === "previewCardPopup")
+            verify(card, "preview card is missing")
+            compare(Math.round(card.surfaceColor.a * 100), 70,
+                "the preview card must keep the dock surface alpha")
+            compare(card.foregroundColor.a, 1.0,
+                "preview content must stay opaque")
+            PreviewController.visible = false
+            popupRoot.destroy()
+            DockView.backgroundColor = previous
+        }
+
         function test_inactiveBordersAdaptLiveAndPreserveActiveAccent() {
             let popup = makePopup()
             show(1, "Konsole")

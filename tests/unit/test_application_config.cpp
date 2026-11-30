@@ -259,13 +259,11 @@ TEST_CASE("Application Launcher window settings persist with safe defaults", "[s
     defaults.load();
     CHECK_FALSE(defaults.applicationLauncherCompactCloseButton());
     CHECK(defaults.applicationLauncherShowPageCounter());
-    CHECK(defaults.applicationLauncherBackgroundOpacity() == 1.0);
     CHECK(defaults.applicationLauncherLaunchpadWidth() == 900);
     CHECK(defaults.applicationLauncherLaunchpadHeight() == 600);
 
     defaults.setApplicationLauncherCompactCloseButton(true);
     defaults.setApplicationLauncherShowPageCounter(false);
-    defaults.setApplicationLauncherBackgroundOpacity(0.6);
     defaults.setApplicationLauncherLaunchpadWidth(420);
     defaults.setApplicationLauncherLaunchpadHeight(380);
     defaults.save();
@@ -275,12 +273,12 @@ TEST_CASE("Application Launcher window settings persist with safe defaults", "[s
     restarted.load();
     CHECK(restarted.applicationLauncherCompactCloseButton());
     CHECK_FALSE(restarted.applicationLauncherShowPageCounter());
-    CHECK(restarted.applicationLauncherBackgroundOpacity() == 0.6);
     CHECK(restarted.applicationLauncherLaunchpadWidth() == 420);
     CHECK(restarted.applicationLauncherLaunchpadHeight() == 380);
 }
 
-TEST_CASE("Application Launcher opacity below the supported minimum is clamped", "[settings][launcher]")
+
+TEST_CASE("A legacy independent Launcher opacity key does not change dock opacity", "[settings][launcher]")
 {
     QTemporaryDir directory;
     REQUIRE(directory.isValid());
@@ -288,10 +286,12 @@ TEST_CASE("Application Launcher opacity below the supported minimum is clamped",
     const auto config = KSharedConfig::openConfig(configPath, KConfig::SimpleConfig);
     config->group(QStringLiteral("ApplicationLauncher")).writeEntry(
         QStringLiteral("ApplicationLauncherBackgroundOpacity"), 0.0);
+    config->group(QStringLiteral("General")).writeEntry(
+        QStringLiteral("BackgroundOpacity"), 0.75);
     config->sync();
 
     KDockWSettings settings;
     settings.setSharedConfig(KSharedConfig::openConfig(configPath, KConfig::SimpleConfig));
     settings.load();
-    CHECK(settings.applicationLauncherBackgroundOpacity() == 0.55);
+    CHECK(settings.backgroundOpacity() == 0.75);
 }

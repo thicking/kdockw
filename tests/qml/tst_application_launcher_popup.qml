@@ -600,6 +600,78 @@ Item {
             DockView.availableGeometry = Qt.rect(0, 0, 0, 0)
         }
 
+        function test_resize_pointer_drag_changes_native_geometry() {
+            // This is the regression that the previous DragHandler test missed:
+            // the popup window loses the handler grab after the first move, so
+            // the size must be asserted before release after several held moves.
+            DockView.availableGeometry = Qt.rect(0, 0, root.width, root.height)
+            resetLauncherSizes()
+            DockModel.applicationLauncherState.style = "launchpad"
+            placeAnchorForEdge(0)
+            popup.openFor(anchor)
+            tryVerify(() => popup.visible)
+            const handle = findChild(popup, "applicationLauncherResizeHandle")
+            verify(handle && handle.visible)
+            const origin = handle.mapToItem(popup.contentItem,
+                handle.width / 2, handle.height / 2)
+            const startWidth = popup.requestedWidth
+            const startHeight = popup.requestedHeight
+
+            mousePress(handle, handle.width / 2, handle.height / 2, Qt.LeftButton)
+            mouseMove(popup.contentItem, origin.x + 24, origin.y + 18, -1, Qt.LeftButton)
+            mouseMove(popup.contentItem, origin.x + 72, origin.y + 54, -1, Qt.LeftButton)
+            tryVerify(() => popup.requestedWidth > startWidth, 1000,
+                "held movement must widen the launcher before release")
+            tryVerify(() => popup.requestedHeight > startHeight, 1000,
+                "held movement must heighten the launcher before release")
+            const peakWidth = popup.requestedWidth
+            const peakHeight = popup.requestedHeight
+            tryVerify(() => popup.width > startWidth, 1000,
+                "the native popup width must change before release")
+            tryVerify(() => popup.height > startHeight, 1000,
+                "the native popup height must change before release")
+
+            mouseMove(popup.contentItem, origin.x + 36, origin.y + 27, -1, Qt.LeftButton)
+            tryVerify(() => popup.requestedWidth < peakWidth, 1000,
+                "reversing the held movement must reduce the width")
+            tryVerify(() => popup.requestedHeight < peakHeight, 1000,
+                "reversing the held movement must reduce the height")
+            mouseRelease(popup.contentItem, origin.x + 36, origin.y + 27, Qt.LeftButton)
+            tryVerify(() => !popup.resizeActive, 1000,
+                "release must finish exactly one gesture")
+            compare(DockSettings.applicationLauncherLaunchpadWidth,
+                Math.round(popup.requestedWidth), "the final size must be saved once")
+            compare(DockSettings.applicationLauncherLaunchpadHeight,
+                Math.round(popup.requestedHeight), "the final size must be saved once")
+            popup.close()
+            tryVerify(() => !popup.visible)
+            resetLauncherSizes()
+            DockView.availableGeometry = Qt.rect(0, 0, 0, 0)
+        }
+
+        function test_resize_grows_at_the_bottom_work_area_edge() {
+            DockView.availableGeometry = Qt.rect(0, 0, root.width, root.height)
+            resetLauncherSizes()
+            DockModel.applicationLauncherState.style = "launchpad"
+            placeAnchorForEdge(1)
+            popup.openFor(anchor)
+            tryVerify(() => popup.visible)
+            const handle = findChild(popup, "applicationLauncherResizeHandle")
+            const origin = handle.mapToItem(popup.contentItem,
+                handle.width / 2, handle.height / 2)
+            const startHeight = popup.requestedHeight
+            mousePress(handle, handle.width / 2, handle.height / 2, Qt.LeftButton)
+            mouseMove(popup.contentItem, origin.x + 20, origin.y + 24, -1, Qt.LeftButton)
+            mouseMove(popup.contentItem, origin.x + 60, origin.y + 120, -1, Qt.LeftButton)
+            tryVerify(() => popup.requestedHeight > startHeight + 40, 1000,
+                "a bottom-dock popup must grow by moving its top edge up")
+            mouseRelease(popup.contentItem, origin.x + 60, origin.y + 120, Qt.LeftButton)
+            popup.close()
+            tryVerify(() => !popup.visible)
+            resetLauncherSizes()
+            DockView.availableGeometry = Qt.rect(0, 0, 0, 0)
+        }
+
         function test_resize_handle_is_bottom_right_in_every_style() {
             DockView.availableGeometry = Qt.rect(0, 0, root.width, root.height)
             resetLauncherSizes()
@@ -614,48 +686,6 @@ Item {
                     "the handle must touch the right edge for " + style)
                 compare(handle.y + handle.height, popup.contentItem.height,
                     "the handle must touch the bottom edge for " + style)
-                popup.close()
-                tryVerify(() => !popup.visible)
-            }
-            resetLauncherSizes()
-            DockView.availableGeometry = Qt.rect(0, 0, 0, 0)
-        }
-
-        function test_resize_handle_receives_a_real_pointer_press() {
-            // Qt Quick Test can press the popup handle and observe handler
-            // activation, but it does not deliver further synthetic moves to
-            // a grabbed popup window. Size deltas are covered separately by
-            // test_resize_gesture_uses_the_bottom_right_handle; the physical
-            // Wayland gesture remains an owner acceptance step.
-            DockView.availableGeometry = Qt.rect(0, 0, root.width, root.height)
-            resetLauncherSizes()
-            DockModel.applicationLauncherState.style = "launchpad"
-            for (let edge = 0; edge < 4; ++edge) {
-                placeAnchorForEdge(edge)
-                popup.openFor(anchor)
-                tryVerify(() => popup.visible)
-                const handle = findChild(popup, "applicationLauncherResizeHandle")
-                verify(handle && handle.visible, "resize handle is missing on edge " + edge)
-                const drag = findChild(popup, "applicationLauncherResizeDrag")
-                verify(drag, "resize drag handler is missing")
-                const startWidth = popup.requestedWidth
-                const startHeight = popup.requestedHeight
-
-                mousePress(handle, handle.width / 2, handle.height / 2, Qt.LeftButton)
-                mouseMove(handle, handle.width / 2 - 24, handle.height / 2 - 18, 60,
-                    Qt.LeftButton)
-                tryVerify(() => drag.active, 1000,
-                    "a pointer drag on the handle must activate resize on edge " + edge)
-                verify(popup.resizeActive,
-                    "the resize gesture must start on edge " + edge)
-                compare(popup.requestedWidth, startWidth,
-                    "starting the gesture must not jump the width on edge " + edge)
-                compare(popup.requestedHeight, startHeight,
-                    "starting the gesture must not jump the height on edge " + edge)
-                mouseRelease(handle, handle.width / 2 - 24, handle.height / 2 - 18,
-                    Qt.LeftButton)
-                verify(!drag.active, "releasing the pointer must end resize")
-                verify(!popup.resizeActive, "the resize gesture must finish")
                 popup.close()
                 tryVerify(() => !popup.visible)
             }
@@ -728,34 +758,45 @@ Item {
             DockSettings.applicationLauncherShowPageCounter = true
         }
 
-        function test_background_opacity_only_changes_surface_alpha() {
-            for (const opacity of [0.0, 0.25, 0.50, 0.55, 0.60, 0.75, 0.90, 1.0]) {
-                DockSettings.applicationLauncherBackgroundOpacity = opacity
-                compare(Math.round(popup.background.color.a * 100), Math.round(opacity * 100))
+        function test_background_inherits_the_dock_surface_alpha() {
+            const previous = DockView.backgroundColor
+            const previousOpacity = DockSettings.backgroundOpacity
+            const alphas = [0.25, 0.50, 0.55, 0.60, 0.75, 0.90, 0.95, 1.0]
+            for (const alpha of alphas) {
+                DockView.backgroundColor = Qt.rgba(0.20, 0.30, 0.40, alpha)
+                compare(Math.round(popup.background.color.a * 100), Math.round(alpha * 100),
+                    "the popup must inherit the dock surface alpha")
                 compare(popup.contentItem.opacity, 1.0)
                 compare(popup.foreground.a, 1.0)
             }
+
             popup.openFor(anchor)
             tryVerify(() => popup.visible)
-            for (const opacity of [0.55, 0.75, 0.90, 1.0]) {
-                DockSettings.applicationLauncherBackgroundOpacity = opacity
-                compare(Math.round(popup.background.color.a * 100), Math.round(opacity * 100),
-                    "an open popup must follow the live opacity setting")
+            for (const alpha of [0.55, 0.75, 0.95, 1.0]) {
+                DockView.backgroundColor = Qt.rgba(0.20, 0.30, 0.40, alpha)
+                compare(Math.round(popup.background.color.a * 100), Math.round(alpha * 100),
+                    "an open popup must follow the live dock surface")
             }
             popup.close()
             tryVerify(() => !popup.visible)
 
-            DockSettings.applicationLauncherBackgroundOpacity = 0.55
+            DockSettings.backgroundOpacity = 0.0
+            DockView.backgroundColor = Qt.rgba(0.20, 0.30, 0.40, 0.0)
+            compare(popup.background.color.a, 0.0,
+                "a transparent dock surface must produce a transparent popup background")
+            DockSettings.backgroundOpacity = 0.85
+            DockView.backgroundColor = Qt.rgba(0.20, 0.30, 0.40, 0.95)
             for (const style of ["launchpad", "start", "hierarchical"]) {
                 DockModel.applicationLauncherState.style = style
                 popup.openFor(anchor)
                 tryVerify(() => popup.visible)
-                compare(Math.round(popup.background.color.a * 100), 55,
-                    "the common popup surface must be translucent for " + style)
+                compare(Math.round(popup.background.color.a * 100), 95,
+                    "the shared popup surface must follow the dock for " + style)
                 popup.close()
                 tryVerify(() => !popup.visible)
             }
-            DockSettings.applicationLauncherBackgroundOpacity = 1.0
+            DockView.backgroundColor = previous
+            DockSettings.backgroundOpacity = previousOpacity
         }
 
         function test_page_counter_is_hidden_for_single_page() {

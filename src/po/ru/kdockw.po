@@ -2802,11 +2802,3 @@ msgstr "Сбросить размер Launcher"
 #: src/qml/settings/ApplicationLauncherPage.qml
 msgid "Restore the default size for the current style."
 msgstr "Восстановить размер по умолчанию для текущего стиля."
-
-#: src/qml/settings/ApplicationLauncherPage.qml
-msgid "Launcher background opacity"
-msgstr "Непрозрачность фона Launcher"
-
-#: src/qml/settings/ApplicationLauncherPage.qml
-msgid "Separate from the dock panel background. Text and icons stay opaque; 55% is the minimum."
-msgstr "Независимо от фона панели дока. Текст и значки остаются непрозрачными; минимум — 55%."
