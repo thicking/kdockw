@@ -1455,6 +1455,17 @@ void PreviewController::applyPreviewBackgroundEffect()
             << "blurRegionBounds=" << region.boundingRect();
     }
 
+    if (qEnvironmentVariable("KDOCKW_GEOMETRY_TRACE") == QLatin1String("1")) {
+        qCInfo(lcPreview).noquote()
+            << "[KDOCKW_BACKGROUND_RENDERING]"
+            << "component=preview"
+            << "style=" << static_cast<int>(type)
+            << "opacity=" << m_settings->backgroundOpacity()
+            << "surfaceSize=" << m_previewView->size()
+            << "cardRect=" << cardRect
+            << "regionBounds=" << region.boundingRect();
+    }
+
     const BackgroundEffectPlan plan = backgroundEffectPlan(type, region);
     applyBackgroundToWindow(m_previewView.get(), plan, m_backgroundEffectPlan);
     m_backgroundEffectPlan = plan;

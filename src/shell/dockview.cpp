@@ -1521,6 +1521,19 @@ void DockView::applyBackgroundStyle()
         applyBackgroundToWindow(this, plan, m_backgroundEffectPlan);
         m_backgroundEffectPlan = plan;
     }
+    if (m_geometryTraceEnabled) {
+        const QRect panel = m_visibilityController ? m_visibilityController->panelRect() : QRect();
+        qCInfo(lcDockView).noquote()
+            << "[KDOCKW_BACKGROUND_RENDERING]"
+            << "component=dock"
+            << "style=" << static_cast<int>(type)
+            << "opacity=" << opacity
+            << "surfaceSize=" << size()
+            << "panelRect=" << panel
+            << "regionBounds=" << region.boundingRect()
+            << "regionEmpty=" << region.isEmpty();
+    }
+
     Q_EMIT backgroundColorChanged();
     Q_EMIT backgroundStyleTypeChanged();
 }
