@@ -575,6 +575,15 @@ QQC2.Popup {
                     if (active)
                         popup.updateResize(centroid.scenePosition)
                 }
+                onGrabChanged: function(transition, point) {
+                    if (!DockView.launcherTimingEnabled)
+                        return
+                    console.info("[KDOCKW_LAUNCHER_RESIZE]", JSON.stringify({
+                        phase: "grab", transition: transition, active: active,
+                        pointerScene: point.scenePosition,
+                        requested: { width: popup.requestedWidth, height: popup.requestedHeight }
+                    }))
+                }
             }
         }
     }
