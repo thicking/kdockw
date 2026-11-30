@@ -6,8 +6,8 @@ Branch: `feat/v080-application-launcher`
 
 Base: `3884195`
 
-Code HEAD: `51bf206` (popup-window resize controller and unified popup
-appearance; documentation commits follow)
+Production code HEAD: `51bf206` (popup-window resize controller and unified
+popup appearance; test and documentation commits follow)
 
 Worktree: `.agent-work/worktrees/trash-hardening-integration`
 
@@ -199,9 +199,9 @@ and Window Preview were not refactored; their accepted alpha rules are reused.
 ## Automated verification
 
 - Production CTest: **310/310**; log
-  `.agent-work/logs/trash-hardening/ctest-prod-popup-final.log`.
+  `.agent-work/logs/trash-hardening/ctest-prod-popup-final2.log`.
 - Diagnostic CTest: **317/317**; log
-  `.agent-work/logs/trash-hardening/ctest-diag-popup-final.log`.
+  `.agent-work/logs/trash-hardening/ctest-diag-popup-final2.log`.
 - `qml_tst_application_launcher_popup`: **32/32**.
 - `qml_tst_application_launcher_settings`: **6/6**.
 - `qml_tst_overflow_stack`: **7/7**.
