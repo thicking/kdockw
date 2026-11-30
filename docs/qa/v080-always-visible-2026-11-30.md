@@ -146,6 +146,21 @@ left/right dock, which is exactly the control that kept the panel at `x=0` in
 the nested experiment. A one-line policy change is sufficient; no protocol
 change is needed.
 
+A minimal KWin change in `src/layershellv1integration.cpp` is:
+
+```cpp
+static int weightForWindow(const LayerShellV1Window *window)
+{
+    const Qt::Edges anchor = window->shellSurface()->anchor();
+    return (anchor & (Qt::TopEdge | Qt::BottomEdge)) ? 1 : 0;
+}
+```
+
+This keeps full-width horizontal panels first and also places custom-length
+top-left/top-right panels before a left/right dock. KWin 6.3 predates the
+`weightForWindow()` helper; it needs an equivalent sort addition. KWin 6.6.6
+and 6.7 contain the helper and need only the condition change.
+
 KDockW must not disable its exclusive zone or ship a fragile surface-recreation
 timer just to hide the symptom. The local workstation cannot run Plasma 6.3 or
 6.7 and the owner is unavailable for a real-session acceptance, so Issue #5
