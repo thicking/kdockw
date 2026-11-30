@@ -203,6 +203,9 @@ awaiting owner re-test.
 - The counts increased by one from the 309/316 baseline because a new Catch2
   case, “Application Launcher opacity below the supported minimum is clamped”,
   was registered as an individual CTest in both configurations.
+- The final QML-only style-handle test was added after those full runs; the
+  same `qml_tst_application_launcher_popup` executable was rerun directly and
+  passed 31/31. Production code was unchanged by that test-only commit.
 
 ### Tests that failed during development
 
