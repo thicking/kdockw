@@ -136,14 +136,21 @@ policy. The KDE panel role does not expose a partial strut API to a third-party
 dock. Changing KDockW's surface role would be a major architecture change with
 no proven benefit. Rejected.
 
-### D. Documented limitation / upstream fix
+### D. Upstream KWin placement change
 
-This is the selected outcome until the exact 6.3/6.7 scenario is captured.
-The appropriate upstream direction is a KWin placement change (place every
-top/bottom-anchored panel before left/right panels, or honor the strut
-rectangle rather than only the global work area), or an agreed Plasma policy
-for third-party docks. KDockW must not disable its exclusive zone just to hide
-the symptom.
+This is the selected direction. KWin's `weightForWindow()` currently gives
+priority only to full-width horizontal surfaces
+(`AnchorLeft|AnchorRight`). Extending that priority to **every** Top/Bottom
+anchored surface would process a custom-length top-left panel before a
+left/right dock, which is exactly the control that kept the panel at `x=0` in
+the nested experiment. A one-line policy change is sufficient; no protocol
+change is needed.
+
+KDockW must not disable its exclusive zone or ship a fragile surface-recreation
+timer just to hide the symptom. The local workstation cannot run Plasma 6.3 or
+6.7 and the owner is unavailable for a real-session acceptance, so Issue #5
+remains blocked until the exact reporter session or an upstream decision is
+available.
 
 ## Questions for the reporter
 
