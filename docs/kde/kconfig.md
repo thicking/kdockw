@@ -277,6 +277,15 @@ class DockSettings : public QObject {
 | `RunningIndicatorColorMode` | int | `1` | Marker color source (0 = current Kirigami theme text color, 1 = custom color) |
 | `RunningIndicatorColor` | QString | `#ffffffff` | Custom marker color; used when `RunningIndicatorColorMode=1` |
 
+| `CheckForUpdatesAutomatically` | bool | true | Check the selected update channel automatically about every three hours |
+| `NotifyAboutUpdates` | bool | true | Show a KDE notification for a newer release in the selected channel |
+| `UpdateChannel` | int | `0` | Update channel: 0 = Stable, 1 = Beta. When the key is absent, stable builds use Stable and public beta/RC builds use Beta; internal `-dev` builds use Stable |
+| `LastSuccessfulUpdateCheck` | QString | empty | UTC timestamp of the last successful release-catalog check |
+| `LastAutomaticUpdateAttempt` | QString | empty | UTC timestamp of the last update-check attempt, used for transient retry |
+| `CachedReleaseVersion` / `CachedReleaseUrl` | QString | empty | Last validated release and canonical GitHub release page |
+| `ReleasesApiETag` | QString | empty | Conditional request validator for the GitHub Releases catalog |
+| `LastNotifiedReleaseVersion` | QString | empty | Last release announced to the user for notification deduplication |
+| `ReleaseApiRetryAfter` | QString | empty | UTC server rate-limit deadline |
 `ReserveScreenSpace` is a global `[General]` setting. The Behavior switch is shown only when `VisibilityMode=0` (Always visible). The dock applies a changed value while running and persists it for the next start. Auto hide and Dodge modes keep their existing platform behavior rather than using this reservation setting.
 
 The Behavior page shows dock animation controls only for visibility modes that can hide the panel. The animation toggle and duration affect only the transition; they do not select or enable auto-hide. The preview page's `PreviewHideDelay` controls only the preview-card timer.

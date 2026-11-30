@@ -65,6 +65,19 @@ remain in the repository, but the release CLI's `all` selection means GitHub
 only. No release preflight or gate may require credentials, accounts, projects,
 or publication in those services.
 
+## Public beta and RC releases
+
+The update checker supports public `beta.N` and `rc.N` releases, but the release
+tooling is not yet prerelease-aware. Before publishing the first
+`v0.8.0-beta.1`:
+
+- accept beta/RC tags and map them to Debian `0.8.0~beta.1` and RPM
+  `Version: 0.8.0` / `Release: 0.1.beta.1`;
+- set the GitHub Release `prerelease` flag while keeping the latest stable
+  release marked Latest;
+- verify the beta package upgrades normally to the final `0.8.0` package;
+- do not tag or publish from this change; obtain separate owner approval.
+
 ## Source release
 
 1. Start from a clean, current `main` checkout. Audit and test the accepted

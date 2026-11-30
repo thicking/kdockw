@@ -43,6 +43,22 @@ These mappings follow [RPM version rules](https://rpm.org/docs/4.20.x/manual/spe
 `development` release type and required date follow its
 [release metadata specification](https://www.freedesktop.org/software/appstream/docs/sect-Metadata-Releases.html).
 
+Public beta and RC tags follow the same SemVer sequence:
+
+| Git tag | Application | Debian upstream | RPM Version / Release |
+| --- | --- | --- | --- |
+| `kdockw-v0.8.0-beta.1` | `0.8.0-beta.1` | `0.8.0~beta.1` | `0.8.0` / `0.1.beta.1` |
+| `kdockw-v0.8.0-beta.2` | `0.8.0-beta.2` | `0.8.0~beta.2` | `0.8.0` / `0.1.beta.2` |
+| `kdockw-v0.8.0-rc.1` | `0.8.0-rc.1` | `0.8.0~rc.1` | `0.8.0` / `0.1.rc.1` |
+| `kdockw-v0.8.0` | `0.8.0` | `0.8.0` | `0.8.0` / `1` |
+
+Debian `~` and RPM's leading release component make every beta/RC sort before
+the final package. Beta.10 sorts after beta.2 in both package managers. The
+release tooling does not yet implement this beta/RC mapping; the current
+`TAG_RE`, source-version checks and GitHub publication path accept only stable
+tags and do not set the GitHub `prerelease` flag. That gap must be closed before
+the first public beta release.
+
 These metadata mappings do not prove a binary package has been published. From
 v0.3.2, the CI Distro E2E matrix builds and installs one package for each
 required target in `release-targets.txt`; only artifacts from the full

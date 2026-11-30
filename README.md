@@ -103,7 +103,7 @@ For implementation and troubleshooting details, see the [window-preview architec
 - **Task Progress Bar** — Progress indicator on dock icons (e.g. file copy in Dolphin, update progress in Discover, and browser downloads with the optional `libunity` bridge)
 - **Do Not Disturb** — Attention animations suppressed when system DND is active
 - **Auto-Stop** — Attention animations stop after a configurable duration (3s by default)
-- **Release Update Checker** — Check stable KDockW GitHub Releases automatically or on demand, receive a KDE notification, and open the release page; updates are never downloaded or installed automatically
+- **Release Update Checker** — Check KDockW GitHub Releases automatically or on demand, choose the Stable or Beta channel, receive a KDE notification, and open the release page; updates are never downloaded or installed automatically
 
 ### Multi-Monitor & Virtual Desktops
 - **Multi-Monitor Modes** — Primary monitor only, All monitors, Follow active screen, or Selected monitors

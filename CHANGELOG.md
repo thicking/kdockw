@@ -10,6 +10,7 @@ carried forward from the Krema-based development period.
 
 ### Added
 
+- Added Stable and Beta update channels. Stable notifies only about stable releases; Beta also includes beta versions and release candidates, but not draft, nightly, development or arbitrary test releases. Version selection uses Semantic Versioning precedence, so beta.10 is newer than beta.2 and a final release is newer than its release candidates.
 - Added automatic dock sizing: a dock that no longer fits the screen now reduces its icons and spacing to fit, and restores the size chosen in Settings when space becomes available again.
 - Added an Overflow Stack: when a dock still does not fit at the smallest icon size, extra items move behind a More items (…) button and return automatically when space becomes available. Hidden apps keep their badges, running indicators, launch/activation and context menus.
 - Added an optional libunity runtime recommendation so Yandex Browser can show download progress on its dock icon after a full browser restart. KDE Discover and Dolphin progress already works without it, and KDockW does not require or link against libunity.
