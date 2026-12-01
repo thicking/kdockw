@@ -2429,10 +2429,15 @@ Item {
         // surface. It deliberately excludes dockBackground zoom growth,
         // tooltips and hover expansion.
         readonly property int reservationRestSpan: Math.ceil(DockView.isVertical ? height : width)
-        function reportReservationRestSpan() {
-            Qt.callLater(() => DockView.setReservationRestSpan(reservationRestSpan))
+        // Rest-size animations emit per frame; send the settled span after the
+        // animation instead of recreating the reservation helper on every step.
+        Timer {
+            id: reservationSpanTimer
+            interval: 80
+            repeat: false
+            onTriggered: DockView.setReservationRestSpan(dockPanel.reservationRestSpan)
         }
-        onReservationRestSpanChanged: reportReservationRestSpan()
+        onReservationRestSpanChanged: reservationSpanTimer.restart()
 
         // Rest slot coordinates stay at the visible panel position even
         // while the actual panel is slid off-screen for AutoHide/Dodge.
@@ -2543,7 +2548,7 @@ Item {
             // Guaranteed initial panel-rect and rest-span reports; both coalesce
             // with any already-queued call.
             reportPanelRect()
-            reportReservationRestSpan()
+            reservationSpanTimer.start()
             Qt.callLater(function() { animationsReady = true })
             springZoom.synchronize(zoomCursor, classicZoomAmount)
             updateSpringTarget("DockPanel.Component.onCompleted")
