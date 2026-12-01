@@ -2,7 +2,8 @@
 
 Date: 2026-12-01
 
-Branch: `feat/v080-always-visible-modes`
+Branch: `feat/v080-always-visible-modes` (base `4ffa376`, HEAD `25b9846`;
+commits `5ee9f96` implementation/tests, `25b9846` docs/roadmap/QA).
 
 Status: Review. Native VM acceptance is pending; no production integration or
 release was performed.
