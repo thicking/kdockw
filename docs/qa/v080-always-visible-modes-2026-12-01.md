@@ -72,6 +72,15 @@ Russian strings are included.
   `18935cc0428a24fe072f13d58a9bb9ce4144af2b185348b1fff957d088f50ec4`.
   Preflight with `reservation-modes-review` passed; stable v0.7.2 remained
   running.
+
+Launch the candidate only in the isolated acceptance VM:
+
+```sh
+cd /home/stout/Documents/vibecoding/kdockw/.agent-work/worktrees/always-visible-modes
+tools/kdockw-v080-dev-start --profile reservation-modes-review
+# stop and restore:
+tools/kdockw-v080-dev-stop-and-restore
+```
 - `msgfmt`, documentation SEO and `git diff --check` are run before hand-off.
 - The native diagnostic candidate is prepared with the
   `reservation-modes-review` profile; preflight only.
