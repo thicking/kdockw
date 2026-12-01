@@ -68,8 +68,8 @@ Russian strings are included.
   the reservation settings tests.
 - Diagnostic candidate: `build/av-diagnostic/stage/bin/kdockw`, version
   `0.8.0-dev`, GNU Build ID
-  `2b36f7c1b53c408943e32f0c4779f28ec7ccc235`, SHA-256
-  `18935cc0428a24fe072f13d58a9bb9ce4144af2b185348b1fff957d088f50ec4`.
+  `4b5c395cdcf7c2e6f5651cc71ac33266feb08956`, SHA-256
+  `d77f6702145ab10fbba7e7b661cc325d8cbad12a84d53e4af81b149e89c3aa94`.
   Preflight with `reservation-modes-review` passed; stable v0.7.2 remained
   running.
 
