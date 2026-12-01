@@ -4,6 +4,12 @@ Date: 2026-12-01
 
 Branch: `feat/v080-beta-release-infrastructure`
 
+Base: `06d7100` (includes the docs-only Issue #5 investigation and packaging
+commit `10ab7da`)
+
+Commits: `4980ea0` (release tooling), `2b8b122` (Issue #5/readiness docs),
+`fca1e88` (package build evidence). HEAD: `fca1e88`.
+
 Status: implementation in review; no version bump, tag or publication.
 
 ## Scope
