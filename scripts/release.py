@@ -3,8 +3,9 @@
 # SPDX-FileCopyrightText: 2026 Krema Contributors
 """Portable KDockW release CLI.
 
-  prepare  verify a signed vX.Y.Z or kdockw-vX.Y.Z tag and write a release context (source
-           tree, kdockw-X.Y.Z.tar.gz, notes.md, context.json) outside the repo
+  versions report the version and package mapping for one or more release tags
+  prepare  verify a signed stable, beta or RC tag and write a release context
+           (source tree, kdockw-<version>.tar.gz, notes.md, context.json)
   gate     inspect the full Distro E2E matrix for the tagged commit
   status   read-only per-channel publication report
   publish  plan (default) or, with --execute, publish to channels
@@ -48,6 +49,7 @@ from release_common import (  # noqa: E402
     gzip_deterministic,
     load_context,
     parse_tag,
+    parse_version,
     redact,
     remote_tag_oids,
     remote_url,
@@ -665,6 +667,25 @@ def _write_new(path: Path, data: bytes) -> None:
         handle.write(data)
 
 
+def describe_tag(tag: str) -> dict:
+    """Read-only version and package-manager mapping for a release tag."""
+    version = parse_tag(tag)
+    parsed = parse_version(version)
+    return {
+        "tag": tag,
+        "version": version,
+        "core": parsed.core,
+        "prerelease": parsed.is_prerelease,
+        "debian_upstream": parsed.debian_upstream,
+        "rpm_version": parsed.core,
+        "rpm_release": parsed.rpm_release,
+        "source_archive": asset_name(version),
+        "source_root": source_root_name(version),
+        "github_prerelease": parsed.is_prerelease,
+        "github_make_latest": not parsed.is_prerelease,
+    }
+
+
 def prepare(
     tag: str, output: Path, repo_root: Path, repository: str, signers: tuple[str, ...]
 ) -> dict:
@@ -914,6 +935,11 @@ def _parser() -> argparse.ArgumentParser:
             help="git repository holding the tag (default: current checkout)" + extra,
         )
 
+    p = sub.add_parser(
+        "versions", help="report version and package mappings without writing"
+    )
+    p.add_argument("--tag", action="append", required=True, metavar="TAG")
+
     p = sub.add_parser("prepare", help="verify a tag and write a release context")
     p.add_argument("--tag", required=True)
     p.add_argument(
@@ -954,6 +980,13 @@ def _parser() -> argparse.ArgumentParser:
 
 
 def run(args: argparse.Namespace) -> tuple[dict, int]:
+    if args.command == "versions":
+        try:
+            versions = [describe_tag(tag) for tag in args.tag]
+        except ReleaseError as exc:
+            return {"versions": [], "error": str(exc)}, 2
+        return {"versions": versions}, 0
+
     signers = normalize_signers(args.signer)
     if args.command == "prepare":
         root = resolve_repo_root(args.repo_root)

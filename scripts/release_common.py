@@ -73,7 +73,11 @@ CONTEXT_FIELDS = (
     "debian_revision",
 )
 
-TAG_RE = re.compile(r"^(?:kdockw-)?v(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)$")
+CORE_PATTERN = r"(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)"
+SEMVER_RE = re.compile(rf"^{CORE_PATTERN}(?:-(beta|rc)\.(0|[1-9]\d*))?$")
+TAG_RE = re.compile(
+    rf"^(?:kdockw-)?v{CORE_PATTERN}(?:-(beta|rc)\.(0|[1-9]\d*))?$"
+)
 REPOSITORY_RE = re.compile(r"^[A-Za-z0-9](?:[A-Za-z0-9-]{0,38})/[A-Za-z0-9._-]{1,100}$")
 COMMIT_RE = re.compile(r"^[0-9a-f]{40}$")
 SHA256_RE = re.compile(r"^[0-9a-f]{64}$")
@@ -398,14 +402,108 @@ def result(channel: str, status: str, detail: str, **extra: Any) -> dict:
 # ---------------------------------------------------------------------------
 
 
-def parse_tag(tag: str) -> str:
-    """Return ``X.Y.Z`` for a legacy or namespaced KDockW release tag."""
-    match = TAG_RE.match(tag)
+@dataclass(frozen=True)
+class ReleaseVersion:
+    """A public stable, beta or release-candidate version.
+
+    The application string keeps the full SemVer value. Package managers use
+    their own native ordering forms, derived here so every release surface
+    agrees with the tagged source.
+    """
+
+    text: str
+    core: str
+    major: int
+    minor: int
+    patch: int
+    stage: Literal["beta", "rc"] | None
+    number: int | None
+
+    @property
+    def is_prerelease(self) -> bool:
+        return self.stage is not None
+
+    @property
+    def debian_upstream(self) -> str:
+        if self.stage is None:
+            return self.core
+        return f"{self.core}~{self.stage}.{self.number}"
+
+    @property
+    def rpm_release(self) -> str:
+        if self.stage is None:
+            return "1"
+        return f"0.1.{self.stage}.{self.number}"
+
+    @property
+    def sort_key(self) -> tuple[int, int, int, int, int]:
+        stage_rank = 0 if self.stage == "beta" else 1 if self.stage == "rc" else 2
+        return (
+            self.major,
+            self.minor,
+            self.patch,
+            stage_rank,
+            self.number if self.number is not None else 0,
+        )
+
+
+def parse_version(version: str) -> ReleaseVersion:
+    """Parse a stable, beta or RC ``X.Y.Z`` version without a tag prefix."""
+    match = SEMVER_RE.fullmatch(version.strip())
     if not match:
         raise ReleaseError(
-            f"tag {tag!r} is not a vX.Y.Z or kdockw-vX.Y.Z semantic version tag"
+            f"version {version!r} is not X.Y.Z, X.Y.Z-beta.N or X.Y.Z-rc.N"
         )
-    return ".".join(match.groups())
+    stage = match.group(4)
+    number = int(match.group(5)) if stage else None
+    return ReleaseVersion(
+        text=f"{match.group(1)}.{match.group(2)}.{match.group(3)}"
+        + (f"-{stage}.{number}" if stage else ""),
+        core=f"{match.group(1)}.{match.group(2)}.{match.group(3)}",
+        major=int(match.group(1)),
+        minor=int(match.group(2)),
+        patch=int(match.group(3)),
+        stage=stage,
+        number=number,
+    )
+
+
+def parse_tag(tag: str) -> str:
+    """Return the full version for a namespaced or legacy KDockW release tag."""
+    match = TAG_RE.fullmatch(tag.strip())
+    if not match:
+        raise ReleaseError(
+            f"tag {tag!r} is not a vX.Y.Z, kdockw-vX.Y.Z, "
+            "vX.Y.Z-beta.N/rc.N or kdockw-vX.Y.Z-beta.N/rc.N tag"
+        )
+    stage = match.group(4)
+    return f"{match.group(1)}.{match.group(2)}.{match.group(3)}" + (
+        f"-{stage}.{match.group(5)}" if stage else ""
+    )
+
+
+def is_prerelease_version(version: str) -> bool:
+    return parse_version(version).is_prerelease
+
+
+def debian_upstream_version(version: str) -> str:
+    return parse_version(version).debian_upstream
+
+
+def debian_package_version(version: str, revision: str) -> str:
+    return f"{parse_version(version).debian_upstream}-{revision}"
+
+
+def rpm_version(version: str) -> str:
+    return parse_version(version).core
+
+
+def rpm_release(version: str) -> str:
+    return parse_version(version).rpm_release
+
+
+def version_sort_key(version: str) -> tuple[int, int, int, int, int]:
+    return parse_version(version).sort_key
 
 
 def asset_name(version: str) -> str:
@@ -524,6 +622,14 @@ def source_versions(source_dir: Path) -> dict[str, str | None]:
     spec = _read_text(source_dir, "packaging/obs/kdockw.spec")
     m = re.search(r"^Version:\s*(\S+)\s*$", spec, re.M)
     found["packaging/obs/kdockw.spec"] = m.group(1) if m else None
+    m = re.search(r"^Release:\s*(\S+)\s*$", spec, re.M)
+    found["packaging/obs/kdockw.spec Release"] = m.group(1) if m else None
+    m = re.search(r"^%global\s+upstream_version\s+(\S+)\s*$", spec, re.M)
+    found["packaging/obs/kdockw.spec upstream_version"] = (
+        m.group(1) if m else None
+    )
+    m = re.search(r"^Source0:\s*(\S+)\s*$", spec, re.M)
+    found["packaging/obs/kdockw.spec Source0"] = m.group(1) if m else None
 
     dsc = _read_text(source_dir, "packaging/obs/kdockw.dsc")
     m = re.search(r"^Version:\s*(\S+)\s*$", dsc, re.M)
@@ -536,16 +642,23 @@ def source_versions(source_dir: Path) -> dict[str, str | None]:
     m = re.match(r"^kdockw \(([^)\s]+)\)\s", first_line)
     found["packaging/obs/debian.changelog"] = m.group(1) if m else None
 
+    po = _read_text(source_dir, "src/po/ru/kdockw.po")
+    m = re.search(r'Project-Id-Version:\s*KDockW\s+([^\s"\\]+)', po)
+    found["src/po/ru/kdockw.po"] = m.group(1) if m else None
+
     return found
 
 
 def check_source_versions(source_dir: Path, version: str) -> str:
-    """Require every tagged version field to equal ``version``.
+    """Require every tagged version field to agree with ``version``.
 
-    Checks CMake, the CHANGELOG section, the newest metainfo release, the RPM
-    spec, the DSC (version and tarball), and the top debian.changelog entry.
-    Returns the Debian revision shared by the DSC and debian.changelog.
+    The application version is the full SemVer value. Debian uses its native
+    ``X.Y.Z~beta.N``/``~rc.N`` form and RPM uses ``Version: X.Y.Z`` with
+    ``Release: 0.1.beta.N``/``0.1.rc.N``. Checks CMake, AppStream, the
+    CHANGELOG section, the translation catalog, the RPM spec, the DSC and the
+    top debian.changelog entry. Returns the shared Debian revision.
     """
+    parsed = parse_version(version)
     found = source_versions(source_dir)
     problems: list[str] = []
 
@@ -555,20 +668,48 @@ def check_source_versions(source_dir: Path, version: str) -> str:
 
     expect("CMakeLists.txt", version)
     expect("src/com.thicking.kdockw.metainfo.xml", version)
-    expect("packaging/obs/kdockw.spec", version)
+    expect("src/po/ru/kdockw.po", version)
+    expect("packaging/obs/kdockw.spec", parsed.core)
+    expect("packaging/obs/kdockw.spec Release", f"{parsed.rpm_release}%{{?dist}}")
+    expect("packaging/obs/kdockw.spec upstream_version", version)
+    expect(
+        "packaging/obs/kdockw.spec Source0",
+        "https://github.com/thicking/%{name}/archive/refs/tags/"
+        "kdockw-v%{upstream_version}.tar.gz",
+    )
     expect("packaging/obs/kdockw.dsc DEBTRANSFORM-TAR", asset_name(version))
+
     revisions: list[str] = []
     for key in ("packaging/obs/kdockw.dsc", "packaging/obs/debian.changelog"):
         value = found.get(key) or ""
         upstream, sep, revision = value.rpartition("-")
-        if not sep or upstream != version or not DEBIAN_REVISION_RE.match(revision):
-            problems.append(f"{key}: {value!r} is not {version}-<revision>")
+        if (
+            not sep
+            or upstream != parsed.debian_upstream
+            or not DEBIAN_REVISION_RE.match(revision)
+        ):
+            problems.append(
+                f"{key}: {value!r} is not {parsed.debian_upstream}-<revision>"
+            )
         else:
             revisions.append(revision)
     if len(revisions) == 2 and revisions[0] != revisions[1]:
         problems.append(
             f"Debian revision differs: kdockw.dsc -{revisions[0]} vs debian.changelog -{revisions[1]}"
         )
+
+    metainfo = _read_text(source_dir, "src/com.thicking.kdockw.metainfo.xml")
+    release_header = re.search(
+        rf'<release\s+version="{re.escape(version)}"([^>]*)>', metainfo
+    )
+    if release_header is None:
+        problems.append(f"AppStream has no release entry for {version}")
+    elif parsed.is_prerelease and 'type="development"' not in release_header.group(1):
+        problems.append(
+            f"AppStream release {version} must use type=\"development\""
+        )
+    elif not parsed.is_prerelease and 'type="development"' in release_header.group(1):
+        problems.append(f"AppStream stable release {version} must not be development")
 
     if changelog_section(_read_text(source_dir, "CHANGELOG.md"), version) is None:
         problems.append(f"CHANGELOG.md: no '## [{version}]' section")

@@ -3,10 +3,14 @@
 # SPDX-FileCopyrightText: 2026 Krema Contributors
 """GitHub release channel: the release for the tag plus immutable source assets.
 
-The release carries ``kdockw-X.Y.Z.tar.gz`` (the context archive) and
-``SHA256SUMS``. Existing assets are never replaced: an asset with the same
-name and the same bytes counts as published, different bytes fail the
-channel. An existing public release's title and notes are left untouched.
+The release carries ``kdockw-<version>.tar.gz`` (the context archive) and
+``SHA256SUMS``. A beta/RC context creates a draft with the GitHub pre-release
+flag, publishes it with ``prerelease=true`` and ``make_latest=false``, and
+leaves the previous stable release as Latest. A stable context publishes with
+``prerelease=false`` and ``make_latest=true``. Existing assets are never
+replaced: an asset with the same name and the same bytes counts as published,
+different bytes fail the channel. An existing public release's title and notes
+are left untouched, but a mismatched ``prerelease`` flag fails the channel.
 
 A new release is created as a private draft bound to the context commit,
 with the notes re-verified against the tagged source immediately before.
@@ -45,6 +49,7 @@ from release_common import (
     asset_name,
     command,
     expected_notes,
+    is_prerelease_version,
     redact,
     remote_tag_oids,
     result,
@@ -421,18 +426,36 @@ def inspect(context: ReleaseContext) -> dict:
         "id": release.get("id"),
         "release": release.get("html_url"),
         "assets": assets,
+        "prerelease": bool(release.get("prerelease")),
     }
     if release.get("draft"):
         out["ours"] = (
             release.get("target_commitish") == context.commit
             and release.get("body") == expected_notes(context).decode()
+            and bool(release.get("prerelease"))
+            == is_prerelease_version(context.version)
         )
     return out
 
 
 def _report(context: ReleaseContext, found: dict, *, planning: bool) -> dict:
     state, assets, url = found["state"], found["assets"], found["release"]
-    extra = {"release_url": url, "assets": assets, "version": context.version}
+    expected_prerelease = is_prerelease_version(context.version)
+    extra = {
+        "release_url": url,
+        "assets": assets,
+        "version": context.version,
+        "prerelease": expected_prerelease,
+    }
+    if "prerelease" in found and found["prerelease"] != expected_prerelease:
+        return result(
+            CHANNEL,
+            "failed",
+            f"existing release for {context.tag} has prerelease="
+            f"{str(found['prerelease']).lower()}, expected "
+            f"{str(expected_prerelease).lower()}",
+            **extra,
+        )
     if state == "ambiguous":
         return result(
             CHANNEL, "failed", f"more than one release uses tag {context.tag}", **extra
@@ -534,6 +557,8 @@ def publish(context: ReleaseContext, *, execute: bool = False) -> dict:
         return report
 
     draft_left = found["state"] == "draft"
+    prerelease = is_prerelease_version(context.version)
+    make_latest = "false" if prerelease else "true"
     try:
         tag_object = remote_tag_object(context)
         if context.notes_path.read_bytes() != expected_notes(context):
@@ -570,25 +595,25 @@ def publish(context: ReleaseContext, *, execute: bool = False) -> dict:
             )
         else:
             if found["state"] == "missing":
-                command(
-                    [
-                        "gh",
-                        "release",
-                        "create",
-                        context.tag,
-                        "--repo",
-                        context.repository,
-                        "--draft",
-                        "--verify-tag",
-                        "--target",
-                        context.commit,
-                        "--title",
-                        context.tag,
-                        "--notes-file",
-                        str(context.notes_path),
-                    ],
-                    timeout=UPLOAD_TIMEOUT,
-                )
+                create = [
+                    "gh",
+                    "release",
+                    "create",
+                    context.tag,
+                    "--repo",
+                    context.repository,
+                    "--draft",
+                    "--verify-tag",
+                    "--target",
+                    context.commit,
+                    "--title",
+                    context.tag,
+                    "--notes-file",
+                    str(context.notes_path),
+                ]
+                if prerelease:
+                    create.append("--prerelease")
+                command(create, timeout=UPLOAD_TIMEOUT)
                 draft_left = True
                 found = inspect(context)
                 if found["state"] != "draft" or not found.get("ours"):
@@ -630,6 +655,10 @@ def publish(context: ReleaseContext, *, execute: bool = False) -> dict:
                     f"repos/{context.repository}/releases/{found['id']}",
                     "-F",
                     "draft=false",
+                    "-F",
+                    f"prerelease={str(prerelease).lower()}",
+                    "-F",
+                    f"make_latest={make_latest}",
                 ],
                 timeout=API_TIMEOUT,
             )

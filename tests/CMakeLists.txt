@@ -104,6 +104,10 @@ add_test(NAME kdockw_version_metadata
         -DKDOCKW_VERSION=${KDOCKW_VERSION}
         -P ${CMAKE_CURRENT_SOURCE_DIR}/check_version_metadata.cmake
 )
+add_test(NAME kdockw_version_mapping
+    COMMAND ${CMAKE_COMMAND}
+        -P ${CMAKE_CURRENT_SOURCE_DIR}/check_version_mapping.cmake
+)
 add_test(NAME kdockw_version_metadata_stable
     COMMAND ${CMAKE_COMMAND}
         -DSOURCE_DIR=${CMAKE_SOURCE_DIR}
