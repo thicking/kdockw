@@ -117,4 +117,6 @@ runtime dependencies.
 - A real beta package install/upgrade in a disposable target image; local
   package metadata and binary version were inspected, and version ordering
   was checked, but the full install/upgrade flow was not run as Distro E2E.
+- An openSUSE package build; the `ksvg-imports` metadata is audited but only
+  the Debian, Ubuntu and Fedora packages were built locally.
 - Any `KDOCKW_VERSION` bump, tag, release or package publication.
