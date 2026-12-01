@@ -22,6 +22,7 @@ carried forward from the Krema-based development period.
 - The Application Launcher resize handle is back in the bottom-right corner in every style and dock position, and held pointer movement now resizes the launcher until the button is released. A bottom-dock launcher can grow upward when it reaches the bottom work-area edge.
 - All KDockW popups now follow the dock background style, color and opacity. The Application Launcher, Downloads Stack, Folder Stack, Overflow Stack and Window Preview share one appearance, and the separate Application Launcher opacity control is gone. Added an option to hide the Launchpad “Page X of Y” text while keeping the page dots.
 - Added a Trash widget. It shows a full or empty trash can, moves files dropped on it to the trash, opens the trash on click, and offers Empty Trash with confirmation in its right-click menu.
+- Added an experimental Plasma panel compatibility reservation mode for Always visible docks. It uses a separate transparent reservation surface so some non-overlapping Plasma panels can keep their position; Standard reservation remains the default, and unsupported configurations fall back to it. KDockW does not claim automatic detection of every panel overlap.
 
 ### Improved
 

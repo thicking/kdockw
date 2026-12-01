@@ -1013,6 +1013,26 @@ msgstr "Скрывается под окнами"
 msgid "Maximized windows avoid the dock"
 msgstr "Развёрнутые окна не перекрывают док"
 
+#: src/qml/SettingsDialog.qml
+msgid "Plasma panel compatibility"
+msgstr "Совместимость с панелями Plasma"
+
+#: src/qml/SettingsDialog.qml
+msgid "Experimental"
+msgstr "Экспериментально"
+
+#: src/qml/settings/BehaviorPage.qml
+msgid "Plasma panel compatibility (experimental)"
+msgstr "Совместимость с панелями Plasma (экспериментально)"
+
+#: src/qml/settings/BehaviorPage.qml
+msgid "Use a separate reservation surface so some non-overlapping Plasma panels keep their position"
+msgstr "Использовать отдельную поверхность резервирования, чтобы некоторые непересекающиеся панели Plasma сохраняли своё положение"
+
+#: src/qml/settings/BehaviorPage.qml
+msgid "Experimental. A panel that overlaps the dock can still be displaced. KDockW falls back to Standard reservation if this configuration is unsupported."
+msgstr "Экспериментальный режим. Панель, пересекающаяся с доком, всё ещё может быть смещена. При неподдерживаемой конфигурации KDockW вернётся к стандартному резервированию."
+
 #: src/qml/settings/BehaviorPage.qml:602
 msgid "When off, hides for any overlapping window"
 msgstr "Если выключено, док скрывается при перекрытии любым окном"

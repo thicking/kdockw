@@ -19,8 +19,11 @@ add_library(kdockw_lib STATIC
     platform/kwinpointermotionwatcher.cpp
     platform/pointerfocustracker.h
     platform/pointerfocustracker.cpp
+    platform/reservationsurface.h
     platform/waylanddockplatform.h
     platform/waylanddockplatform.cpp
+    platform/waylandreservationsurface.h
+    platform/waylandreservationsurface.cpp
 
     shell/dockshell.h
     shell/dockshell.cpp
@@ -28,6 +31,8 @@ add_library(kdockw_lib STATIC
     shell/multidockmanager.cpp
     shell/dockview.h
     shell/dockview.cpp
+    shell/dockreservationcontroller.h
+    shell/dockreservationcontroller.cpp
     shell/dockvisibilitycontroller.h
     shell/dockvisibilitycontroller.cpp
     shell/edgetrigger.h

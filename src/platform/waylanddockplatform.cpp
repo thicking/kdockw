@@ -16,6 +16,11 @@ namespace kdockw
 
 WaylandDockPlatform::WaylandDockPlatform() = default;
 
+bool WaylandDockPlatform::supportsSeparateReservation() const
+{
+    return true;
+}
+
 void WaylandDockPlatform::setupWindow(QWindow *window)
 {
     m_window = window;
@@ -139,10 +144,11 @@ void WaylandDockPlatform::applyExclusiveZone()
 
     switch (m_visibilityMode) {
     case VisibilityMode::AlwaysVisible:
-        // Reserve the panel thickness at the anchored edge (the surface is
-        // anchored to that edge and both perpendicular ones, so the compositor
-        // applies the zone there) so maximized windows end above the dock.
-        m_layerWindow->setExclusiveZone(std::max(m_exclusiveZone, 0));
+        // A positive value is the standard reservation. Zero disables it.
+        // A negative value makes the visual surface ignore other surfaces'
+        // zones; the experimental compatibility mode owns the positive zone
+        // on a separate reservation surface instead.
+        m_layerWindow->setExclusiveZone(m_exclusiveZone < 0 ? -1 : std::max(m_exclusiveZone, 0));
         break;
     case VisibilityMode::AutoHide:
     case VisibilityMode::DodgeWindows:
