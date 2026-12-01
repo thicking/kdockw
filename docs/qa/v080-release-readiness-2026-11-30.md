@@ -1,3 +1,5 @@
+> **Historical record.** Superseded by `v080-release-readiness-2026-12-01.md`. The owner subsequently deferred the Issue #5 Plasma panel compatibility mode beyond v0.8.0; it is not a release blocker.
+
 # v0.8.0 — Release Readiness and Packaging Audit
 
 Date: 2026-11-30

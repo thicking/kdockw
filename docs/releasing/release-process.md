@@ -65,6 +65,28 @@ remain in the repository, but the release CLI's `all` selection means GitHub
 only. No release preflight or gate may require credentials, accounts, projects,
 or publication in those services.
 
+## Beta and RC releases
+
+Public beta and RC releases follow the same source, package, tag and GitHub
+gates as a stable release, with these differences:
+
+- the tag is `kdockw-vX.Y.Z-beta.N` or `kdockw-vX.Y.Z-rc.N`, and
+  `KDOCKW_VERSION` keeps that full application version;
+- AppStream uses the full version with `type="development"`;
+- Debian uses `X.Y.Z~beta.N`/`X.Y.Z~rc.N`, while RPM uses
+  `Version: X.Y.Z` and `Release: 0.1.beta.N`/`0.1.rc.N`;
+- the source archive remains `kdockw-X.Y.Z-beta.N.tar.gz`;
+- the GitHub Release is created with `prerelease=true` and
+  `make_latest=false`, so the previous stable release remains Latest.
+
+Use `python3 scripts/release.py versions --tag ...` for a read-only mapping
+check before editing metadata. Do not tag or publish a pre-release until the
+owner explicitly authorizes the version bump, the update-channel feature is
+accepted, and the exact tag commit passes the required Distro E2E matrix.
+The publisher verifies the existing release's `prerelease` flag and never
+rewrites an incompatible release. A later stable release is published with
+`prerelease=false` and `make_latest=true`.
+
 ## Source release
 
 1. Start from a clean, current `main` checkout. Audit and test the accepted

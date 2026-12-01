@@ -1,3 +1,5 @@
+> **Historical investigation.** Superseded by `v080-always-visible-independent-2026-12-01.md` and the owner decision to defer the Plasma panel compatibility mode beyond v0.8.0. No production Always Visible change was made.
+
 # Always Visible Edge Reservation — Issue #5
 
 Date: 2026-11-30

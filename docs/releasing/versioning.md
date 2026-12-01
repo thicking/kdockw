@@ -17,7 +17,8 @@ for published artifacts.
 source. It is compiled into `KAboutData` and the `kdockw --version` output. The
 numeric `project(kdockw VERSION ...)` value is derived from its `x.y.z` core
 because CMake requires a numeric project version. AppStream records stable
-releases without the `development` type.
+releases without the `development` type; public beta and RC releases use the
+full version and the `development` release type.
 
 Release tooling checks the canonical value and generated metadata against the
 signed release tag. A stable release is not considered published until its
@@ -48,6 +49,40 @@ v0.3.2, the CI Distro E2E matrix builds and installs one package for each
 required target in `release-targets.txt`; only artifacts from the full
 successful matrix for the exact release commit are eligible for GitHub Release
 uploads. `SHA256SUMS` covers the source archive and every package asset.
+
+## Public beta and RC releases
+
+Public pre-releases keep the full SemVer application version but use native
+package-manager ordering:
+
+| Release | Application / AppStream | Debian upstream | RPM Version / Release |
+| --- | --- | --- | --- |
+| `0.8.0-beta.1` | `0.8.0-beta.1` | `0.8.0~beta.1` | `0.8.0` / `0.1.beta.1` |
+| `0.8.0-beta.2` | `0.8.0-beta.2` | `0.8.0~beta.2` | `0.8.0` / `0.1.beta.2` |
+| `0.8.0-beta.10` | `0.8.0-beta.10` | `0.8.0~beta.10` | `0.8.0` / `0.1.beta.10` |
+| `0.8.0-rc.1` | `0.8.0-rc.1` | `0.8.0~rc.1` | `0.8.0` / `0.1.rc.1` |
+| `0.8.0` | `0.8.0` | `0.8.0` | `0.8.0` / `1` |
+| `0.8.1-beta.1` | `0.8.1-beta.1` | `0.8.1~beta.1` | `0.8.1` / `0.1.beta.1` |
+
+The source archive and its top-level directory always use the full application
+version (`kdockw-0.8.0-beta.1.tar.gz` and `kdockw-0.8.0-beta.1/`). The RPM
+`%global upstream_version` and `Source0` tag path also use the full version.
+Debian's `~` and RPM's leading-zero `Release` make every beta/RC sort before
+the final package. Numeric SemVer identifiers compare numerically, so beta.10
+sorts after beta.2. The GitHub Release for beta/RC is marked `prerelease=true`
+with `make_latest=false`; the latest stable release remains Latest. The final
+stable release is published without the prerelease flag and becomes Latest.
+
+The read-only mapping check is:
+
+```sh
+python3 scripts/release.py versions --tag kdockw-v0.8.0-beta.1   --tag kdockw-v0.8.0-rc.1 --tag kdockw-v0.8.0
+```
+
+This command performs no network or repository writes. It reports the
+application, Debian and RPM forms, the source asset name and the GitHub
+prerelease/latest decision. The release tooling still requires the version
+bump, signed tag and full Distro E2E gate before publication.
 
 Historical matrix note: v0.5.0 release packages targeted Debian 13 and Ubuntu
 26.04 LTS; Fedora 45 was added to the required matrix later and is included in
