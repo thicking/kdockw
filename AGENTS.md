@@ -21,10 +21,22 @@ Rules that apply to every agent working on this repository, regardless of harnes
   Obsidian.
 - For project scripts that support `TMPDIR`, use
   `$repo_root/.agent-work/tmp`; do not change the OS `TMPDIR` globally or
-  reassign `XDG_RUNTIME_DIR`. Isolated disposable unit tests may keep their
-  short system temporary paths.
+  reassign the host session's `XDG_RUNTIME_DIR`. Isolated disposable unit tests
+  may keep their short system temporary paths.
 - Long tasks maintain `.agent-work/sessions/<task>/STATE.md` so work can resume
   after a reboot, a new session, or a tool failure.
+- Never start test `plasmashell` instances or full Plasma sessions with the
+  UID of the primary desktop session. Use a separate VM or verify full
+  process, user, IPC, and runtime-directory isolation before launch. A
+  host-based test must use a distinct host-visible UID, be unable to see or
+  signal primary-session processes, and have no access to the primary
+  Wayland socket, user D-Bus, user systemd socket, or host system bus.
+  `dbus-run-session`, a separate Wayland socket, and an isolated XDG profile
+  are insufficient, even together. Keep cleanup inside the isolation
+  boundary and target only verified resources owned by the experiment.
+- After an unexpected user-session exit, reboot, or suspend, stop the
+  experiment, preserve evidence, and investigate before resuming. Never
+  automatically rerun the last experiment or a variant.
 
 ## Code Rules
 
