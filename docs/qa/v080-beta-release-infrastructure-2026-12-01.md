@@ -96,6 +96,10 @@ runtime dependencies.
 - The local packages were built from an exported temporary source tree whose
   version metadata was rewritten to `0.8.0-beta.1`; the branch still declares
   `0.7.2`. No package was installed on the host.
+- Package hashes:
+  - Debian 13: `61e0dffbb9f8893f7d09d39f91e08a02df3f60b472207eeba5a540359a89651c`
+  - Ubuntu 26.04: `4db1a91ac5d8270cea165aa460ce3881cc3149b6273764bf2135e3b81ed95e77`
+  - Fedora 45: `47fb5cbd7deef7af9d0262bc5e5672c55ae21a43abe1d493c96853431945f9c5`
 
 ## Not verified
 
