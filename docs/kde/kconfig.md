@@ -257,6 +257,7 @@ class DockSettings : public QObject {
 | `DockShowHideAnimationDuration` | int | 220 | Slide/fade duration in ms (100–600) |
 | `DodgeActiveOnly` | bool | true | In Dodge mode, hide only for the active window |
 | `ReserveScreenSpace` | bool | true | In Always visible mode, reserve the dock's panel-bar height as the exclusive screen zone so maximized windows avoid the dock; when false, do not reserve that zone |
+| `ReservationStrategy` | int | 0 | Reservation strategy: 0 = Standard (visual dock surface reserves), 1 = Plasma panel compatibility (experimental separate reservation surface). Only used when `ReserveScreenSpace=true` in Always visible mode; unsupported configurations fall back to Standard |
 | `BackgroundStyle` | int | 2 | Background style (0 = Panel Inherit, 1 = Transparent, 2 = Tinted, 3 = Acrylic) |
 | `BackgroundOpacity` | qreal | 0.9 | Background opacity |
 | `UseAccentColor` | bool | false | Use the system accent color for the dock background |
@@ -277,7 +278,7 @@ class DockSettings : public QObject {
 | `RunningIndicatorColorMode` | int | `1` | Marker color source (0 = current Kirigami theme text color, 1 = custom color) |
 | `RunningIndicatorColor` | QString | `#ffffffff` | Custom marker color; used when `RunningIndicatorColorMode=1` |
 
-`ReserveScreenSpace` is a global `[General]` setting. The Behavior switch is shown only when `VisibilityMode=0` (Always visible). The dock applies a changed value while running and persists it for the next start. Auto hide and Dodge modes keep their existing platform behavior rather than using this reservation setting.
+`ReserveScreenSpace` is a global `[General]` setting. The Behavior switch is shown only when `VisibilityMode=0` (Always visible). The dock applies a changed value while running and persists it for the next start. Auto hide and Dodge modes keep their existing platform behavior rather than using this reservation setting. `ReservationStrategy=1` is an explicit opt-in experimental mode: the visual dock releases its positive zone and a separate transparent, input-transparent Layer Shell surface owns the reservation. Missing values mean Standard; turning reservation off writes `false`/`0`. The requested mode and the effective fallback are kept distinct.
 
 The Behavior page shows dock animation controls only for visibility modes that can hide the panel. The animation toggle and duration affect only the transition; they do not select or enable auto-hide. The preview page's `PreviewHideDelay` controls only the preview-card timer.
 

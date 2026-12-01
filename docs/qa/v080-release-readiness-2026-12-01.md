@@ -2,23 +2,26 @@
 
 Date: 2026-12-01
 
-This record supersedes the 2026-11-30 release-readiness snapshot for the
-Issue #5 decision. It does not authorize a release.
+This record supersedes the 2026-11-30 release-readiness snapshot. The owner
+later returned Issue #5 to v0.8.0 for the public beta; this record reflects that
+decision. It does not authorize a release.
 
 ## Issue #5 architecture decision
 
-The owner accepted the independent review:
+The owner reversed the earlier deferral:
 
-- Keep Standard reservation as the default and preserve the existing No
-  reservation choice.
-- Do not change the production Always Visible implementation in v0.8.0.
-- Do not claim the reported panel displacement is fixed.
-- Defer the opt-in Plasma panel compatibility mode to a future version.
-- Keep Issue #5 open, with the investigation history and implementation plan
-  preserved.
-- Do not block v0.8.0 on the deferred experimental mode.
+- Standard reservation remains the default and no-reservation remains available.
+- Plasma panel compatibility is an explicit experimental opt-in for Always
+  visible docks.
+- Implementation uses the prepared Sol plan and a separate reservation surface.
+- Critical lifecycle, stale-reservation, input-interception and
+  existing-functionality regressions are blockers.
+- Unresolved foreign-panel overlap is documented; KDockW does not claim
+  automatic detection of every panel intersection.
+- Unsupported geometry or initialization falls back safely to Standard.
+- Issue #5 remains open until results are confirmed.
 
-The host-based Plasma harness remains retired. Any future reproduction or
+The host-based Plasma harness remains retired. Any native reproduction or
 acceptance must use a dedicated VM with full process, UID, IPC and runtime
 isolation. No nested KWin or test `plasmashell` was started for this record.
 
@@ -31,7 +34,9 @@ isolation. No nested KWin or test `plasmashell` was started for this record.
   `feat/v080-update-channels`; it is not merged or manually accepted.
 - Panel Inherit (Issue #4) is `review`; owner visual acceptance is pending.
 - Issue #3 remains `blocked` on reporter/compositor evidence.
-- Issue #5 is deferred beyond v0.8.0 and is not a release gate.
+- Issue #5 reservation modes are `review` on
+  `feat/v080-always-visible-modes`; implementation and automated tests are
+  complete, VM/manual acceptance is pending.
 - Beta Release Infrastructure is `review` on
   `feat/v080-beta-release-infrastructure`.
 - Integration Acceptance & Release Readiness remains `todo`.
@@ -55,8 +60,11 @@ this branch.
 
 ## Release gate checklist
 
-- [x] Issue #5 decision recorded and removed from the v0.8.0 release scope.
-- [x] Roadmap, QA and PM Compass reflect the deferral and keep Issue #5 open.
+- [x] Issue #5 decision recorded and returned to the v0.8.0 release scope.
+- [x] Roadmap, QA and PM Compass reflect the three-mode contract and keep Issue #5 open.
+- [x] Issue #5 implementation and automated lifecycle/geometry tests completed
+  (Production 320/320; Diagnostic 327/327).
+- [ ] Issue #5 VM/manual acceptance of experimental mode and documented overlap limits.
 - [ ] Stable & Beta Update Channels manually accepted and integrated.
 - [ ] Panel Inherit owner visual acceptance.
 - [ ] Issue #3 reporter evidence or an agreed non-blocking disposition.

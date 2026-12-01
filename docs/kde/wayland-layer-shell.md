@@ -217,6 +217,30 @@ void onReserveScreenSpaceChanged()
 
 For a preview surface whose edge-dependent layout changes, call its existing edge-layout update and request `QQuickWindow::update()` only when the preview is visible. Keep this refresh scoped to the setting-change/layout path rather than adding a repaint to every geometry update.
 
+### Separate reservation surface (experimental Plasma compatibility)
+
+Always Visible normally keeps one positive zone on the visual DockView surface.
+The experimental Plasma panel compatibility mode instead keeps the visual
+surface at zone −1 and maps a second layer-shell surface that owns the positive
+zone. The second surface is a transparent `QRasterWindow` with no QML tree:
+
+- it uses `LayerBottom`, scope `dock`, a single edge anchor and a finite desired
+  size, so it reserves only the resting dock span and depth;
+- it sets `WindowTransparentForInput`, `WindowDoesNotAcceptFocus`, keyboard
+  interactivity None, no activation and transparent raster content;
+- it is pinned to the dock output and recreated on output, edge or resting-span
+  changes;
+- the visual positive zone is released and a QQuickWindow frame is committed
+  before the helper is mapped; the helper is destroyed before Standard restores
+  the visual positive zone. This avoids two positive owners;
+- unsupported geometry, missing output data or helper initialization failure
+  falls back to Standard.
+
+The resting span comes from the rest-size panel, not from zoom, tooltip, hover
+or interaction geometry. Foreign panels can still overlap; there is no public
+Wayland API that exposes every foreign panel rectangle, so the mode does not
+claim automatic collision detection.
+
 ---
 
 ## Input Region

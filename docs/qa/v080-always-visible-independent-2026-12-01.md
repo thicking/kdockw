@@ -1,3 +1,5 @@
+> **Implementation update (2026-12-01).** The owner reversed the recommended deferral and returned Issue #5 to v0.8.0 for the public beta. Standard remains the default; the opt-in experimental compatibility mode is implemented on `feat/v080-always-visible-modes`. The review's evidence and risk findings remain authoritative; native VM acceptance is still pending.
+
 # Issue #5 — Always Visible partial screen reservation
 
 **Recommendation for v0.8.0** Keep Standard reservation as the default and preserve the existing no-reservation choice. Defer the opt-in Plasma panel compatibility mode to a later version. It merits a prototype, but the saved evidence leaves overlap, dynamic release, and output transitions unresolved. Issue #5 remains open. This optional mode need not gate v0.8.0.
