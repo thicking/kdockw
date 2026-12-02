@@ -8,7 +8,7 @@ Base: `a2169c7` (the v0.8.0 development branch containing the accepted
 Application Launcher, Update Checker Scheduling, Panel Inherit Review state and
 the other accepted tasks)
 
-Status: implementation complete; **owner manual acceptance pending**.
+Status: **owner accepted 2026-12-02**, 6/6 PASS. Functional candidate: `feat/v080-update-channels` HEAD `9abafe0`.
 
 ## Existing architecture audited
 
@@ -238,10 +238,25 @@ tools/kdockw-v080-dev-stop-and-restore
 8. Confirm the production candidate still uses the real GitHub API and never
    installs updates.
 
+## Owner acceptance — 2026-12-02
+
+The owner accepted the Stable/Beta Update Channels on the
+`feat/v080-update-channels` candidate (HEAD `9abafe0`), **6/6 PASS**, no
+remarks:
+
+1. Full version display — PASS.
+2. Default channel — PASS.
+3. Beta switch and warning — PASS.
+4. Beta update check — PASS.
+5. Return to Stable and filtering — PASS.
+6. Setting persistence — PASS.
+
+The accepted functional SHA remains `9abafe0`; subsequent documentation-only
+commits do not change the accepted implementation.
+
 ## Not verified
 
 - A real published GitHub beta/RC release. No tag or release was created.
-- Owner manual acceptance.
 - The existing release tooling cannot publish prerelease tags yet (see gap).
 - Full DEB/RPM package builds for a beta version.
 - Distro E2E and release gates.

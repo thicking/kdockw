@@ -14,6 +14,8 @@ v0.8.0 release gates. This is not a release authorization.
 - GNU Build ID and SHA-256 are recorded in
   `docs/qa/v080-update-channels-2026-11-30.md` after the final build.
 - Preflight profile: `update-channel-review` (loopback-only synthetic catalog).
+- Owner acceptance: **6/6 PASS on 2026-12-02**; accepted functional SHA
+  `9abafe0`.
 - Stable v0.7.2 is not stopped by this audit.
 
 ## Implemented
@@ -57,13 +59,12 @@ rc.1 < stable and that stable upgrades the beta/RC package.
    add beta/RC parsing, the package-version mapping above, and `prerelease=true`
    while preserving the latest stable release as Latest before a public
    `v0.8.0-beta.1`.
-2. **Owner manual acceptance** of the channel UI, switching behavior,
-   notification wording and diagnostic fixture.
+2. **Owner manual acceptance** — completed 2026-12-02, 6/6 PASS.
 3. **Real GitHub validation.** No beta/RC tag or GitHub Release was created;
    only local synthetic catalogs were tested.
 4. **Package builds and Distro E2E** for a beta package were not run.
-5. Existing v0.8.0 blockers remain: Panel Inherit owner acceptance, Background
-   Rendering reporter data, and Always Visible KWin decision.
+5. Panel Inherit owner acceptance is now complete (Issue #4, 6/6 PASS).
+   Background Rendering reporter data and Always Visible VM acceptance remain.
 
 ## Non-blocking gaps
 
