@@ -30,16 +30,33 @@ isolation. No nested KWin or test `plasmashell` was started for this record.
 - Adaptive Dock Sizing, Dock Overflow Protection, Downloads Stack, Stale Icon,
   Update Checker Scheduling, Trash Widget and Application Launcher
   Improvements are `done`.
-- Stable & Beta Update Channels is `review` on
-  `feat/v080-update-channels`; it is not merged or manually accepted.
-- Panel Inherit (Issue #4) is `review`; owner visual acceptance is pending.
+- Stable & Beta Update Channels is `done`: owner accepted **6/6 PASS** on
+  2026-12-02 on the `feat/v080-update-channels` candidate at `9abafe0`.
+- Panel Inherit (Issue #4) is `done`: owner accepted **6/6 PASS** on the same
+  candidate; the functional integration commit remains `becfa33`.
 - Issue #3 remains `blocked` on reporter/compositor evidence.
 - Issue #5 reservation modes are `review` on
   `feat/v080-always-visible-modes`; implementation and automated tests are
   complete, VM/manual acceptance is pending.
+- Nine of thirteen v0.8.0 workstreams are complete.
 - Beta Release Infrastructure is `review` on
   `feat/v080-beta-release-infrastructure`.
 - Integration Acceptance & Release Readiness remains `todo`.
+
+## Owner acceptance — 2026-12-02
+
+Candidate: `feat/v080-update-channels`, HEAD `9abafe0`.
+
+- **Panel Inherit (Issue #4): ACCEPTED, 6/6 PASS**, no remarks: theme
+  inheritance, style switching, transparency, live Plasma theme change,
+  settings preview and popups.
+- **Stable/Beta Update Channels: ACCEPTED, 6/6 PASS**, no remarks: full version
+  display, default channel, Beta switch/warning, Beta check, Stable filtering
+  and persistence.
+
+Both functional tasks are `done` in PM Compass and the roadmaps. GitHub Issues
+remain open until a release. Issue #5 remains `review` pending isolated VM
+acceptance; Issue #3 remains `blocked`.
 
 ## Beta release infrastructure
 
@@ -65,8 +82,8 @@ this branch.
 - [x] Issue #5 implementation and automated lifecycle/geometry tests completed
   (Production 320/320; Diagnostic 327/327).
 - [ ] Issue #5 VM/manual acceptance of experimental mode and documented overlap limits.
-- [ ] Stable & Beta Update Channels manually accepted and integrated.
-- [ ] Panel Inherit owner visual acceptance.
+- [x] Stable & Beta Update Channels manually accepted (6/6, 2026-12-02).
+- [x] Panel Inherit owner visual acceptance (6/6, 2026-12-02).
 - [ ] Issue #3 reporter evidence or an agreed non-blocking disposition.
 - [x] Beta release tooling implemented and locally tested, including local
   Debian 13, Ubuntu 26.04 and Fedora 45 packages for `0.8.0-beta.1`.
@@ -83,7 +100,8 @@ this branch.
 - A real signed beta tag or GitHub pre-release.
 - Distro E2E on an exact beta candidate.
 - Real GitHub Latest state after a pre-release.
-- Owner acceptance of the channel UI or beta infrastructure.
+- Owner acceptance of the beta release infrastructure (channels and Panel
+  Inherit are accepted; beta tooling still needs review).
 - A public package publication.
 
 No push, merge, tag, GitHub Release, package publication or production
