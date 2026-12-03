@@ -21,10 +21,22 @@ Rules that apply to every agent working on this repository, regardless of harnes
   Obsidian.
 - For project scripts that support `TMPDIR`, use
   `$repo_root/.agent-work/tmp`; do not change the OS `TMPDIR` globally or
-  reassign `XDG_RUNTIME_DIR`. Isolated disposable unit tests may keep their
-  short system temporary paths.
+  reassign the host session's `XDG_RUNTIME_DIR`. Isolated disposable unit tests
+  may keep their short system temporary paths.
 - Long tasks maintain `.agent-work/sessions/<task>/STATE.md` so work can resume
   after a reboot, a new session, or a tool failure.
+- Never start test `plasmashell` instances or full Plasma sessions with the
+  UID of the primary desktop session. Use a separate VM or verify full
+  process, user, IPC, and runtime-directory isolation before launch. A
+  host-based test must use a distinct host-visible UID, be unable to see or
+  signal primary-session processes, and have no access to the primary
+  Wayland socket, user D-Bus, user systemd socket, or host system bus.
+  `dbus-run-session`, a separate Wayland socket, and an isolated XDG profile
+  are insufficient, even together. Keep cleanup inside the isolation
+  boundary and target only verified resources owned by the experiment.
+- After an unexpected user-session exit, reboot, or suspend, stop the
+  experiment, preserve evidence, and investigate before resuming. Never
+  automatically rerun the last experiment or a variant.
 
 ## Code Rules
 
@@ -208,3 +220,39 @@ Good:
 - Keep manual compatibility recipes distinct from required release targets. A release-matrix change does not imply that a legacy recipe was removed.
 - When removing a packaging recipe, cite the concrete unfixable build failure or blocking dependency requirement and update `tests/distro/targets.tsv`, the README installation table, and CHANGELOG (`### Removed`).
 - Report EOL as lifecycle information; it does not add an obsolete release to the required matrix or create an external publication obligation.
+
+## Definition of Done — temporary resources
+
+- Own the temporary resources created for the task. Record project, agent/owner,
+  task and a unique run ID before creating them. Run matching `codex-build
+  preflight` and `codex-build run` for resource-heavy operations.
+- Reuse suitable build directories and caches. Give each extra copy a concrete
+  isolation purpose. Preserve current production and development builds.
+- Before completion, remove owned, unused, reproducible build outputs,
+  containers, images, temporary worktrees and diagnostic files. Check active
+  processes, ownership, Git status, unpublished commits and branch integration
+  first. Use ordinary worktree removal without force. Preserve other agents'
+  resources, source changes, unintegrated branches, unique test evidence,
+  working documents, databases, user settings and agent history. Leave uncertain
+  resources in place. VM changes require a separate explicit authorization.
+- Build/test scripts must clean their own resources through trap/finally on
+  success, failure and interruption. Nested container commands must propagate
+  `org.codex.project`, `org.codex.task`, `org.codex.run-id` from CODEX_BUILD_*
+  with `--container-mutations`, or implement verifiable scoped cleanup.
+  A before/after inventory difference alone does not establish ownership.
+- Preserve the minimum sufficient failure evidence with a retention reason and
+  review condition. Reuse an intact environment after a harness failure. Avoid
+  global prune and age-only deletion.
+- Measure disk before and after the task. Warn below 100 GiB. Below 50 GiB,
+  provide reviewed peak additional disk demand using `--expected-write-gib`.
+  The 40 GiB minimum start floor remains, and estimated writes must leave at
+  least 30 GiB. Below 30 GiB the guard pauses its own noncritical heavy command,
+  resuming from 35 GiB only when the other resource conditions pass.
+- Report removed resources, retained resources with size, owner and reason,
+  cleanup failures, and before/after free space. Record incomplete cleanup
+  explicitly even when tests pass.
+
+For one-off generated build/test scratch data use the run-owned
+`$CODEX_BUILD_TMP` so the wrapper can clean it automatically. Save the minimal
+failure evidence to the project session before the script exits. Register
+retained production/dev outputs and reusable caches with size and purpose.
