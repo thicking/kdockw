@@ -13,6 +13,24 @@ Status: **owner accepted 8/8; R5 fixed and independently re-tested**; final
 owner confirmation and integration are pending. PR #8 remains open and
 unmodified on GitHub.
 
+> [!NOTE]
+> Artifact retention update — 2026-12-03: the `trash-pr8-review` worktree build
+> paths recorded below were removed during the repository artifact cleanup as
+> reproducible build outputs. The `review/v080-trash-pr8` checkout remains at
+> `edc2fbe`, and the recorded GNU Build IDs and test results are unchanged.
+> Rebuild a diagnostic candidate before repeating the checks:
+>
+> ```sh
+> cmake -S . -B build/v080-diagnostic-release \
+>   -DCMAKE_BUILD_TYPE=Release -DKDOCKW_DIAGNOSTIC_BUILD=ON -DBUILD_TESTING=ON \
+>   -DCMAKE_INSTALL_PREFIX="$PWD/build/v080-diagnostic-release/stage"
+> cmake --build build/v080-diagnostic-release --parallel
+> cmake --install build/v080-diagnostic-release
+> ```
+>
+> The rebuilt binary will have a different GNU Build ID unless the source and
+> toolchain are identical; compare the test result, not the path.
+
 ## Owner acceptance — 2026-11-29
 
 The owner completed the final manual Trash acceptance with **8/8 PASS** and
@@ -354,6 +372,7 @@ Review branch full runs:
 - Branch: `review/v080-trash-pr8`
 - Worktree: `.agent-work/worktrees/trash-pr8-review`
 - Binary: `.agent-work/worktrees/trash-pr8-review/build/v080-diagnostic-release/stage/bin/kdockw`
+  (removed during the 2026-12-03 artifact cleanup; see the retention note above)
 - Version: `0.8.0-dev`
 - GNU Build ID: `3a4e2c56ed0a9de4fed9052c0129a2ac18152422`
 - Profile: `trash-pr8-review`
@@ -597,6 +616,7 @@ real hidden suffix. The normal profile was not rewritten.
 - Version: `0.8.0-dev`
 - Stage/running binary:
   `.agent-work/worktrees/trash-pr8-review/build/v080-diagnostic-release/stage/bin/kdockw`
+  (removed during the 2026-12-03 artifact cleanup; see the retention note above)
 - GNU Build ID: `e4960fb5d47e466e7924c1740b8703120c6ed519` for the final
   R5-fixed candidate; the owner-accepted UI build was
   `4548463353ef583de798621dec726be1c82ea5fc`.
