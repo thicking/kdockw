@@ -23,7 +23,8 @@ unmodified on GitHub.
 > ```sh
 > cmake -S . -B build/v080-diagnostic-release \
 >   -DCMAKE_BUILD_TYPE=Release -DKDOCKW_DIAGNOSTIC_BUILD=ON -DBUILD_TESTING=ON \
->   -DCMAKE_INSTALL_PREFIX="$PWD/build/v080-diagnostic-release/stage"
+>   -DCMAKE_INSTALL_PREFIX="$PWD/build/v080-diagnostic-release/stage" \
+>   -DCatch2_DIR="$PWD/../../../build/_deps/catch2-prefix/lib/cmake/Catch2"
 > cmake --build build/v080-diagnostic-release --parallel
 > cmake --install build/v080-diagnostic-release
 > ```
