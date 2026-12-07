@@ -33,7 +33,7 @@ ITEMS_XPATH = TOOLBAR_XPATH + "/button"
 PREVIEW_XPATH = "//popup_menu"
 # The header close control is also a direct button; only thumbnail buttons
 # expose a direct title label.
-THUMBNAILS_XPATH = PREVIEW_XPATH + "/button[label]"
+THUMBNAILS_XPATH = PREVIEW_XPATH + "/button[label[@name!='']]"
 #: The Settings window's frame (SettingsDialog.qml, title "Settings").
 SETTINGS_XPATH = "/*/frame[@name='Settings']"
 #: AT-SPI role of a Kirigami/QQC2 Page: QQuickPage::accessibleRole() is

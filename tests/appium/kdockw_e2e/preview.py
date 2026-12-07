@@ -38,7 +38,7 @@ UNTYPED_BUFFER_WARNING = "invalid buffer type"
 
 #: Thumbnail buttons expose a title label as a direct child. Each thumbnail's
 #: own close control is a nested button under that row.
-THUMB_XPATH = PREVIEW_XPATH + "/button[label]"
+THUMB_XPATH = PREVIEW_XPATH + "/button[label[@name!='']]"
 HEADER_XPATH = PREVIEW_XPATH + "/label"
 SEPARATOR_XPATH = PREVIEW_XPATH + "/separator"
 
