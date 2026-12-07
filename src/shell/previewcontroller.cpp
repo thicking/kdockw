@@ -116,6 +116,10 @@ PreviewController::PreviewController(DockModel *model, DockView *dockView, KDock
         auto *presentationModel = m_model->dockPresentationModel();
         connect(presentationModel, &QAbstractItemModel::rowsInserted, this, &PreviewController::reconcileParentIndex);
         connect(presentationModel, &QAbstractItemModel::rowsRemoved, this, &PreviewController::reconcileParentIndex);
+        // Closing one window of a grouped row changes its stable entry ID
+        // without necessarily removing the row. Reconcile on data changes too,
+        // so the open preview follows the surviving window set.
+        connect(presentationModel, &QAbstractItemModel::dataChanged, this, &PreviewController::reconcileParentIndex);
         connect(presentationModel, &QAbstractItemModel::rowsMoved, this, &PreviewController::reconcileParentIndex);
         connect(presentationModel, &QAbstractItemModel::modelReset, this, &PreviewController::reconcileParentIndex);
     }
@@ -386,7 +390,10 @@ void PreviewController::reconcileParentIndexNow()
             }
             currentIndex = presentationModel->dockIndexForTaskIndex(taskIndex);
             if (currentIndex >= 0) {
-                m_parentEntryId = presentationModel->entryIdForDockIndex(currentIndex);
+                const QString entryId = presentationModel->entryIdForDockIndex(currentIndex);
+                if (!entryId.isEmpty()) {
+                    m_parentEntryId = entryId;
+                }
                 break;
             }
         }
