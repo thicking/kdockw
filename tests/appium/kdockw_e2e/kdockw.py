@@ -52,8 +52,8 @@ SETTINGS_PAGES_XPATH = SETTINGS_SIDEBAR_XPATH + "//list_item[starts-with(@descri
 #: does not shift item indices; the first-run auto-add has its own regression
 #: test. Override per test via KDockW(config=...).
 DEFAULT_CONFIG: dict[str, Any] = {
-    "PinnedLaunchers": [],
-    "DownloadsStackWidgetConfigured": True,
+    "General": {"PinnedLaunchers": []},
+    "DownloadsStack": {"DownloadsStackWidgetConfigured": True},
 }
 
 
@@ -125,10 +125,15 @@ class KDockW:
         cfg = DEFAULT_CONFIG if config is None else config
         if cfg:
             # Per-test marker settings replace the default mapping. Merge them
-            # over the default so controlled dock contents also suppress the
-            # first-run Downloads Stack unless a test explicitly enables it.
-            merged = dict(DEFAULT_CONFIG)
-            merged.update(cfg)
+            # over the default, preserving the KConfig group for each key, so
+            # controlled dock contents also suppress the first-run Downloads
+            # Stack unless a test explicitly enables it.
+            merged = kcfg.normalize(cfg)
+            defaults = kcfg.normalize(DEFAULT_CONFIG)
+            for group, values in defaults.items():
+                merged.setdefault(group, {})
+                for key, value in values.items():
+                    merged[group].setdefault(key, value)
             self.write_config(merged)
 
     # ---------------------------------------------------------------- lifecycle

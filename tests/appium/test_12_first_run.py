@@ -19,5 +19,5 @@ def test_first_run_adds_downloads_stack(kdockw) -> None:
         lambda: "Downloads" in kdockw.item_names(),
         message="first-run Downloads Stack item",
     )
-    settings = kdockw.read_config().get("General", {})
+    settings = kdockw.read_config().get("DownloadsStack", {})
     assert config.as_bool(settings.get("DownloadsStackWidgetConfigured", "false"))
