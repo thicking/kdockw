@@ -68,6 +68,24 @@ Item {
             compare(warning.visible, false)
         }
 
+        function test_compatibility_warning_wraps_without_eliding() {
+            const page = createTemporaryObject(behaviorPageComponent, stage)
+            verify(page, "BehaviorPage failed to load")
+            page.width = 600
+            page.visible = true
+            wait(100)
+            DockSettings.reservationStrategy = 1
+            wait(100)
+            const warning = T.findFirst(page, object => object.objectName === "plasmaCompatibilityWarning")
+            verify(warning, "compatibility warning is missing")
+            verify(warning.visible, "compatibility warning is not visible")
+            compare(warning.textItem.wrapMode, Text.Wrap)
+            compare(warning.textItem.elide, Text.ElideNone)
+            verify(warning.textItem.lineCount >= 2, "warning did not wrap to multiple lines")
+            verify(warning.textItem.contentWidth <= warning.textItem.width + 1,
+                   "warning text is wider than its available width")
+        }
+
         function test_compatibility_is_hidden_outside_always_visible() {
             const page = createTemporaryObject(behaviorPageComponent, stage)
             verify(page, "BehaviorPage failed to load")

@@ -615,6 +615,8 @@ SettingsPage {
                 && DockSettings.reservationStrategy === 1
             text: i18n("Experimental. A panel that overlaps the dock can still be displaced. KDockW falls back to Standard reservation if this configuration is unsupported.")
             textItem.color: Kirigami.Theme.neutralTextColor
+            textItem.wrapMode: Text.Wrap
+            textItem.elide: Text.ElideNone
         }
 
         FormCard.FormDelegateSeparator {
