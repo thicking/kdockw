@@ -83,6 +83,7 @@ PAGES = [
     "Window Preview",
     "Application Launcher",
     "Media Player",
+    "Downloads Stack",
     "About KDockW",
     "About KDE",
 ]
