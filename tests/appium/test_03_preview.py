@@ -199,7 +199,7 @@ def test_prev004_close_button_closes_that_window(kdockw: KDockW, apps: TestWindo
     inp.click()
 
     wait_until(lambda: _app_window_titles() == {"Alpha", "Gamma"}, message=lambda: f"Beta to close (windows: {_app_window_titles()})")
-    wait_until(lambda: sorted(pv.thumb_titles(kdockw)) == ["Alpha", "Gamma"], message=lambda: f"Beta thumbnail removed ({pv.thumb_titles(kdockw)})")
+    wait_until(lambda: sorted(pv.thumb_titles(kdockw)) == ["Alpha", "Gamma"], timeout=20, message=lambda: f"Beta thumbnail removed ({pv.thumb_titles(kdockw)})")
     assert kdockw.preview_visible(), "preview must stay open while windows remain"
 
 

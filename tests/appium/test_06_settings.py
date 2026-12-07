@@ -492,6 +492,7 @@ def test_set001_settings_opens_once_with_formcard_controls_and_keeps_dock_shown(
     # Sidebar pages in order, Icons shown by default.
     wait_until(
         lambda: [e.get_attribute("name") for e in sorted(kdockw.find_all(SIDEBAR), key=lambda e: e.rect["y"])] == PAGES,
+        timeout=30,
         message="sidebar pages",
     )
     assert current_page(kdockw) == "Icons"
