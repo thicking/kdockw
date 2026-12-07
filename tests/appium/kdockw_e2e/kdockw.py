@@ -124,17 +124,7 @@ class KDockW:
             (self.home / d).mkdir(parents=True, exist_ok=True)
         cfg = DEFAULT_CONFIG if config is None else config
         if cfg:
-            # Per-test marker settings replace the default mapping. Merge them
-            # over the default, preserving the KConfig group for each key, so
-            # controlled dock contents also suppress the first-run Downloads
-            # Stack unless a test explicitly enables it.
-            merged = kcfg.normalize(cfg)
-            defaults = kcfg.normalize(DEFAULT_CONFIG)
-            for group, values in defaults.items():
-                merged.setdefault(group, {})
-                for key, value in values.items():
-                    merged[group].setdefault(key, value)
-            self.write_config(merged)
+            self.write_config(cfg)
 
     # ---------------------------------------------------------------- lifecycle
     @property
@@ -313,7 +303,16 @@ class KDockW:
     # ------------------------------------------------------------------ config
     def write_config(self, settings: Mapping[str, Any]) -> None:
         """(Over)write kdockwrc. Takes effect on the next (re)start."""
-        kcfg.write_kdockwrc(self.config_path, settings)
+        # Defaults that keep the test dock deterministic belong to the config
+        # writer, because tests also rewrite the config after the fixture was
+        # constructed (and before restarting kdockw).
+        merged = kcfg.normalize(settings)
+        defaults = kcfg.normalize(DEFAULT_CONFIG)
+        for group, values in defaults.items():
+            merged.setdefault(group, {})
+            for key, value in values.items():
+                merged[group].setdefault(key, value)
+        kcfg.write_kdockwrc(self.config_path, merged)
 
     def read_config(self) -> dict[str, dict[str, str]]:
         """Parse the current kdockwrc: ``{group: {key: raw value}}``."""
