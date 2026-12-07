@@ -245,3 +245,30 @@ TEST_CASE("Suspending and re-evaluating does not leave a stale reservation", "[r
     CHECK(harness.surface->creates == 2);
     CHECK_FALSE(harness.doublePositiveZone);
 }
+
+TEST_CASE("Unlock recovery re-evaluates the reservation and recreates one helper", "[reservation][unlock]")
+{
+    // DockView::handleScreenLockChanged() destroys the helper on lock and must
+    // call updateReservation() on the unchanged unlock path.  This is the
+    // controller half of that contract: suspend followed by one evaluate()
+    // creates exactly one positive helper and releases the visual zone.
+    Harness harness;
+    auto controller = harness.controller();
+    auto value = request();
+    value.strategy = 1;
+    controller.evaluate(value);
+    controller.activatePending();
+    REQUIRE(harness.surface->active);
+
+    controller.suspend();
+    CHECK_FALSE(controller.surfaceActive());
+    CHECK_FALSE(harness.surface->active);
+
+    controller.evaluate(value);
+    controller.activatePending();
+    CHECK(controller.effectiveMode() == kdockw::ReservationMode::PlasmaCompatibility);
+    CHECK(controller.surfaceActive());
+    CHECK(controller.visualZone() == -1);
+    CHECK(harness.surface->creates == 2);
+    CHECK_FALSE(harness.doublePositiveZone);
+}

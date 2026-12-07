@@ -1456,6 +1456,10 @@ void DockView::handleScreenLockChanged(bool active)
         qCDebug(lcDockView) << "Screen unlocked — keeping current dock surface"
                             << (decision == UnlockRecoveryPolicy::Decision::Unchanged ? "(unchanged)" : "(no lock snapshot)");
         applyBackgroundStyle();
+        // suspend() destroys the separate reservation role on lock.  Keeping
+        // the visual surface does not recreate it; re-evaluate the unchanged
+        // request so the helper owns the reservation again after unlock.
+        updateReservation();
         if (m_geometryTraceEnabled) {
             traceLayerGeometry(QStringLiteral("after-unlock-surface-kept"));
             m_geometryTraceAfterFrame = QStringLiteral("unlock-surface-kept");
@@ -1477,6 +1481,7 @@ void DockView::handleScreenLockChanged(bool active)
     updateSize();
     applyBackgroundStyle();
     show();
+    updateReservation();
     if (m_geometryTraceEnabled) {
         traceLayerGeometry(QStringLiteral("after-unlock-show"));
         m_geometryTraceAfterFrame = QStringLiteral("unlock-recovery");
