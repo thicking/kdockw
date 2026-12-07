@@ -6,8 +6,9 @@ Branch: `feat/v080-always-visible-modes` (base `4ffa376`; commits `5ee9f96`
 implementation/tests, `25b9846` docs/roadmap/QA, `2a50aa4` evidence binding).
 The final branch HEAD is reported in the hand-off.
 
-Status: Review. Native VM acceptance is pending; no production integration or
-release was performed.
+Status: Review. Native technical checks were completed in the isolated Debian
+14 VM on 2026-12-07; owner manual acceptance and a green full CTest remain
+pending. No production integration or release was performed.
 
 ## Implemented contract
 
@@ -84,6 +85,58 @@ tools/kdockw-v080-dev-stop-and-restore
 - `msgfmt`, documentation SEO and `git diff --check` are run before hand-off.
 - The native diagnostic candidate is prepared with the
   `reservation-modes-review` profile; preflight only.
+
+## Native Debian 14 VM — 2026-12-07
+
+The candidate was rebuilt natively inside the isolated Debian 14 VM
+(Plasma 6.7.4, KWin 6.7.4, Qt 6.11.2, KF6 6.32, LayerShellQt 6.7.4,
+llvmpipe). Source HEAD was `5d8ea48` plus the local unlock fix `6df0db8`.
+The VM build produced a new candidate:
+
+- path `build/v080-diagnostic-release/stage/bin/kdockw`;
+- version `0.8.0-dev`;
+- GNU Build ID `5a26ed153c3a967b01e153bd2e39b0386d2c7eec`;
+- SHA-256 `c7bfeae0948b9f63eb7f78e1e25e4f6202d5b8fcec4e21574d675f6cd863708b`.
+
+Native observations with four native Plasma panels and a left Always Visible
+dock:
+
+| Mode | Work area | Helper | Top-left panel |
+|---|---|---|---|
+| Standard, panel-first | `[76,54,1164,746]` | absent | x=0 |
+| Standard, panel recreated after dock | `[76,54,1164,746]` | absent | **x=76** (reported defect) |
+| Compatibility, panel-first | `[76,54,1164,746]` | `[0,206.5,76,441]` | x=0 |
+| Compatibility, panel recreated after dock | `[76,54,1164,746]` | `[0,206.5,76,441]` | **x=0** |
+| No Reservation | `[0,54,1240,746]` | absent | x=0 |
+
+The helper protocol trace shows Bottom layer, scope `dock`, explicit Left
+anchor, exclusive zone 76, size 76×441, keyboard interactivity 0, and an empty
+`wl_region` input region. KWin reports the helper as `skipTaskbar`, with no
+caption or focus. A maximized control window reached `[76,54,1164,746]`.
+Short/long resting spans produced helper spans 174/441/633. The
+`overlap-compat` long-dock case reproduced the documented overlap
+(`83×22`-class) and is not claimed as collision detection.
+
+Lock/unlock initially destroyed the helper and left the work area at x=0.
+`DockView::handleScreenLockChanged()` now re-evaluates the unchanged
+reservation on the kept-surface path (and after the recovery path). Rebuild
+and native retest restored the helper and the 76 px reservation after unlock.
+The local fix commit is `6df0db8`; a controller regression test was added.
+
+Post-fix CTest in the VM:
+
+- Production: **320/321**, one failure in the known intermittent
+  `kdockw_hittest_tests` media-popup case.
+- Diagnostic: **326/328**, the same hittest failure and one skipped Wayland
+  launch test; the skipped test passed separately.
+- Isolated hittest retries were inconsistent (different edges failed), so the
+  full-suite failure is recorded rather than waived. No assertion was
+  weakened.
+
+Manual acceptance remains pending. The VM is left with the compatibility
+candidate running and the four native panels; mode switch and expected
+geometry are in
+`.agent-work/sessions/issue5-native-vm-2026-12-07/HANDOFF.md`.
 
 ## Manual acceptance matrix (dedicated VM only)
 

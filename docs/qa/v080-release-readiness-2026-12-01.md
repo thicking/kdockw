@@ -75,6 +75,33 @@ Details and results are in `v080-beta-release-infrastructure-2026-12-01.md`.
 The current `KDOCKW_VERSION` remains `0.7.2`; no beta version was prepared in
 this branch.
 
+## Native VM validation — 2026-12-07
+
+The Issue #5 candidate was rebuilt natively in the isolated Debian 14 VM
+(Plasma 6.7.4/KWin 6.7.4). Standard, Plasma Compatibility and No Reservation
+were exercised with four native panels:
+
+- Standard dock-first displaced the top-left panel to x=76.
+- Compatibility kept the top-left panel at x=0 with the same 76 px work-area
+  reservation; the helper was Bottom-layer, input-transparent, non-focusable
+  and absent from Task Manager.
+- No Reservation left the work area at x=0.
+- A maximized control window reached `[76,54,1164,746]`.
+- Lock/unlock initially lost the helper and reservation. The local fix
+  `6df0db8` re-evaluates the unchanged reservation on unlock; native retest
+  restored both.
+- The long-dock overlap (`overlap-compat`) remains a documented limitation.
+
+VM candidate: `0.8.0-dev`, GNU Build ID
+`5a26ed153c3a967b01e153bd2e39b0386d2c7eec`, SHA-256
+`c7bfeae0948b9f63eb7f78e1e25e4f6202d5b8fcec4e21574d675f6cd863708b`.
+
+Automated suites are **not fully green**: Production CTest 320/321 and
+Diagnostic 326/328 both fail the known intermittent
+`kdockw_hittest_tests` media-popup case; the skipped Wayland launch test
+passed separately. Issue #5 remains Review pending owner manual acceptance and
+a green full-suite run. No release is authorized.
+
 ## Release gate checklist
 
 - [x] Issue #5 decision recorded and returned to the v0.8.0 release scope.
