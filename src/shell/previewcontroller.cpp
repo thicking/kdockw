@@ -368,6 +368,36 @@ void PreviewController::reconcileParentIndex()
     }, Qt::QueuedConnection);
 }
 
+bool PreviewController::parentWindowStillExists() const
+{
+    if (m_parentWindowIds.isEmpty() || !m_model || !m_model->tasksModel()) {
+        return false;
+    }
+    auto *tasksModel = m_model->tasksModel();
+    const auto containsAny = [this](const QVariantList &ids) {
+        return std::any_of(ids.cbegin(), ids.cend(), [this](const QVariant &id) {
+            return m_parentWindowIds.contains(id.toString());
+        });
+    };
+    for (int row = 0; row < tasksModel->rowCount(); ++row) {
+        const QModelIndex parent = tasksModel->index(row, 0);
+        if (!parent.isValid()) {
+            continue;
+        }
+        if (containsAny(parent.data(TaskManager::AbstractTasksModel::WinIdList).toList())) {
+            return true;
+        }
+        const int childCount = tasksModel->rowCount(parent);
+        for (int child = 0; child < childCount; ++child) {
+            const QModelIndex idx = tasksModel->makeModelIndex(row, child);
+            if (idx.isValid() && containsAny(idx.data(TaskManager::AbstractTasksModel::WinIdList).toList())) {
+                return true;
+            }
+        }
+    }
+    return false;
+}
+
 void PreviewController::reconcileParentIndexNow()
 {
     if (m_parentEntryId.isEmpty()) {
@@ -399,12 +429,42 @@ void PreviewController::reconcileParentIndexNow()
         }
     }
     if (currentIndex < 0) {
+        if (parentWindowStillExists()) {
+            // The task tree can lose the old presentation entry ID before the
+            // queued presentation rebuild maps the surviving row. Keep the
+            // preview open and retry after that rebuild instead of treating
+            // the transient gap as "the whole app is gone".
+            QTimer::singleShot(0, this, &PreviewController::reconcileParentIndex);
+            return;
+        }
         hidePreview();
         return;
     }
     const int taskIndex = presentationModel->taskIndexForDockIndex(currentIndex);
+    const QModelIndex taskRow = m_model->tasksModel()->index(taskIndex, 0);
+    if (!taskRow.isValid()
+        || !taskRow.data(TaskManager::AbstractTasksModel::IsWindow).toBool()) {
+        // The running row becomes a launcher when its last window closes. The
+        // flag can also flip briefly while TaskManager rebuilds a group, so
+        // keep the preview alive while any of its original windows remains.
+        if (parentWindowStillExists()) {
+            QTimer::singleShot(0, this, &PreviewController::reconcileParentIndex);
+        } else {
+            hidePreview();
+        }
+        return;
+    }
+    const QVariantList currentWindowIds = m_model->windowIds(taskIndex);
+    if (currentWindowIds.isEmpty()) {
+        if (parentWindowStillExists()) {
+            QTimer::singleShot(0, this, &PreviewController::reconcileParentIndex);
+            return;
+        }
+        hidePreview();
+        return;
+    }
     m_parentWindowIds.clear();
-    for (const QVariant &id : m_model->windowIds(taskIndex)) {
+    for (const QVariant &id : currentWindowIds) {
         m_parentWindowIds.append(id.toString());
     }
     if (currentIndex != m_parentIndex || m_parentEntryId != previousEntryId) {

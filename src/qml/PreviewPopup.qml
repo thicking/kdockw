@@ -300,19 +300,12 @@ Item {
         }
         function onRowsRemoved() {
             if (PreviewController.visible && PreviewController.parentIndex >= 0) {
-                // Child removed: check if parent still valid
-                let parentIdx = PreviewController.parentIndex
-                let parentTaskIndex = DockModel.dockPresentationModel.taskIndexForDockIndex(parentIdx)
-                if (parentTaskIndex < 0) {
-                    PreviewController.hidePreview()
-                    return
-                }
-                let parentModelIdx = DockModel.tasksModel.index(parentTaskIndex, 0)
-                if (!parentModelIdx.valid) {
-                    PreviewController.hidePreview()
-                } else {
-                    root.rebuildChildModel("rows-removed")
-                }
+                // A grouped row can briefly lose its presentation mapping while
+                // TaskManager rebuilds the surviving window set. Rebuilding
+                // here keeps the thumbnails current; PreviewController decides
+                // whether the app is really gone and hides the preview only
+                // after none of its windows is left.
+                root.rebuildChildModel("rows-removed")
             }
         }
     }

@@ -200,6 +200,7 @@ Q_SIGNALS:
 
 private:
     [[nodiscard]] int taskIndexForParent() const;
+    [[nodiscard]] bool parentWindowStillExists() const;
     void reconcileParentIndex();
     void reconcileParentIndexNow();
     void updateInputRegion();
