@@ -14,13 +14,18 @@ import com.thicking.kdockw 1.0
 KSvg.FrameSvgItem {
     id: root
 
-    imagePath: "widgets/panel-background"
+    // Load only after ImageSet points at the Plasma theme: an image path set
+    // at construction resolves against KSvg's application-specific default
+    // directory and stays blank when that directory has no panel artwork.
+    imagePath: ""
 
     function applyPlasmaTheme() {
         KSvg.ImageSet.basePath = "plasma/desktoptheme/"
         if (typeof DockTheme !== "undefined") {
             KSvg.ImageSet.imageSetName = DockTheme.themeName
         }
+        root.imagePath = ""
+        root.imagePath = "widgets/panel-background"
     }
 
     Component.onCompleted: applyPlasmaTheme()

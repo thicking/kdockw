@@ -39,6 +39,7 @@ This is a public beta for users who want to test the new features and report pro
 
 ### Fixed
 
+- Closing one window from a grouped window preview no longer closes the whole preview. The remaining windows stay visible, and keyboard focus moves to the remaining thumbnail and back to the dock after the last window closes.
 - Fixed the experimental Plasma panel compatibility warning in Settings so its full text wraps instead of being clipped.
 - Panel Inherit now draws the selected Plasma panel background, including the transparency and tint of a custom desktop theme, instead of an Acrylic-style tint.
 - Fixed the GitHub rate-limit message in Settings so its full explanation and next allowed check time wrap instead of being cut off.

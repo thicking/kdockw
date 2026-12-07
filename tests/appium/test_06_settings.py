@@ -687,7 +687,10 @@ def test_set004_acrylic_background_applies_live(kdockw: KDockW, apps: TestWindow
         message="acrylic noise grain on the dock panel",
     )
     m0, m1 = mean(inherited), mean(after)
-    assert max(abs(a - b) for a, b in zip(m0, m1)) < 16, f"acrylic tint should keep the panel colour: {m0} -> {m1}"
+    # Panel Inherit paints the Plasma panel artwork at its own alpha, while
+    # Acrylic draws the tint directly; both stay neutral and visually close,
+    # but they are not expected to have identical luminance.
+    assert max(abs(a - b) for a, b in zip(m0, m1)) < 32, f"acrylic tint should stay close to the panel colour: {m0} -> {m1}"
     assert settings_windows(kdockw), "style change must not close Settings"
 
 
