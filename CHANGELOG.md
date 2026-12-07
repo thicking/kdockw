@@ -8,6 +8,10 @@ carried forward from the Krema-based development period.
 
 ## [Unreleased]
 
+## [0.8.0-beta.1] - 2026-12-07
+
+This is a public beta for users who want to test the new features and report problems. Stable users should stay on v0.7.2.
+
 ### Added
 
 - Added Stable and Beta update channels. Stable notifies only about stable releases; Beta also includes beta versions and release candidates, but not draft, nightly, development or arbitrary test releases. Version selection uses Semantic Versioning precedence, so beta.10 is newer than beta.2 and a final release is newer than its release candidates.
@@ -51,6 +55,8 @@ carried forward from the Krema-based development period.
 - Trash now shows a standard KDE error message when moving a file or emptying the trash fails, instead of only writing the failure to the application log.
 - Emptying the Trash no longer reports success while the trash is still full, and it cannot overlap with a file move that is still in progress.
 - Rejected relative and non-local file drops on the Trash instead of allowing KIO to resolve them in a different directory.
+- Notification badges now clear correctly after all notifications are read or dismissed, including after a dock restart.
+
 
 ## [0.7.2] - 2026-11-25
 

@@ -1,3 +1,16 @@
+kdockw (0.8.0~beta.1-1) unstable; urgency=medium
+
+  * Public beta with adaptive dock sizing, overflow protection, Downloads Stack,
+    Trash widget, launcher improvements, Panel Inherit, and Stable/Beta update
+    channels.
+  * Add experimental Plasma panel compatibility reservation for Always visible
+    docks; Standard remains the default.
+  * Keep the auto-hidden dock visible after a file drop and clear notification
+    badges after all notifications are read or dismissed.
+  * Improve Wayland hit-testing and magnification handoff around media popups.
+
+ -- thicking <thicking@gmail.com>  Mon, 07 Dec 2026 00:00:00 +0500
+
 kdockw (0.7.2-1) unstable; urgency=medium
 
   * Keep the auto-hidden dock visible after a file drop.

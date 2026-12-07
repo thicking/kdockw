@@ -11,12 +11,13 @@ Commits: `4980ea0` (release tooling), `2b8b122` (Issue #5/readiness docs),
 `fca1e88` (package build evidence). The final branch HEAD is reported in the
 task hand-off.
 
-Status: implementation in review; no version bump, tag or publication.
+Status: owner-accepted on 2026-12-07 and integrated into the v0.8.0-beta.1 release candidate. No tag or publication was performed by the infrastructure branch itself.
 
 ## Scope
 
-Extend the existing GitHub release tooling for public beta and RC tags without
-changing the current `KDOCKW_VERSION` (`0.7.2`). The work covers tag parsing,
+Extend the existing GitHub release tooling for public beta and RC tags. The
+implementation branch kept `KDOCKW_VERSION` at `0.7.2`; the later release
+commit sets it to `0.8.0-beta.1`. The work covers tag parsing,
 the full application version, native Debian/RPM package versions, GitHub
 pre-release metadata, regression tests and safe local verification.
 
@@ -72,12 +73,16 @@ runtime dependencies.
 
 ## Verification
 
-- Python release suite: **163 tests run, 0 failed, 1 opt-in skip**.
+- Python release suite: **164 tests run, 0 failed, 1 opt-in skip** (final audit 2026-12-07).
 - CMake version metadata and mapping: **4/4 targeted tests passed**
   (`kdockw_version_metadata`, `kdockw_version_mapping`,
   `kdockw_version_metadata_stable`, `kdockw_distro_source_version`).
 - Full production CTest on this branch: **312/312 passed**; the branch carries
   one additional mapping test beyond the historical 311 on this base.
+- Final tooling audit 2026-12-07: 22/22 GitHub metadata tests, 6/6 version
+  mappings, Debian and Fedora RPM ordering, Update Checker 13/13, KSvg policy
+  5/5. The opt-in real-LFS test fails because the repository media are direct
+  PNG blobs rather than LFS pointers; this is a fixture limitation.
 - Temporary beta.1 and rc.1 source trees passed both
   `release_common.check_source_versions()` and
   `tests/check_version_metadata.cmake`; the stable/development fixture also
@@ -101,8 +106,9 @@ runtime dependencies.
   `0.8.0-0.1.beta.1` < `0.8.0-0.1.beta.2` < `0.8.0-0.1.beta.10` <
   `0.8.0-0.1.rc.1` < `0.8.0-1`.
 - The local packages were built from an exported temporary source tree whose
-  version metadata was rewritten to `0.8.0-beta.1`; the branch still declares
-  `0.7.2`. No package was installed on the host.
+  version metadata was rewritten to `0.8.0-beta.1`. They are historical
+  evidence, not artifacts of the final integration HEAD. No package was
+  installed on the host.
 - Package hashes:
   - Debian 13: `61e0dffbb9f8893f7d09d39f91e08a02df3f60b472207eeba5a540359a89651c`
   - Ubuntu 26.04: `4db1a91ac5d8270cea165aa460ce3881cc3149b6273764bf2135e3b81ed95e77`
@@ -110,7 +116,6 @@ runtime dependencies.
 
 ## Not verified
 
-- Owner acceptance of this release infrastructure.
 - A real signed beta tag and GitHub pre-release.
 - Exact-SHA Distro E2E and the complete release gate.
 - Real GitHub Latest state after a pre-release publication.
