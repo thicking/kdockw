@@ -63,6 +63,21 @@ correctly; the historical note is retained. The exact fixing commit cannot be
 proven from the available history; the last badge-lifecycle changes are
 `0778648` and `c87cbfb`.
 
+KDockW v0.8.0-beta.3 was published on 2026-12-08 from commit
+`992d1373427f8e46ab227e6d4f18c93676a77374` with signed tag
+`kdockw-v0.8.0-beta.3` (tag object
+`367dfc20217f643d1ec1260ccdc0f44414d38c72`), verified with the pinned key.
+Exact-SHA Distro E2E
+[47916190736](https://github.com/thicking/kdockw/actions/runs/47916190736)
+passed on Debian 13, Ubuntu 26.04 and Fedora 45, including the Ubuntu/Fedora
+two-output suites and the three-output selected-subset test. Production and
+Diagnostic CTest passed 328/328 and 335/335; the Python release suite passed
+169 tests with one opt-in skip. The public
+[GitHub Pre-release](https://github.com/thicking/kdockw/releases/tag/kdockw-v0.8.0-beta.3)
+contains the source archive, all three required packages, and `SHA256SUMS`;
+the publisher verified every asset against the prepared context, and stable
+v0.7.2 remains the Latest release.
+
 AUR, OBS, COPR, and Launchpad/PPA are inactive. Optional adapter scripts may
 remain in the repository, but the release CLI's `all` selection means GitHub
 only. No release preflight or gate may require credentials, accounts, projects,
