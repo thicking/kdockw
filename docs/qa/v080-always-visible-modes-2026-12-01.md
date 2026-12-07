@@ -6,9 +6,11 @@ Branch: `feat/v080-always-visible-modes` (base `4ffa376`; commits `5ee9f96`
 implementation/tests, `25b9846` docs/roadmap/QA, `2a50aa4` evidence binding).
 The final branch HEAD is reported in the hand-off.
 
-Status: Review. Native technical checks were completed in the isolated Debian
-14 VM on 2026-12-07; owner manual acceptance and a green full CTest remain
-pending. No production integration or release was performed.
+Status: Done — owner accepted the native VM result on 2026-12-07. The
+experimental warning text was subsequently wrapped in Settings → Behavior
+(`da6c10a`) and verified visually and by a QML regression test. The unrelated
+intermittent `kdockw_hittest_tests` media-popup case remains a separate
+release-gate concern. No production integration or release was performed.
 
 ## Implemented contract
 
@@ -133,10 +135,33 @@ Post-fix CTest in the VM:
   full-suite failure is recorded rather than waived. No assertion was
   weakened.
 
-Manual acceptance remains pending. The VM is left with the compatibility
-candidate running and the four native panels; mode switch and expected
-geometry are in
+Owner acceptance was completed on 2026-12-07. The VM is left with the
+compatibility candidate running and the four native panels; mode switch and
+expected geometry are in
 `.agent-work/sessions/issue5-native-vm-2026-12-07/HANDOFF.md`.
+
+### Settings warning wrap fix — 2026-12-07
+
+The owner found one UI remark after acceptance: the orange warning under
+**Plasma panel compatibility (experimental)** did not fit the Behavior page
+width and was elided. The text was unchanged; `BehaviorPage.qml` now sets:
+
+```qml
+textItem.wrapMode: Text.Wrap
+textItem.elide: Text.ElideNone
+```
+
+The warning renders on two lines and the full text is visible. Commit
+`da6c10a` also adds a QML regression test that checks `Text.Wrap`,
+`Text.ElideNone`, at least two rendered lines and no horizontal overflow.
+Targeted Production and Diagnostic `qml_tst_reservation_settings` and
+`qml_tst_settings_layout` pass.
+
+UI-fix candidate: `0.8.0-dev`, GNU Build ID
+`e3b3752a1eb98b80dbeb7e1c651e3918781c3da8`, SHA-256
+`aa5583ad46b57529f5a083d93c6c1f526e4ef3ffa635d0b23281dc08e406e01c`.
+Visual evidence:
+`.agent-work/sessions/issue5-native-vm-2026-12-07/evidence/settings-behavior-final-clean.png`.
 
 ## Manual acceptance matrix (dedicated VM only)
 

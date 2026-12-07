@@ -19,7 +19,7 @@ The owner reversed the earlier deferral:
 - Unresolved foreign-panel overlap is documented; KDockW does not claim
   automatic detection of every panel intersection.
 - Unsupported geometry or initialization falls back safely to Standard.
-- Issue #5 remains open until results are confirmed.
+- Issue #5 is owner-accepted and `done`; results are confirmed.
 
 The host-based Plasma harness remains retired. Any native reproduction or
 acceptance must use a dedicated VM with full process, UID, IPC and runtime
@@ -35,10 +35,9 @@ isolation. No nested KWin or test `plasmashell` was started for this record.
 - Panel Inherit (Issue #4) is `done`: owner accepted **6/6 PASS** on the same
   candidate; the functional integration commit remains `becfa33`.
 - Issue #3 remains `blocked` on reporter/compositor evidence.
-- Issue #5 reservation modes are `review` on
-  `feat/v080-always-visible-modes`; implementation and automated tests are
-  complete, VM/manual acceptance is pending.
-- Nine of thirteen v0.8.0 workstreams are complete.
+- Issue #5 reservation modes are `done`: owner accepted the native VM result;
+  a follow-up warning wrap fix `da6c10a` is included and verified.
+- Ten of thirteen v0.8.0 workstreams are complete.
 - Beta Release Infrastructure is `review` on
   `feat/v080-beta-release-infrastructure`.
 - Integration Acceptance & Release Readiness remains `todo`.
@@ -55,8 +54,8 @@ Candidate: `feat/v080-update-channels`, HEAD `9abafe0`.
   and persistence.
 
 Both functional tasks are `done` in PM Compass and the roadmaps. GitHub Issues
-remain open until a release. Issue #5 remains `review` pending isolated VM
-acceptance; Issue #3 remains `blocked`.
+remain open until a release. Issue #5 was accepted on 2026-12-07 and its
+experimental warning wrap fix is complete; Issue #3 remains `blocked`.
 
 ## Beta release infrastructure
 
@@ -99,16 +98,18 @@ VM candidate: `0.8.0-dev`, GNU Build ID
 Automated suites are **not fully green**: Production CTest 320/321 and
 Diagnostic 326/328 both fail the known intermittent
 `kdockw_hittest_tests` media-popup case; the skipped Wayland launch test
-passed separately. Issue #5 remains Review pending owner manual acceptance and
-a green full-suite run. No release is authorized.
+passed separately. Issue #5 is owner-accepted and `done`; the warning wrap fix is verified. The
+unrelated intermittent hittest failure remains a separate release-gate
+concern. No release is authorized.
 
 ## Release gate checklist
 
 - [x] Issue #5 decision recorded and returned to the v0.8.0 release scope.
-- [x] Roadmap, QA and PM Compass reflect the three-mode contract and keep Issue #5 open.
-- [x] Issue #5 implementation and automated lifecycle/geometry tests completed
-  (Production 320/320; Diagnostic 327/327).
-- [ ] Issue #5 VM/manual acceptance of experimental mode and documented overlap limits.
+- [x] Roadmap, QA and PM Compass reflect the three-mode contract and owner acceptance.
+- [x] Issue #5 implementation, automated lifecycle/geometry tests, native VM
+  acceptance and warning-wrap UI test completed. The full CTest hittest case
+  remains separately unstable and is not waived.
+- [x] Issue #5 VM/manual acceptance of experimental mode and documented overlap limits (owner accepted 2026-12-07).
 - [x] Stable & Beta Update Channels manually accepted (6/6, 2026-12-02).
 - [x] Panel Inherit owner visual acceptance (6/6, 2026-12-02).
 - [ ] Issue #3 reporter evidence or an agreed non-blocking disposition.

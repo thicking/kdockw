@@ -34,6 +34,7 @@ carried forward from the Krema-based development period.
 
 ### Fixed
 
+- Fixed the experimental Plasma panel compatibility warning in Settings so its full text wraps instead of being clipped.
 - Panel Inherit now draws the selected Plasma panel background, including the transparency and tint of a custom desktop theme, instead of an Acrylic-style tint.
 - Fixed the GitHub rate-limit message in Settings so its full explanation and next allowed check time wrap instead of being cut off.
 - Fixed a brief wrong icon on a neighbouring running app after a pinned folder was removed from the dock.
