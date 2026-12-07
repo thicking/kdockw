@@ -763,11 +763,16 @@ Item {
             compare(thumbs(popup)[0].title, "Kate")
         }
 
-        function test_removedParentHidesPreview() {
+        function test_removedParentWaitsForControllerHide() {
             let popup = makePopup()
             show(2, "Okular")
             DockModel.tasksModel.removeTask(2)
-            tryVerify(() => PreviewController.callsTo("hidePreview").length === 1)
+            // A row can be temporarily unmapped while TaskManager rebuilds a
+            // group. PreviewPopup must not hide itself from that transient
+            // state; PreviewController reconciles the surviving window set
+            // and owns the hide decision.
+            wait(50)
+            compare(PreviewController.callsTo("hidePreview").length, 0)
         }
 
         function test_clickThumbnailActivatesThatWindow_data() {
