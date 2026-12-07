@@ -137,6 +137,22 @@ Screenshots:
 background, and a live theme change updates it. Acrylic remains independent of
 the theme artwork.
 
+## Owner acceptance — 2026-12-02
+
+The owner accepted Issue #4 on the `feat/v080-update-channels` candidate
+(HEAD `9abafe0`, which includes the Panel Inherit implementation), **6/6
+PASS**, no remarks:
+
+1. Theme inheritance — PASS.
+2. Style switching — PASS.
+3. Transparency — PASS.
+4. Plasma theme change without restart — PASS.
+5. Settings preview — PASS.
+6. Popup windows — PASS.
+
+The functional commit remains `becfa33`; the accepted candidate SHA is
+`9abafe0`.
+
 ## Owner acceptance checklist
 
 1. Unlock the Plasma session (the investigation session was locked).

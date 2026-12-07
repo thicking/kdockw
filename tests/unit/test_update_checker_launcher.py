@@ -217,6 +217,18 @@ class DesktopMetadataTests(unittest.TestCase):
                     launcher.run_diagnostic_session(Path("/tmp/kdockw"), Path(temp), True, session_environment)
             launch.assert_not_called()
 
+    def test_channel_fixture_contains_consistent_stable_and_prerelease_metadata(self) -> None:
+        import json
+
+        entries = json.loads(launcher.make_channel_fixture())
+        versions = {entry["tag_name"]: entry for entry in entries}
+        self.assertFalse(versions["kdockw-v0.8.0"]["prerelease"])
+        self.assertTrue(versions["kdockw-v0.8.0-beta.1"]["prerelease"])
+        self.assertTrue(versions["kdockw-v0.8.0-rc.1"]["prerelease"])
+        self.assertTrue(versions["kdockw-v0.9.0-dev"]["prerelease"])
+        self.assertTrue(versions["kdockw-v0.9.0"]["draft"])
+        self.assertFalse(any(entry["tag_name"] == "v0.12.0" for entry in entries))
+
     def test_mock_scenario_file_switches_rate_limit_and_up_to_date(self) -> None:
         with tempfile.TemporaryDirectory() as temp:
             scenario = Path(temp) / "scenario"

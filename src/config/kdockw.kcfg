@@ -16,6 +16,13 @@
       <default>true</default>
     </entry>
 
+    <entry name="UpdateChannel" type="Int">
+      <label>Update channel (0=Stable, 1=Beta)</label>
+      <default>0</default>
+      <min>0</min>
+      <max>1</max>
+    </entry>
+
     <entry name="LastSuccessfulUpdateCheck" type="String">
       <label>Time of the last successful update check</label>
       <default></default>

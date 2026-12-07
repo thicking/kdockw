@@ -277,6 +277,15 @@ class DockSettings : public QObject {
 | `RunningIndicatorSize` | int | `5` | Marker size in Qt logical pixels (2–12); the dock reserves twice this value across its cross-axis for the marker band |
 | `RunningIndicatorColorMode` | int | `1` | Marker color source (0 = current Kirigami theme text color, 1 = custom color) |
 | `RunningIndicatorColor` | QString | `#ffffffff` | Custom marker color; used when `RunningIndicatorColorMode=1` |
+| `CheckForUpdatesAutomatically` | bool | true | Check the selected update channel automatically about every three hours |
+| `NotifyAboutUpdates` | bool | true | Show a KDE notification for a newer release in the selected channel |
+| `UpdateChannel` | int | `0` | Update channel: 0 = Stable, 1 = Beta. When the key is absent, stable builds use Stable and public beta/RC builds use Beta; internal `-dev` builds use Stable |
+| `LastSuccessfulUpdateCheck` | QString | empty | UTC timestamp of the last successful release-catalog check |
+| `LastAutomaticUpdateAttempt` | QString | empty | UTC timestamp of the last update-check attempt, used for transient retry |
+| `CachedReleaseVersion` / `CachedReleaseUrl` | QString | empty | Last validated release and canonical GitHub release page |
+| `ReleasesApiETag` | QString | empty | Conditional request validator for the GitHub Releases catalog |
+| `LastNotifiedReleaseVersion` | QString | empty | Last release announced to the user for notification deduplication |
+| `ReleaseApiRetryAfter` | QString | empty | UTC server rate-limit deadline |
 
 `ReserveScreenSpace` is a global `[General]` setting. The Behavior switch is shown only when `VisibilityMode=0` (Always visible). The dock applies a changed value while running and persists it for the next start. Auto hide and Dodge modes keep their existing platform behavior rather than using this reservation setting. `ReservationStrategy=1` is an explicit opt-in experimental mode: the visual dock releases its positive zone and a separate transparent, input-transparent Layer Shell surface owns the reservation. Missing values mean Standard; turning reservation off writes `false`/`0`. The requested mode and the effective fallback are kept distinct.
 

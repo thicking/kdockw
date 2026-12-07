@@ -227,8 +227,13 @@ Kirigami.AbstractApplicationWindow {
     Component {
         id: aboutPageComponent
         FormCard.AboutPage {
+            id: aboutPage
             objectName: "aboutPage"
             aboutData: SettingsWindow.aboutData
+
+            function updateChannelLabel(channel) {
+                return channel === 1 ? i18n("Beta") : i18n("Stable")
+            }
 
             FormCard.FormHeader {
                 objectName: "updateChecksSectionHeader"
@@ -239,9 +244,40 @@ Kirigami.AbstractApplicationWindow {
                 FormCard.FormSwitchDelegate {
                     objectName: "automaticUpdateChecksSwitch"
                     text: i18n("Automatically check for updates")
-                    description: i18n("Check for stable KDockW releases about every 3 hours while the dock is running.")
+                    description: i18n("Check for KDockW releases about every 3 hours while the dock is running.")
                     checked: UpdateChecker.automaticChecksEnabled
                     onToggled: UpdateChecker.automaticChecksEnabled = checked
+                }
+
+                FormCard.FormDelegateSeparator {}
+
+                FormCard.FormComboBoxDelegate {
+                    id: updateChannelSelector
+                    objectName: "updateChannelSelector"
+                    text: i18n("Update channel")
+                    description: UpdateChecker.updateChannel === 1
+                        ? i18n("Receive notifications for beta versions, release candidates and stable releases. Pre-release versions may contain bugs.")
+                        : i18n("Receive notifications only for stable releases.")
+                    displayMode: FormCard.FormComboBoxDelegate.ComboBox
+                    comboBoxDelegate: Delegates.RoundedItemDelegate {
+                        required property int index
+                        text: aboutPage.updateChannelLabel(index)
+                        highlighted: updateChannelSelector.highlightedIndex === index
+                    }
+                    model: [0, 1]
+                    currentIndex: UpdateChecker.updateChannel
+                    displayText: aboutPage.updateChannelLabel(UpdateChecker.updateChannel)
+                    onActivated: index => {
+                        if (index === 0 || index === 1)
+                            UpdateChecker.updateChannel = index
+                    }
+                }
+
+                FormCard.FormTextDelegate {
+                    objectName: "updateChannelWarning"
+                    visible: UpdateChecker.updateChannel === 1
+                    text: i18n("Pre-release versions may contain bugs.")
+                    textItem.color: Kirigami.Theme.neutralTextColor
                 }
 
                 FormCard.FormDelegateSeparator {}
@@ -249,7 +285,7 @@ Kirigami.AbstractApplicationWindow {
                 FormCard.FormSwitchDelegate {
                     objectName: "updateNotificationsSwitch"
                     text: i18n("Notify about new versions")
-                    description: i18n("Show a KDE notification when a newer stable release is available.")
+                    description: i18n("Show a KDE notification when a newer release is available in the selected channel.")
                     checked: UpdateChecker.notificationsEnabled
                     onToggled: UpdateChecker.notificationsEnabled = checked
                 }
@@ -299,8 +335,10 @@ Kirigami.AbstractApplicationWindow {
                 FormCard.FormTextDelegate {
                     objectName: "availableRelease"
                     visible: UpdateChecker.updateAvailable
-                    text: i18n("Version %1 is available", UpdateChecker.latestReleaseVersion)
-                    description: i18n("Only stable KDockW releases are shown.")
+                    text: i18n("Version %1 is available", UpdateChecker.latestReleaseDisplayVersion)
+                    description: UpdateChecker.latestReleasePrerelease
+                        ? i18n("Pre-release from the Beta channel.")
+                        : i18n("Stable release.")
                 }
 
                 FormCard.FormDelegateSeparator {}

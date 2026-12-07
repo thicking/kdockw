@@ -43,8 +43,11 @@ timer and the startup evaluation remain the fallback.
 ## HTTP and cache rules
 
 - Production requests use only
-  `https://api.github.com/repos/thicking/kdockw/releases` and never attach an
-  authentication token.
+  `https://api.github.com/repos/thicking/kdockw/releases?per_page=100` and
+  never attach an authentication token.
+- A GitHub `Link: rel="next"` catalog page is followed (up to five pages) and
+  the pages are combined before selection. The first page's ETag is retained;
+  a 304 reuses the validated cached release.
 - Qt's transfer timeout is 15 seconds. The decoded response is capped at
   1 MiB, and only HTTP 200 or a cache-backed HTTP 304 is considered successful.
 - Requests include `If-None-Match` when a GitHub ETag is stored. A 304 reuses
@@ -74,13 +77,28 @@ while it is active, and Settings shows the reason and the earliest retry time
 instead of silently doing nothing. The detail label wraps to the available
 width and the FormCard height grows with it, so the retry time is not clipped.
 
-## Release and version selection
+## Update channels and version selection
 
-Only non-draft, non-prerelease tags matching `kdockw-vX.Y.Z` are candidates.
-Krema tags and malformed or unrelated tag names are ignored. Components are
-compared numerically, not lexicographically. Installed `X.Y.Z-dev` versions are
-treated as prereleases below the corresponding stable `X.Y.Z`, so the matching
-stable release is offered. Equal or older versions are not announced.
+The accepted **Stable** channel offers only non-draft stable tags matching
+`kdockw-vX.Y.Z`. The **Beta** channel offers stable tags plus public
+`beta.N`/`rc.N` prereleases. Drafts, alpha/nightly/development tags, arbitrary
+test tags, and releases whose GitHub `prerelease` flag disagrees with the tag
+are ignored. A stable tag incorrectly flagged prerelease is never offered.
+
+Selection uses SemVer 2.0.0 precedence, not GitHub order:
+
+- `0.8.0-beta.2 < 0.8.0-beta.10 < 0.8.0-rc.1 < 0.8.0`;
+- `0.8.0 < 0.8.1-beta.1 < 0.8.1`;
+- build metadata is ignored and the optional `v` prefix is accepted;
+- the internal `-dev` suffix sorts below all public prereleases.
+
+Equal or older versions are never offered, including after a Beta -> Stable
+channel switch. Stable is the effective default when `UpdateChannel` is absent
+for a stable or internal-dev build; a public beta/RC build defaults to Beta.
+An explicitly saved channel is preserved. An invalid stored value safely falls
+back to Stable. Changing the channel clears an incompatible cached release and
+the catalog ETag, and performs one immediate check when automatic checks are
+enabled. It never overrides disabled automatic checks.
 
 ## KDE notifications
 
@@ -91,12 +109,15 @@ release URL. KDockW does not change Plasma's Do Not Disturb setting.
 
 `LastNotifiedReleaseVersion` deduplicates announcements across successful 200
 responses, 304 responses, restarts, wake-ups and temporary API errors. A truly
-newer stable release produces one new notification.
+newer release in the selected channel produces one new notification. Beta and
+RC releases use a pre-release title and the full `v0.8.0-beta.2` tag; stable
+releases keep the existing notification text.
 
-The UI preferences, latest validated release, ETag, successful check time,
-attempt time, notification deduplication version, and rate-limit backoff use
-the existing KConfigXT `General` group in `kdockwrc`. No new user-visible
-interval setting was added.
+The UI preferences, `UpdateChannel`, latest validated release, ETag,
+successful check time, attempt time, notification deduplication version, and
+rate-limit backoff use the existing KConfigXT `General` group in `kdockwrc`.
+`UpdateChannel=0` is Stable and `1` is Beta. No new user-visible interval
+setting was added.
 
 ## Manual KDE notification test
 
@@ -123,7 +144,11 @@ user's `kdockwrc`.
 
 The launcher takes session and XDG paths from the active `plasmashell` process,
 using the user systemd manager as fallback; it never requires terminal XDG
-values to match. Immediately after spawn, it verifies the diagnostic executable
+values to match. The separate `update-channel-review` profile sets the mock
+scenario to a synthetic catalog containing `0.7.2`, `0.8.0-beta.1`,
+`0.8.0-beta.2`, `0.8.0-rc.1`, `0.8.0`, `0.8.1-beta.1`, an ignored
+`0.9.0-dev`, and a draft `0.9.0`. Stable selects `0.8.0`; Beta selects
+`0.8.1-beta.1`. No fixture is published as a GitHub release. Immediately after spawn, it verifies the diagnostic executable
 and an allowlist of session/mock variables through `/proc/<pid>`. Because
 `/proc/<pid>/environ` can be briefly empty while `exec` installs the new address
 space, verification waits for a stable, fully populated observation with a
@@ -164,3 +189,19 @@ those environment values are compiled into diagnostic builds only, require the
 loopback mock as well, and are logged by the checker. Production builds ignore
 them and always use three hours and 15 minutes. No hidden short-interval
 production setting exists.
+
+
+## Public beta release tooling
+
+Update checking supports prerelease tags, but the existing release automation
+still accepts only stable `vX.Y.Z` tags and creates releases without the GitHub
+`prerelease` flag. Before publishing `v0.8.0-beta.1`, the release tooling must
+add:
+
+- prerelease tag parsing and asset/source-version mapping;
+- Debian `0.8.0~beta.1` and RPM `Version: 0.8.0` / `Release: 0.1.beta.1`
+  package versions;
+- `prerelease=true` on publication while keeping the latest stable release
+  marked Latest.
+
+This document records the required changes; no beta tag or release was created.

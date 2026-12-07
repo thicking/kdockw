@@ -17,6 +17,7 @@ import sys
 import threading
 import time
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from urllib.parse import urlsplit
 
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -161,30 +162,47 @@ def verify_launched_process(pid: int, binary: Path, expected_environment: Mappin
         raise RuntimeError("diagnostic process environment mismatch for: " + ", ".join(sorted(mismatched)))
 
 
-def make_release(version: str) -> bytes:
+def make_release(version: str, prerelease: bool = False) -> bytes:
     return json.dumps(
-        [
-            {
-                "url": f"https://api.github.com/repos/thicking/kdockw/releases/{version}",
-                "assets_url": f"https://api.github.com/repos/thicking/kdockw/releases/{version}/assets",
-                "upload_url": f"https://uploads.github.com/repos/thicking/kdockw/releases/{version}/assets{{?name,label}}",
-                "html_url": f"https://github.com/thicking/kdockw/releases/tag/kdockw-v{version}",
-                "id": 900000000 + int(version.rsplit(".", 1)[1]),
-                "tag_name": f"kdockw-v{version}",
-                "target_commitish": "main",
-                "name": f"KDockW v{version} (local test fixture)",
-                "draft": False,
-                "prerelease": False,
-                "created_at": "2026-11-07T00:00:00Z",
-                "published_at": "2026-11-07T00:00:00Z",
-                "assets": [],
-                "tarball_url": f"https://api.github.com/repos/thicking/kdockw/tarball/kdockw-v{version}",
-                "zipball_url": f"https://api.github.com/repos/thicking/kdockw/zipball/kdockw-v{version}",
-                "body": "Local notification test fixture. No release was created on GitHub.",
-            }
-        ],
+        [release_entry(version, prerelease=prerelease)],
         separators=(",", ":"),
     ).encode("utf-8")
+
+
+def release_entry(version: str, *, prerelease: bool = False, draft: bool = False) -> dict:
+    return {
+        "url": f"https://api.github.com/repos/thicking/kdockw/releases/{version}",
+        "assets_url": f"https://api.github.com/repos/thicking/kdockw/releases/{version}/assets",
+        "upload_url": f"https://uploads.github.com/repos/thicking/kdockw/releases/{version}/assets{{?name,label}}",
+        "html_url": f"https://github.com/thicking/kdockw/releases/tag/kdockw-v{version}",
+        "id": 900000000 + len(version),
+        "tag_name": f"kdockw-v{version}",
+        "target_commitish": "main",
+        "name": f"KDockW v{version} (local test fixture)",
+        "draft": draft,
+        "prerelease": prerelease,
+        "created_at": "2026-11-07T00:00:00Z",
+        "published_at": "2026-11-07T00:00:00Z",
+        "assets": [],
+        "tarball_url": f"https://api.github.com/repos/thicking/kdockw/tarball/kdockw-v{version}",
+        "zipball_url": f"https://api.github.com/repos/thicking/kdockw/zipball/kdockw-v{version}",
+        "body": "Local diagnostic fixture. No release was created on GitHub.",
+    }
+
+
+def make_channel_fixture() -> bytes:
+    """Stable/Beta channel fixture; all versions are synthetic and local."""
+    entries = [
+        release_entry("0.7.2"),
+        release_entry("0.8.0-beta.1", prerelease=True),
+        release_entry("0.8.0-beta.2", prerelease=True),
+        release_entry("0.8.0-rc.1", prerelease=True),
+        release_entry("0.8.0"),
+        release_entry("0.8.1-beta.1", prerelease=True),
+        release_entry("0.9.0-dev", prerelease=True),
+        release_entry("0.9.0", draft=True),
+    ]
+    return json.dumps(entries, separators=(",", ":")).encode("utf-8")
 
 
 def desktop_exec_token(path: Path) -> str:
@@ -349,7 +367,9 @@ class ReleasesHandler(BaseHTTPRequestHandler):
     server_version = "KDockWLocalReleasesMock/1.0"
 
     def _send_release(self, version: str, etag: str) -> None:
-        body = make_release(version)
+        self._send_body(make_release(version), etag)
+
+    def _send_body(self, body: bytes, etag: str) -> None:
         self.send_response(200)
         self.send_header("Content-Type", "application/vnd.github+json; charset=utf-8")
         self.send_header("ETag", etag)
@@ -360,11 +380,22 @@ class ReleasesHandler(BaseHTTPRequestHandler):
 
     def do_GET(self) -> None:  # noqa: N802 - BaseHTTPRequestHandler API
         global MOCK_REQUEST_COUNT
-        if self.path != API_PATH:
+        if urlsplit(self.path).path != API_PATH:
             self.send_error(404)
             return
 
         scenario = mock_scenario()
+        if scenario == "channel-fixture":
+            etag = '"kdockw-channel-fixture"'
+            if self.headers.get("If-None-Match") == etag:
+                self.send_response(304)
+                self.send_header("ETag", etag)
+                self.send_header("Content-Length", "0")
+                self.end_headers()
+                return
+            print(f"[local mock] GET {API_PATH}: returning stable/beta channel fixture", flush=True)
+            self._send_body(make_channel_fixture(), etag)
+            return
         if scenario is None:
             # Preserve the two-fixture selector used by the manual notification
             # test, while allowing a caller to supply versions above the
@@ -494,7 +525,7 @@ def run_diagnostic_session(
     print(f"Mock-only API: {environment['KDOCKW_DIAGNOSTIC_RELEASE_API_URL']}")
     print("Diagnostic notification metadata: installed knotifications6/kdockw.notifyrc")
     print(f"Release-open action log: {opened_log}")
-    print("The mock serves only stable fixtures 0.3.1 and 0.3.2 on 127.0.0.1. Close KDockW normally to exit.", flush=True)
+    print("The mock serves only local synthetic releases on 127.0.0.1. Close KDockW normally to exit.", flush=True)
 
     runner = None
     old_sigterm_handler = signal.signal(signal.SIGTERM, terminate_on_sigterm)

@@ -149,6 +149,193 @@ TEST_CASE("Release versions are compared numerically and recognize development b
     CHECK(kdockw::canonicalReleaseUrl(QStringLiteral("0.3.0-dev")).isEmpty());
 }
 
+TEST_CASE("Semantic version precedence covers prereleases and build metadata", "[updates][version][semver]")
+{
+    struct Row {
+        const char *left;
+        const char *right;
+        int expected;
+    };
+    const Row rows[] = {
+        {"0.8.0-beta.1", "0.8.0-beta.2", -1},
+        {"0.8.0-beta.2", "0.8.0-beta.10", -1},
+        {"0.8.0-beta.2", "0.8.0-beta.999999999999999999999", -1},
+        {"0.8.0-beta.10", "0.8.0-rc.1", -1},
+        {"0.8.0-rc.1", "0.8.0-rc.2", -1},
+        {"0.8.0-rc.2", "0.8.0", -1},
+        {"0.8.0", "0.8.1-beta.1", -1},
+        {"0.8.1-beta.1", "0.8.1", -1},
+        {"0.8.0-dev", "0.8.0-beta.1", -1},
+        {"0.8.0-alpha.1", "0.8.0-beta.1", -1},
+        {"0.8.0-beta", "0.8.0-beta.1", -1},
+        {"v0.8.0", "0.8.0", 0},
+        {"0.8.0+linux", "0.8.0", 0},
+        {"1.0.0", "0.99.99", 1},
+        {"0.8.0-beta.2", "0.8.0-beta.2", 0},
+    };
+    for (const Row &row : rows) {
+        INFO(row.left << " vs " << row.right);
+        const auto comparison = kdockw::compareVersions(QString::fromLatin1(row.left), QString::fromLatin1(row.right));
+        REQUIRE(comparison);
+        CHECK(*comparison == row.expected);
+    }
+
+    for (const char *invalid : {"0.8", "0.8.0.1", "01.8.0", "0.8.0-", "0.8.0-beta.", "0.8.0-beta.01", "0.8.0+", "0.8.0-beta..1", "v"}) {
+        INFO(invalid);
+        CHECK_FALSE(kdockw::isValidInstalledVersion(QString::fromLatin1(invalid)));
+        CHECK_FALSE(kdockw::compareVersions(QString::fromLatin1(invalid), QStringLiteral("0.8.0")));
+    }
+
+    CHECK(kdockw::isValidInstalledVersion(QStringLiteral("0.8.0-beta.1")));
+    CHECK(kdockw::isValidInstalledVersion(QStringLiteral("0.8.0+metadata")));
+    CHECK(kdockw::isPublicPrereleaseVersion(QStringLiteral("0.8.0-beta.2")));
+    CHECK(kdockw::isPublicPrereleaseVersion(QStringLiteral("0.8.0-rc.1")));
+    CHECK_FALSE(kdockw::isPublicPrereleaseVersion(QStringLiteral("0.8.0-alpha.1")));
+    CHECK_FALSE(kdockw::isPublicPrereleaseVersion(QStringLiteral("0.8.0-dev")));
+    CHECK(kdockw::isAllowedReleaseVersion(QStringLiteral("0.8.0"), kdockw::UpdateChannel::Stable));
+    CHECK_FALSE(kdockw::isAllowedReleaseVersion(QStringLiteral("0.8.0-beta.1"), kdockw::UpdateChannel::Stable));
+    CHECK(kdockw::isAllowedReleaseVersion(QStringLiteral("0.8.0-beta.1"), kdockw::UpdateChannel::Beta));
+    CHECK_FALSE(kdockw::isAllowedReleaseVersion(QStringLiteral("0.8.0-dev"), kdockw::UpdateChannel::Beta));
+    CHECK(kdockw::canonicalReleaseUrl(QStringLiteral("v0.8.0-beta.1"))
+          == QUrl(QStringLiteral("https://github.com/thicking/kdockw/releases/tag/kdockw-v0.8.0-beta.1")));
+}
+
+TEST_CASE("Channel selection never offers a downgrade or a disallowed prerelease", "[updates][channel][matrix]")
+{
+    struct Row {
+        const char *installed;
+        kdockw::UpdateChannel channel;
+        const char *available;
+        bool expectedUpdate;
+    };
+    const Row rows[] = {
+        {"0.7.2", kdockw::UpdateChannel::Stable, "0.8.0-beta.1", false},
+        {"0.7.2", kdockw::UpdateChannel::Beta, "0.8.0-beta.1", true},
+        {"0.8.0-beta.1", kdockw::UpdateChannel::Beta, "0.8.0-beta.2", true},
+        {"0.8.0-beta.2", kdockw::UpdateChannel::Beta, "0.8.0-beta.10", true},
+        {"0.8.0-beta.2", kdockw::UpdateChannel::Beta, "0.8.0-rc.1", true},
+        {"0.8.0-beta.2", kdockw::UpdateChannel::Stable, "0.7.2", false},
+        {"0.8.0-beta.2", kdockw::UpdateChannel::Stable, "0.8.0", true},
+        {"0.8.0-rc.1", kdockw::UpdateChannel::Beta, "0.8.0", true},
+        {"0.8.0", kdockw::UpdateChannel::Beta, "0.8.0-rc.1", false},
+        {"0.8.0", kdockw::UpdateChannel::Beta, "0.8.1-beta.1", true},
+        {"0.8.0", kdockw::UpdateChannel::Stable, "0.8.1-beta.1", false},
+        {"0.8.0", kdockw::UpdateChannel::Stable, "0.8.1", true},
+    };
+    for (const Row &row : rows) {
+        INFO(row.installed << " / " << static_cast<int>(row.channel) << " / " << row.available);
+        const bool allowed = kdockw::isAllowedReleaseVersion(QString::fromLatin1(row.available), row.channel);
+        const auto comparison = kdockw::compareVersions(QString::fromLatin1(row.available), QString::fromLatin1(row.installed));
+        REQUIRE(comparison);
+        CHECK((allowed && *comparison > 0) == row.expectedUpdate);
+    }
+}
+
+TEST_CASE("Release catalog selects the newest version allowed by each channel", "[updates][catalog][channel]")
+{
+    const QByteArray body = jsonArray({
+        release(QStringLiteral("0.7.2")),
+        release(QStringLiteral("0.8.0-beta.1"), false, true),
+        release(QStringLiteral("0.8.0-beta.2"), false, true),
+        release(QStringLiteral("0.8.0-rc.1"), false, true),
+        release(QStringLiteral("0.8.0")),
+        release(QStringLiteral("0.8.1-beta.1"), false, true),
+        release(QStringLiteral("0.9.0-dev"), false, true),
+        release(QStringLiteral("0.9.0"), true, false),
+    });
+
+    const auto stable = kdockw::parseReleaseCatalog(body, kdockw::UpdateChannel::Stable);
+    REQUIRE(stable.valid);
+    REQUIRE(stable.latest);
+    CHECK(stable.latest->version == QLatin1String("0.8.0"));
+
+    const auto beta = kdockw::parseReleaseCatalog(body, kdockw::UpdateChannel::Beta);
+    REQUIRE(beta.valid);
+    REQUIRE(beta.latest);
+    CHECK(beta.latest->version == QLatin1String("0.8.1-beta.1"));
+
+    const auto onlyPrereleases = kdockw::parseReleaseCatalog(
+        jsonArray({release(QStringLiteral("0.8.0-beta.2"), false, true)}), kdockw::UpdateChannel::Stable);
+    REQUIRE(onlyPrereleases.valid);
+    CHECK_FALSE(onlyPrereleases.latest);
+
+    const auto inconsistentBeta = kdockw::parseReleaseCatalog(
+        jsonArray({release(QStringLiteral("0.8.2-beta.1"), false, false)}), kdockw::UpdateChannel::Beta);
+    REQUIRE(inconsistentBeta.valid);
+    CHECK_FALSE(inconsistentBeta.latest);
+
+    const auto inconsistentStable = kdockw::parseReleaseCatalog(
+        jsonArray({release(QStringLiteral("0.8.2"), false, true)}), kdockw::UpdateChannel::Beta);
+    REQUIRE(inconsistentStable.valid);
+    CHECK_FALSE(inconsistentStable.latest);
+
+    const QJsonObject arbitraryEntry{
+        {QStringLiteral("tag_name"), QStringLiteral("kdockw-v0.9.0-nightly.1")},
+        {QStringLiteral("draft"), false},
+        {QStringLiteral("prerelease"), true},
+        {QStringLiteral("html_url"), QStringLiteral("https://github.com/thicking/kdockw/releases/tag/kdockw-v0.9.0-nightly.1")},
+    };
+    const auto arbitrary = kdockw::parseReleaseCatalog(jsonArray({arbitraryEntry}), kdockw::UpdateChannel::Beta);
+    REQUIRE(arbitrary.valid);
+    CHECK_FALSE(arbitrary.latest);
+}
+
+TEST_CASE("Update channel defaults and persistence follow stable, beta and dev builds", "[updates][settings][channel]")
+{
+    auto makeChecker = [](TemporarySettings &config, const QString &installedVersion) {
+        config.settings.setCheckForUpdatesAutomatically(false);
+        config.settings.save();
+        return std::make_unique<kdockw::ReleaseUpdateChecker>(&config.settings, installedVersion);
+    };
+
+    {
+        TemporarySettings config;
+        auto checker = makeChecker(config, QStringLiteral("0.7.2"));
+        CHECK(checker->updateChannel() == static_cast<int>(kdockw::UpdateChannel::Stable));
+    }
+    {
+        TemporarySettings config;
+        auto checker = makeChecker(config, QStringLiteral("0.8.0-beta.1"));
+        CHECK(checker->updateChannel() == static_cast<int>(kdockw::UpdateChannel::Beta));
+    }
+    {
+        TemporarySettings config;
+        auto checker = makeChecker(config, QStringLiteral("0.8.0-dev"));
+        CHECK(checker->updateChannel() == static_cast<int>(kdockw::UpdateChannel::Stable));
+    }
+    {
+        TemporarySettings config;
+        config.settings.config()->group(QStringLiteral("General")).writeEntry(QStringLiteral("UpdateChannel"), 99);
+        config.settings.save();
+        auto checker = makeChecker(config, QStringLiteral("0.7.2"));
+        CHECK(checker->updateChannel() == static_cast<int>(kdockw::UpdateChannel::Stable));
+    }
+    {
+        TemporarySettings config;
+        auto checker = makeChecker(config, QStringLiteral("0.7.2"));
+        QSignalSpy channelSpy(checker.get(), &kdockw::ReleaseUpdateChecker::updateChannelChanged);
+        checker->setUpdateChannel(static_cast<int>(kdockw::UpdateChannel::Beta));
+        CHECK(channelSpy.count() == 1);
+        CHECK(config.settings.updateChannel() == 1);
+        KDockWSettings restarted;
+        restarted.setSharedConfig(KSharedConfig::openConfig(config.directory.filePath(QStringLiteral("kdockwrc")), KConfig::SimpleConfig));
+        restarted.load();
+        CHECK(restarted.updateChannel() == 1);
+        kdockw::ReleaseUpdateChecker afterRestart(&restarted, QStringLiteral("0.7.2"));
+        CHECK(afterRestart.updateChannel() == static_cast<int>(kdockw::UpdateChannel::Beta));
+    }
+    {
+        TemporarySettings config;
+        auto checker = makeChecker(config, QStringLiteral("0.8.0-beta.1"));
+        config.settings.setCachedReleaseVersion(QStringLiteral("0.8.0-beta.1"));
+        config.settings.setCachedReleaseUrl(kdockw::canonicalReleaseUrl(QStringLiteral("0.8.0-beta.1")).toString(QUrl::FullyEncoded));
+        config.settings.save();
+        checker->setUpdateChannel(static_cast<int>(kdockw::UpdateChannel::Stable));
+        CHECK(checker->latestReleaseVersion().isEmpty());
+        CHECK(checker->status() == kdockw::ReleaseUpdateChecker::NotChecked);
+    }
+}
+
 TEST_CASE("Release catalog filters tags and chooses the greatest stable version", "[updates][catalog]")
 {
     const QByteArray body = jsonArray({
@@ -219,6 +406,69 @@ TEST_CASE("Update checker handles GitHub HTTP response, ETag cache, and notifica
     QSignalSpy afterRestartNotification(&afterRestart, &kdockw::ReleaseUpdateChecker::newReleaseAvailable);
     afterRestart.checkAutomaticallyIfDue();
     CHECK(afterRestartNotification.count() == 0);
+}
+
+TEST_CASE("Changing the update channel revalidates and checks once", "[updates][channel][http]")
+{
+    TemporarySettings config;
+    LocalApi api;
+    const QByteArray catalog = jsonArray({
+        release(QStringLiteral("0.8.0")),
+        release(QStringLiteral("0.8.1-beta.1"), false, true),
+    });
+    api.responseFactory = [&catalog](const QByteArray &, int) {
+        return LocalApi::httpResponse(200, catalog, {{QByteArrayLiteral("ETag"), QByteArrayLiteral("\"channels\"")}});
+    };
+    config.settings.setCheckForUpdatesAutomatically(true);
+    config.settings.save();
+
+    kdockw::ReleaseUpdateChecker checker(&config.settings, QStringLiteral("0.7.2"), api.url());
+    QSignalSpy notificationSpy(&checker, &kdockw::ReleaseUpdateChecker::newReleaseAvailable);
+    CHECK(checker.updateChannel() == static_cast<int>(kdockw::UpdateChannel::Stable));
+
+    checker.checkManually();
+    QTRY_COMPARE_WITH_TIMEOUT(checker.latestReleaseVersion(), QStringLiteral("0.8.0"), 5000);
+    CHECK(checker.latestReleaseDisplayVersion() == QLatin1String("v0.8.0"));
+    CHECK_FALSE(checker.latestReleasePrerelease());
+    CHECK(notificationSpy.count() == 1);
+
+    checker.setUpdateChannel(static_cast<int>(kdockw::UpdateChannel::Beta));
+    QTRY_COMPARE_WITH_TIMEOUT(checker.latestReleaseVersion(), QStringLiteral("0.8.1-beta.1"), 5000);
+    CHECK(checker.latestReleaseDisplayVersion() == QLatin1String("v0.8.1-beta.1"));
+    CHECK(checker.latestReleasePrerelease());
+    CHECK(checker.updateChannel() == static_cast<int>(kdockw::UpdateChannel::Beta));
+    CHECK(api.requestCount == 2);
+    CHECK(notificationSpy.count() == 2);
+
+    checker.setUpdateChannel(static_cast<int>(kdockw::UpdateChannel::Stable));
+    QTRY_COMPARE_WITH_TIMEOUT(checker.latestReleaseVersion(), QStringLiteral("0.8.0"), 5000);
+    CHECK(api.requestCount == 3);
+    CHECK(checker.updateAvailable());
+}
+
+TEST_CASE("Release catalog follows GitHub pagination without losing the ETag", "[updates][catalog][pagination]")
+{
+    TemporarySettings config;
+    LocalApi api;
+    const QByteArray firstPage = jsonArray({release(QStringLiteral("0.7.2"))});
+    const QByteArray secondPage = jsonArray({release(QStringLiteral("0.8.0"))});
+    const QString nextUrl = api.url().toString() + QStringLiteral("?per_page=100&page=2");
+    api.responseFactory = [&firstPage, &secondPage, &nextUrl](const QByteArray &request, int index) {
+        if (index == 0) {
+            CHECK(request.startsWith(QByteArrayLiteral("GET /repos/thicking/kdockw/releases?per_page=100")));
+            return LocalApi::httpResponse(200, firstPage,
+                                          {{QByteArrayLiteral("ETag"), QByteArrayLiteral("\"first\"")},
+                                           {QByteArrayLiteral("Link"), ('<' + nextUrl.toUtf8() + QByteArrayLiteral(">; rel=\"next\""))}});
+        }
+        CHECK(request.contains(QByteArrayLiteral("page=2")));
+        return LocalApi::httpResponse(200, secondPage);
+    };
+
+    kdockw::ReleaseUpdateChecker checker(&config.settings, QStringLiteral("0.7.2"), api.url());
+    checker.checkManually();
+    QTRY_COMPARE_WITH_TIMEOUT(checker.latestReleaseVersion(), QStringLiteral("0.8.0"), 5000);
+    CHECK(api.requestCount == 2);
+    CHECK(config.settings.releasesApiETag() == QLatin1String("\"first\""));
 }
 
 TEST_CASE("Update checker does not offer an equal or older stable version", "[updates][version][http]")

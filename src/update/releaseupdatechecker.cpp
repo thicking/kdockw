@@ -7,6 +7,7 @@
 #include "kdockw.h"
 #include "updatecheckschedule.h"
 
+#include <KConfigGroup>
 #include <KLocalizedString>
 
 #include <QDBusConnection>
@@ -33,31 +34,108 @@ namespace
 {
 
 constexpr qsizetype kMaximumResponseSize = 1024 * 1024;
+constexpr qsizetype kMaximumCatalogResponseSize = 5 * 1024 * 1024;
+constexpr int kMaximumReleasePages = 5;
 constexpr int kTransferTimeoutMs = 15000;
 // Qt timers use a monotonic clock. Re-evaluating at least hourly bounds the
 // delay after a wall-clock jump without polling the network.
 constexpr qint64 kMaximumScheduleTimerMs = 60 * 60 * 1000;
-const QRegularExpression kVersionPattern(QStringLiteral(R"(^(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)(-dev)?$)"));
-const QRegularExpression kReleaseTagPattern(QStringLiteral(R"(^kdockw-v(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$)"));
+const QRegularExpression kVersionCorePattern(QStringLiteral(R"(^(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$)"));
+const QRegularExpression kVersionIdentifierPattern(QStringLiteral(R"(^[0-9A-Za-z-]+$)"));
+const QRegularExpression kReleaseLinkPattern(QStringLiteral(R"(<([^>]+)>\s*;\s*rel="next")"));
+
+bool isNumericIdentifier(const QString &identifier);
 
 struct ParsedVersion {
     std::array<QString, 3> components;
+    QStringList prerelease;
     bool development = false;
+    bool hasBuildMetadata = false;
 };
 
-std::optional<ParsedVersion> parseVersion(const QString &version)
+std::optional<ParsedVersion> parseVersion(const QString &input)
 {
-    const auto match = kVersionPattern.match(version);
-    if (!match.hasMatch()) {
+    QString version = input.trimmed();
+    if (version.startsWith(QLatin1Char('v')) && version.size() > 1 && version.at(1).isDigit()) {
+        version.remove(0, 1);
+    }
+
+    QString coreAndPrerelease = version;
+    bool hasBuildMetadata = false;
+    const int plus = version.indexOf(QLatin1Char('+'));
+    if (plus >= 0) {
+        const QString build = version.mid(plus + 1);
+        const QStringList buildIdentifiers = build.split(QLatin1Char('.'));
+        if (build.isEmpty()) {
+            return std::nullopt;
+        }
+        for (const QString &identifier : buildIdentifiers) {
+            if (!kVersionIdentifierPattern.match(identifier).hasMatch()) {
+                return std::nullopt;
+            }
+        }
+        hasBuildMetadata = true;
+        coreAndPrerelease = version.left(plus);
+    }
+
+    const int dash = coreAndPrerelease.indexOf(QLatin1Char('-'));
+    const QString core = dash >= 0 ? coreAndPrerelease.left(dash) : coreAndPrerelease;
+    const auto coreMatch = kVersionCorePattern.match(core);
+    if (!coreMatch.hasMatch()) {
         return std::nullopt;
     }
-    return ParsedVersion{{match.captured(1), match.captured(2), match.captured(3)}, !match.captured(4).isEmpty()};
+
+    ParsedVersion parsed;
+    parsed.components = {coreMatch.captured(1), coreMatch.captured(2), coreMatch.captured(3)};
+    parsed.hasBuildMetadata = hasBuildMetadata;
+
+    if (dash >= 0) {
+        const QString prerelease = coreAndPrerelease.mid(dash + 1);
+        if (prerelease.isEmpty()) {
+            return std::nullopt;
+        }
+        const QStringList identifiers = prerelease.split(QLatin1Char('.'));
+        for (const QString &identifier : identifiers) {
+            if (!kVersionIdentifierPattern.match(identifier).hasMatch()) {
+                return std::nullopt;
+            }
+            if (isNumericIdentifier(identifier) && identifier.size() > 1 && identifier.startsWith(QLatin1Char('0'))) {
+                return std::nullopt;
+            }
+            parsed.prerelease.append(identifier);
+        }
+    }
+
+    parsed.development = parsed.prerelease.size() == 1 && parsed.prerelease.first() == QLatin1String("dev");
+    return parsed;
+}
+
+bool isNumericIdentifier(const QString &identifier)
+{
+    return !identifier.isEmpty()
+        && std::all_of(identifier.cbegin(), identifier.cend(), [](QChar character) {
+               return character >= QLatin1Char('0') && character <= QLatin1Char('9');
+           });
 }
 
 int compareNumericComponent(const QString &left, const QString &right)
 {
     if (left.size() != right.size()) {
         return left.size() < right.size() ? -1 : 1;
+    }
+    const int lexical = QString::compare(left, right, Qt::CaseSensitive);
+    return lexical < 0 ? -1 : (lexical > 0 ? 1 : 0);
+}
+
+int comparePrereleaseIdentifiers(const QString &left, const QString &right)
+{
+    const bool leftNumeric = isNumericIdentifier(left);
+    const bool rightNumeric = isNumericIdentifier(right);
+    if (leftNumeric && rightNumeric) {
+        return compareNumericComponent(left, right);
+    }
+    if (leftNumeric != rightNumeric) {
+        return leftNumeric ? -1 : 1;
     }
     const int lexical = QString::compare(left, right, Qt::CaseSensitive);
     return lexical < 0 ? -1 : (lexical > 0 ? 1 : 0);
@@ -73,6 +151,12 @@ bool isSafeApiEndpoint(const QUrl &url)
     return url.scheme() == QLatin1String("http") && (url.host() == QLatin1String("127.0.0.1") || url.host() == QLatin1String("::1"));
 }
 
+bool isSameReleaseEndpoint(const QUrl &candidate, const QUrl &base)
+{
+    return candidate.isValid() && candidate.scheme() == base.scheme() && candidate.host() == base.host()
+        && candidate.port() == base.port() && candidate.path() == base.path();
+}
+
 std::optional<QUrl> parseReleaseUrl(const QString &value, const QString &version)
 {
     const QUrl url(value, QUrl::StrictMode);
@@ -81,6 +165,19 @@ std::optional<QUrl> parseReleaseUrl(const QString &value, const QString &version
         return std::nullopt;
     }
     return expected;
+}
+
+std::optional<QString> releaseVersionFromTag(const QString &tag)
+{
+    static const QString prefix = QStringLiteral("kdockw-v");
+    if (!tag.startsWith(prefix)) {
+        return std::nullopt;
+    }
+    const QString version = tag.mid(prefix.size());
+    if (!isAllowedReleaseVersion(version, UpdateChannel::Beta)) {
+        return std::nullopt;
+    }
+    return version;
 }
 
 QByteArray headerValue(QNetworkReply *reply, const QByteArray &name)
@@ -155,6 +252,40 @@ std::optional<QDateTime> parseServerRetryDeadline(QNetworkReply *reply, const QD
 
 } // namespace
 
+bool isPublicPrereleaseVersion(const QString &version)
+{
+    const auto parsed = parseVersion(version);
+    if (!parsed || parsed->hasBuildMetadata || parsed->prerelease.size() != 2) {
+        return false;
+    }
+    const QString kind = parsed->prerelease.at(0);
+    const QString number = parsed->prerelease.at(1);
+    return (kind == QLatin1String("beta") || kind == QLatin1String("rc")) && isNumericIdentifier(number);
+}
+
+bool isAllowedReleaseVersion(const QString &version, UpdateChannel channel)
+{
+    const auto parsed = parseVersion(version);
+    if (!parsed || parsed->hasBuildMetadata) {
+        return false;
+    }
+    if (parsed->prerelease.isEmpty()) {
+        return true;
+    }
+    if (parsed->development || !isPublicPrereleaseVersion(version)) {
+        return false;
+    }
+    return channel == UpdateChannel::Beta;
+}
+
+QString releaseDisplayVersion(const QString &version)
+{
+    if (version.isEmpty() || version.startsWith(QLatin1Char('v'))) {
+        return version;
+    }
+    return QLatin1Char('v') + version;
+}
+
 bool isValidInstalledVersion(const QString &version)
 {
     return parseVersion(version).has_value();
@@ -173,21 +304,43 @@ std::optional<int> compareVersions(const QString &left, const QString &right)
             return comparison;
         }
     }
+
+    if (lhs->prerelease.isEmpty() || rhs->prerelease.isEmpty()) {
+        if (lhs->prerelease.isEmpty() && rhs->prerelease.isEmpty()) {
+            return 0;
+        }
+        return lhs->prerelease.isEmpty() ? 1 : -1;
+    }
     if (lhs->development != rhs->development) {
         return lhs->development ? -1 : 1;
     }
-    return 0;
+
+    const qsizetype count = std::min(lhs->prerelease.size(), rhs->prerelease.size());
+    for (qsizetype i = 0; i < count; ++i) {
+        const int comparison = comparePrereleaseIdentifiers(lhs->prerelease.at(i), rhs->prerelease.at(i));
+        if (comparison != 0) {
+            return comparison;
+        }
+    }
+    if (lhs->prerelease.size() == rhs->prerelease.size()) {
+        return 0;
+    }
+    return lhs->prerelease.size() < rhs->prerelease.size() ? -1 : 1;
 }
 
 QUrl canonicalReleaseUrl(const QString &version)
 {
-    if (!parseVersion(version) || version.endsWith(QLatin1String("-dev"))) {
+    if (!isAllowedReleaseVersion(version, UpdateChannel::Beta)) {
         return {};
     }
-    return QUrl(QStringLiteral("https://github.com/thicking/kdockw/releases/tag/kdockw-v%1").arg(version));
+    QString normalized = version;
+    if (normalized.startsWith(QLatin1Char('v'))) {
+        normalized.remove(0, 1);
+    }
+    return QUrl(QStringLiteral("https://github.com/thicking/kdockw/releases/tag/kdockw-v%1").arg(normalized));
 }
 
-ReleaseCatalogResult parseReleaseCatalog(const QByteArray &json)
+ReleaseCatalogResult parseReleaseCatalog(const QByteArray &json, UpdateChannel channel)
 {
     QJsonParseError parseError;
     const QJsonDocument document = QJsonDocument::fromJson(json, &parseError);
@@ -202,9 +355,9 @@ ReleaseCatalogResult parseReleaseCatalog(const QByteArray &json)
         }
         const QJsonObject object = value.toObject();
         const QString tag = object.value(QStringLiteral("tag_name")).toString();
-        const auto tagMatch = kReleaseTagPattern.match(tag);
-        if (!tagMatch.hasMatch()) {
-            continue; // Historical Krema tags and unrelated repositories/releases.
+        const auto version = releaseVersionFromTag(tag);
+        if (!version) {
+            continue; // Historical Krema tags, unrelated test tags and arbitrary suffixes.
         }
 
         const QJsonValue draftValue = object.value(QStringLiteral("draft"));
@@ -213,18 +366,27 @@ ReleaseCatalogResult parseReleaseCatalog(const QByteArray &json)
         if (!draftValue.isBool() || !prereleaseValue.isBool() || !htmlUrlValue.isString()) {
             return {false, std::nullopt, QStringLiteral("Release entry is missing required fields")};
         }
-        if (draftValue.toBool() || prereleaseValue.toBool()) {
+        if (draftValue.toBool()) {
             continue;
         }
 
-        const QString version = tag.mid(QStringLiteral("kdockw-v").size());
-        const auto validatedUrl = parseReleaseUrl(htmlUrlValue.toString(), version);
+        const bool isPrerelease = isPublicPrereleaseVersion(*version);
+        if (isPrerelease != prereleaseValue.toBool()) {
+            // The GitHub flag and the SemVer tag must agree. A beta mistakenly
+            // published as a stable release is never offered by either channel.
+            continue;
+        }
+        if (channel == UpdateChannel::Stable && isPrerelease) {
+            continue;
+        }
+
+        const auto validatedUrl = parseReleaseUrl(htmlUrlValue.toString(), *version);
         if (!validatedUrl) {
             return {false, std::nullopt, QStringLiteral("Release URL does not match the KDockW release tag")};
         }
 
-        if (!latest || compareVersions(version, latest->version).value_or(-1) > 0) {
-            latest = StableRelease{version, *validatedUrl};
+        if (!latest || compareVersions(*version, latest->version).value_or(-1) > 0) {
+            latest = StableRelease{*version, *validatedUrl};
         }
     }
     return {true, latest, {}};
@@ -306,7 +468,7 @@ ReleaseUpdateChecker::ReleaseUpdateChecker(KDockWSettings *settings,
 
     const QString cachedVersion = m_settings->cachedReleaseVersion();
     const QUrl cachedUrl = canonicalReleaseUrl(cachedVersion);
-    if (!cachedUrl.isEmpty()) {
+    if (!cachedUrl.isEmpty() && releaseAllowedForChannel(cachedVersion)) {
         m_latestVersion = cachedVersion;
         m_latestUrl = cachedUrl;
         if (updateAvailable()) {
@@ -375,7 +537,7 @@ QString ReleaseUpdateChecker::statusMessage() const
     case UpToDate:
         return i18n("You are using the latest version");
     case UpdateAvailable:
-        return i18n("Version %1 is available", m_latestVersion);
+        return i18n("Version %1 is available", latestReleaseDisplayVersion());
     case Failed:
         return i18n("Could not check for updates");
     case NotChecked:
@@ -408,6 +570,82 @@ bool ReleaseUpdateChecker::updateAvailable() const
 {
     const auto comparison = compareVersions(m_latestVersion, m_installedVersion);
     return comparison && *comparison > 0;
+}
+
+QString ReleaseUpdateChecker::latestReleaseDisplayVersion() const
+{
+    return releaseDisplayVersion(m_latestVersion);
+}
+
+bool ReleaseUpdateChecker::latestReleasePrerelease() const
+{
+    return isPublicPrereleaseVersion(m_latestVersion);
+}
+
+UpdateChannel ReleaseUpdateChecker::effectiveUpdateChannel() const
+{
+    const KConfigGroup group(m_settings->config(), QStringLiteral("General"));
+    if (!group.hasKey(QStringLiteral("UpdateChannel"))) {
+        return isPublicPrereleaseVersion(m_installedVersion) ? UpdateChannel::Beta : UpdateChannel::Stable;
+    }
+    return group.readEntry(QStringLiteral("UpdateChannel"), 0) == 1 ? UpdateChannel::Beta : UpdateChannel::Stable;
+}
+
+int ReleaseUpdateChecker::updateChannel() const
+{
+    return static_cast<int>(effectiveUpdateChannel());
+}
+
+void ReleaseUpdateChecker::setUpdateChannel(int channel)
+{
+    const UpdateChannel requested = channel == static_cast<int>(UpdateChannel::Beta)
+        ? UpdateChannel::Beta
+        : UpdateChannel::Stable;
+    KConfigGroup group(m_settings->config(), QStringLiteral("General"));
+    if (group.hasKey(QStringLiteral("UpdateChannel"))
+        && group.readEntry(QStringLiteral("UpdateChannel"), 0) == static_cast<int>(requested)) {
+        return;
+    }
+
+    m_settings->setUpdateChannel(static_cast<int>(requested));
+    // The cached ETag belongs to a catalog selected for the previous channel.
+    // A 304 would otherwise skip the different channel's releases.
+    m_settings->setReleasesApiETag({});
+    m_settings->save();
+    Q_EMIT updateChannelChanged();
+
+    revalidateCachedRelease();
+    if (automaticChecksEnabled() && !checking() && !retryDeadline()) {
+        startCheck(CheckOrigin::ChannelChange);
+    }
+}
+
+bool ReleaseUpdateChecker::releaseAllowedForChannel(const QString &version) const
+{
+    return isAllowedReleaseVersion(version, effectiveUpdateChannel());
+}
+
+QUrl ReleaseUpdateChecker::releaseListRequestUrl() const
+{
+    QUrl url = m_apiEndpoint;
+    QUrlQuery query(url);
+    query.addQueryItem(QStringLiteral("per_page"), QStringLiteral("100"));
+    url.setQuery(query);
+    return url;
+}
+
+void ReleaseUpdateChecker::revalidateCachedRelease()
+{
+    const QString cachedVersion = m_settings->cachedReleaseVersion();
+    if (cachedVersion.isEmpty() || releaseAllowedForChannel(cachedVersion)) {
+        return;
+    }
+
+    setCachedRelease(std::nullopt);
+    m_settings->setReleasesApiETag({});
+    m_settings->save();
+    setStatusDetail({});
+    setStatus(NotChecked);
 }
 
 QString ReleaseUpdateChecker::lastSuccessfulCheck() const
@@ -579,7 +817,25 @@ void ReleaseUpdateChecker::startCheck(CheckOrigin origin)
     m_settings->save();
     Q_UNUSED(origin);
 
-    QNetworkRequest request(m_apiEndpoint);
+    m_catalogPages = QJsonArray();
+    m_catalogETag.clear();
+    m_nextPageUrl = releaseListRequestUrl();
+    m_pagesFetched = 0;
+    m_totalResponseBytes = 0;
+    setStatusDetail({});
+    setStatus(Checking);
+    requestNextPage(true);
+}
+
+void ReleaseUpdateChecker::requestNextPage(bool firstPage)
+{
+    if (!m_nextPageUrl.isValid()) {
+        reportFailure();
+        scheduleAutomaticCheck();
+        return;
+    }
+
+    QNetworkRequest request(m_nextPageUrl);
     request.setRawHeader(QByteArrayLiteral("Accept"), QByteArrayLiteral("application/vnd.github+json"));
     request.setRawHeader(QByteArrayLiteral("User-Agent"), QByteArrayLiteral("KDockW/") + m_installedVersion.toUtf8());
     request.setRawHeader(QByteArrayLiteral("X-GitHub-Api-Version"), QByteArrayLiteral("2022-11-28"));
@@ -593,14 +849,12 @@ void ReleaseUpdateChecker::startCheck(CheckOrigin origin)
     }
 #endif
     request.setAttribute(QNetworkRequest::RedirectPolicyAttribute, QNetworkRequest::SameOriginRedirectPolicy);
-    if (!m_settings->releasesApiETag().isEmpty()) {
+    if (firstPage && !m_settings->releasesApiETag().isEmpty()) {
         request.setRawHeader(QByteArrayLiteral("If-None-Match"), m_settings->releasesApiETag().toUtf8());
     }
 
     m_response.clear();
     m_responseTooLarge = false;
-    setStatusDetail({});
-    setStatus(Checking);
     m_reply = m_network.get(request);
     connect(m_reply, &QIODevice::readyRead, this, &ReleaseUpdateChecker::consumeReplyData);
     connect(m_reply, &QNetworkReply::finished, this, &ReleaseUpdateChecker::finishReply);
@@ -611,13 +865,13 @@ void ReleaseUpdateChecker::consumeReplyData()
     if (!m_reply) {
         return;
     }
-    if (m_response.size() + m_reply->bytesAvailable() > kMaximumResponseSize) {
+    if (m_totalResponseBytes + m_response.size() + m_reply->bytesAvailable() > kMaximumCatalogResponseSize) {
         m_responseTooLarge = true;
         m_reply->abort();
         return;
     }
     const QByteArray chunk = m_reply->readAll();
-    if (m_response.size() + chunk.size() > kMaximumResponseSize) {
+    if (m_totalResponseBytes + m_response.size() + chunk.size() > kMaximumCatalogResponseSize) {
         m_responseTooLarge = true;
         m_reply->abort();
         return;
@@ -639,19 +893,21 @@ void ReleaseUpdateChecker::finishReply()
     if (m_responseTooLarge) {
         reportFailure();
     } else if (statusCode == 304) {
-        const QString cachedVersion = m_settings->cachedReleaseVersion();
-        const QUrl cachedUrl = canonicalReleaseUrl(cachedVersion);
-        if (cachedUrl.isEmpty() && m_settings->lastSuccessfulUpdateCheck().isEmpty()) {
+        if (m_pagesFetched != 0) {
             reportFailure();
         } else {
-            if (cachedUrl.isEmpty()) {
+            const QString cachedVersion = m_settings->cachedReleaseVersion();
+            const QUrl cachedUrl = canonicalReleaseUrl(cachedVersion);
+            if (cachedUrl.isEmpty() && m_settings->lastSuccessfulUpdateCheck().isEmpty()) {
+                reportFailure();
+            } else if (cachedUrl.isEmpty() || !releaseAllowedForChannel(cachedVersion)) {
                 acceptSuccessfulCheck(std::nullopt, {});
             } else {
                 acceptSuccessfulCheck(StableRelease{cachedVersion, cachedUrl}, {});
-            }
-            if (const QByteArray etag = reply->rawHeader(QByteArrayLiteral("ETag")); !etag.isEmpty()) {
-                m_settings->setReleasesApiETag(QString::fromUtf8(etag));
-                m_settings->save();
+                if (const QByteArray etag = reply->rawHeader(QByteArrayLiteral("ETag")); !etag.isEmpty()) {
+                    m_settings->setReleasesApiETag(QString::fromUtf8(etag));
+                    m_settings->save();
+                }
             }
             persistRateLimitReset(reply);
         }
@@ -669,19 +925,52 @@ void ReleaseUpdateChecker::finishReply()
     } else if (statusCode != 200 || reply->error() != QNetworkReply::NoError) {
         reportFailure();
     } else {
-        const ReleaseCatalogResult catalog = parseReleaseCatalog(m_response);
-        if (!catalog.valid) {
+        QJsonParseError parseError;
+        const QJsonDocument page = QJsonDocument::fromJson(m_response, &parseError);
+        if (parseError.error != QJsonParseError::NoError || !page.isArray()) {
             reportFailure();
         } else {
-            if (reply->rawHeader(QByteArrayLiteral("ETag")).isEmpty()) {
-                m_settings->setReleasesApiETag(QString());
+            if (m_pagesFetched == 0) {
+                m_catalogETag = reply->rawHeader(QByteArrayLiteral("ETag"));
             }
-            acceptSuccessfulCheck(catalog.latest, reply->rawHeader(QByteArrayLiteral("ETag")));
-            persistRateLimitReset(reply);
+            m_totalResponseBytes += m_response.size();
+            const QJsonArray entries = page.array();
+            for (const QJsonValue &entry : entries) {
+                m_catalogPages.append(entry);
+            }
+            ++m_pagesFetched;
+
+            const QByteArray linkHeader = headerValue(reply, QByteArrayLiteral("Link"));
+            const auto linkMatch = kReleaseLinkPattern.match(QString::fromLatin1(linkHeader));
+            if (linkMatch.hasMatch() && m_pagesFetched < kMaximumReleasePages) {
+                const QUrl next = m_nextPageUrl.resolved(QUrl(linkMatch.captured(1)));
+                if (isSameReleaseEndpoint(next, m_apiEndpoint)) {
+                    m_nextPageUrl = next;
+                    m_response.clear();
+                    reply->deleteLater();
+                    requestNextPage(false);
+                    return;
+                }
+            }
+
+            const ReleaseCatalogResult catalog = parseReleaseCatalog(QJsonDocument(m_catalogPages).toJson(QJsonDocument::Compact),
+                                                                     effectiveUpdateChannel());
+            if (!catalog.valid) {
+                reportFailure();
+            } else {
+                if (m_catalogETag.isEmpty()) {
+                    m_settings->setReleasesApiETag(QString());
+                }
+                acceptSuccessfulCheck(catalog.latest, m_catalogETag);
+                persistRateLimitReset(reply);
+            }
         }
     }
 
     m_response.clear();
+    m_catalogPages = QJsonArray();
+    m_catalogETag.clear();
+    m_nextPageUrl.clear();
     reply->deleteLater();
     scheduleAutomaticCheck();
 }
