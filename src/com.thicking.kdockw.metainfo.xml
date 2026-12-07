@@ -73,7 +73,7 @@
     <color type="primary" scheme_preference="dark">#8CE7F5</color>
   </branding>
   <releases>
-    <release version="0.8.0-beta.1" date="2026-12-07" type="development">
+    <release version="0.8.0-beta.2" date="2026-12-08" type="development">
       <description>
         <p>Public beta with adaptive dock sizing, overflow protection, the Downloads Stack and Trash widgets, launcher improvements, Plasma Panel Inherit, and Stable/Beta update channels. Adds experimental Plasma panel compatibility reservation for Always visible docks.</p>
         <p xml:lang="ru">Публичная beta с адаптивным размером дока, защитой от переполнения, виджетами загрузок и корзины, улучшениями меню приложений, наследованием панели Plasma и каналами обновлений Stable/Beta. Добавляет экспериментальное резервирование для совместимости с панелями Plasma в режиме Always visible.</p>

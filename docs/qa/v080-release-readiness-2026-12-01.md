@@ -4,7 +4,7 @@ Date: 2026-12-01 (updated 2026-12-07)
 
 This record supersedes the 2026-11-30 release-readiness snapshot. The owner
 later returned Issue #5 to v0.8.0 for the public beta; this record reflects that
-decision. The owner authorized the public `0.8.0-beta.1` release on 2026-12-07.
+decision. The owner authorized the public `0.8.0-beta.2` release on 2026-12-07.
 
 ## Issue #5 architecture decision
 
@@ -71,7 +71,7 @@ The separate branch implements:
 - a guard for the KSvg runtime dependency from `10ab7da`.
 
 Details and results are in `v080-beta-release-infrastructure-2026-12-01.md`.
-The final release commit sets `KDOCKW_VERSION` to `0.8.0-beta.1`; the
+The final release commit sets `KDOCKW_VERSION` to `0.8.0-beta.2`; the
 infrastructure branch itself kept `0.7.2`.
 
 ## Native VM validation — 2026-12-07
@@ -138,9 +138,9 @@ smoke passed. Exact-SHA Distro E2E and publication are the remaining gates.
 - [x] Panel Inherit owner visual acceptance (6/6, 2026-12-02).
 - [ ] Issue #3 reporter evidence or an agreed non-blocking disposition.
 - [x] Beta release tooling implemented and locally tested, including local
-  Debian 13, Ubuntu 26.04 and Fedora 45 packages for `0.8.0-beta.1`.
+  Debian 13, Ubuntu 26.04 and Fedora 45 packages for `0.8.0-beta.2`.
 - [x] Beta release tooling owner-accepted 2026-12-07.
-- [x] Owner authorized the `0.8.0-beta.1` version bump and publication.
+- [x] Owner authorized the `0.8.0-beta.2` version bump and publication.
 - [x] Release candidate passes full Production/Diagnostic CTest: 328/328 and
   335/335, including the opt-in Wayland launch test.
 - [ ] Exact-SHA Distro E2E passes for Debian 13, Ubuntu 26.04 and Fedora 45.
