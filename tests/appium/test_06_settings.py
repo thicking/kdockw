@@ -979,6 +979,10 @@ def test_set008_follow_active_shortcuts_act_on_the_shown_dock(kdockw: KDockW, ap
     # follow-active watches IsActive dataChanged and reads ScreenGeometry then,
     # so the geometry must be settled before the activation edge.
     beta = apps.open("Beta", app_id=env.TEST_APP2_ID)
+    # Activate only after TaskManager has a row for Beta. Otherwise both
+    # activations can race the row insertion and no active-task edge reaches
+    # kdockw's Follow Active watcher.
+    kdockw.wait_for_item("Beta")
     kwin.evaluate(
         f"const w = workspace.windowList().find(w => String(w.internalId) === {beta.internal_id!r});"
         f"w.frameGeometry = {{x: {W + 300}, y: 200, width: 400, height: 300}}; report(true);"
