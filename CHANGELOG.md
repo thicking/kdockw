@@ -61,9 +61,10 @@ KDockW 0.7.2 improves file drops on auto-hidden docks and notification badge upd
 - Opening one window no longer clears the badge for every other notification from the same app.
 - Thanks to @svan71 for the first external contribution to KDockW and the auto-hide file drop fix.
 
-### Known Issues
+### Known Issues at release time
 
-- A notification badge may occasionally remain after a notification is read or removed. It may clear later; the cause is not yet known.
+- A notification badge could occasionally remain after a notification was read or removed. The cause was not known at release time.
+  Resolved; the owner confirmed on 2026-12-07 that the badge now always clears correctly.
 
 ## [0.7.1] - 2026-11-21
 

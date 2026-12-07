@@ -1,6 +1,14 @@
 # KDockW v0.7.2 corrective work — local verification, 2026-11-25
 
 ## Scope and status
+> [!NOTE]
+> **Post-release resolution — 2026-12-07:** the owner confirmed that the
+> intermittent lingering notification badge now always clears correctly after
+> all notifications are read or dismissed. The historical analysis below is
+> retained unchanged. The exact fixing commit cannot be proven from the
+> available history; the last badge-lifecycle changes are `0778648` and
+> `c87cbfb`. No notification code was changed in the resolution task.
+
 
 This local branch integrates external PR [#2](https://github.com/thicking/kdockw/pull/2) at the reviewed author commit `db255e4dbf4751982d06930de2336a01ca7d5544` on top of current `main` (`1bcd184e9e45bee52320b9724c62a5ba59c9a2b3`). The original author commit and its authorship are preserved by merge commit `48d5a1b3bbbbfc91f2a50cf615e5ec8345c6440c`. No public PR merge/review/comment, push, tag, or release was performed.
 
