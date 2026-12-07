@@ -262,10 +262,7 @@ jobs:
       - name: Run tests/distro/run-distro-e2e.sh (${{ matrix.target }})
         id: main
         env:
-          # One session per runner keeps the llvmpipe KWin/AT-SPI stack below
-          # the CPU/memory contention that made timing-sensitive preview and
-          # settings tests flaky when two shards ran in parallel.
-          KDOCKW_E2E_SHARDS: '1'
+          KDOCKW_E2E_SHARDS: ${{ inputs.scenario != '' && '1' || '2' }}
           KDOCKW_E2E_OUTPUT_COUNT: ${{ inputs.output_count || '1' }}
           KDOCKW_CCACHE_DIR: ${{ runner.temp }}/ccache
           E2E_SCENARIO: ${{ inputs.scenario || '' }}
