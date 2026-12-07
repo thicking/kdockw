@@ -48,8 +48,13 @@ SETTINGS_SIDEBAR_XPATH = SETTINGS_XPATH + "//list[@name='Settings pages']"
 SETTINGS_PAGES_XPATH = SETTINGS_SIDEBAR_XPATH + "//list_item[starts-with(@description, 'Settings page: ')]"
 
 #: Default kdockwrc for tests: nothing pinned, so the dock shows only what the
-#: test opens. Override per test via KDockW(config=...).
-DEFAULT_CONFIG: dict[str, Any] = {"PinnedLaunchers": []}
+#: test opens. The Downloads Stack first-run default is suppressed here so it
+#: does not shift item indices; the first-run auto-add has its own regression
+#: test. Override per test via KDockW(config=...).
+DEFAULT_CONFIG: dict[str, Any] = {
+    "PinnedLaunchers": [],
+    "DownloadsStackWidgetConfigured": True,
+}
 
 
 class Rect(NamedTuple):
