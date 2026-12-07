@@ -54,6 +54,7 @@ SETTINGS_PAGES_XPATH = SETTINGS_SIDEBAR_XPATH + "//list_item[starts-with(@descri
 DEFAULT_CONFIG: dict[str, Any] = {
     "General": {"PinnedLaunchers": []},
     "DownloadsStack": {"DownloadsStackWidgetConfigured": True},
+    "MediaPlayer": {"MediaPlayerWidgetConfigured": True},
 }
 
 
