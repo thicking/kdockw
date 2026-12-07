@@ -327,6 +327,19 @@ TEST_CASE("Update channel defaults and persistence follow stable, beta and dev b
     {
         TemporarySettings config;
         auto checker = makeChecker(config, QStringLiteral("0.8.0-beta.1"));
+        CHECK(checker->updateChannel() == static_cast<int>(kdockw::UpdateChannel::Beta));
+        checker->setUpdateChannel(static_cast<int>(kdockw::UpdateChannel::Stable));
+        CHECK(config.settings.updateChannel() == 0);
+        KDockWSettings restarted;
+        restarted.setSharedConfig(KSharedConfig::openConfig(config.directory.filePath(QStringLiteral("kdockwrc")), KConfig::SimpleConfig));
+        restarted.load();
+        CHECK(restarted.updateChannel() == 0);
+        kdockw::ReleaseUpdateChecker afterRestart(&restarted, QStringLiteral("0.8.0-beta.1"));
+        CHECK(afterRestart.updateChannel() == static_cast<int>(kdockw::UpdateChannel::Stable));
+    }
+    {
+        TemporarySettings config;
+        auto checker = makeChecker(config, QStringLiteral("0.8.0-beta.1"));
         config.settings.setCachedReleaseVersion(QStringLiteral("0.8.0-beta.1"));
         config.settings.setCachedReleaseUrl(kdockw::canonicalReleaseUrl(QStringLiteral("0.8.0-beta.1")).toString(QUrl::FullyEncoded));
         config.settings.save();

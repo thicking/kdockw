@@ -602,12 +602,19 @@ void ReleaseUpdateChecker::setUpdateChannel(int channel)
         ? UpdateChannel::Beta
         : UpdateChannel::Stable;
     KConfigGroup group(m_settings->config(), QStringLiteral("General"));
-    if (group.hasKey(QStringLiteral("UpdateChannel"))
+    const bool hadStoredChannel = group.hasKey(QStringLiteral("UpdateChannel"));
+    if (hadStoredChannel
         && group.readEntry(QStringLiteral("UpdateChannel"), 0) == static_cast<int>(requested)) {
         return;
     }
 
     m_settings->setUpdateChannel(static_cast<int>(requested));
+    // KConfigXT treats an explicit Stable value equal to the schema default as
+    // unchanged on a public beta build, whose implicit default is Beta. Persist
+    // the key explicitly so Stable remains selected after a restart.
+    if (!hadStoredChannel) {
+        group.writeEntry(QStringLiteral("UpdateChannel"), static_cast<int>(requested));
+    }
     // The cached ETag belongs to a catalog selected for the previous channel.
     // A 304 would otherwise skip the different channel's releases.
     m_settings->setReleasesApiETag({});
