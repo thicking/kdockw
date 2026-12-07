@@ -35,6 +35,13 @@ public:
 
     virtual ~DockPlatform() = default;
 
+    /// Whether this platform can create a separate reservation surface for the
+    /// experimental Plasma panel compatibility mode.
+    [[nodiscard]] virtual bool supportsSeparateReservation() const
+    {
+        return false;
+    }
+
     /// Configure platform-specific properties on @p window before it is shown.
     virtual void setupWindow(QWindow *window) = 0;
 
@@ -47,9 +54,10 @@ public:
     virtual void setEdge(Edge edge) = 0;
 
     /// In AlwaysVisible, a positive value reserves the panel bar (icon + padding
-    /// + floating gap), measured from the screen edge; zero disables reservation.
-    /// It excludes zoom/tooltip overflow. AutoHide and DodgeWindows ignore it and
-    /// retain their -1 no-reservation policy.
+    /// + floating gap), measured from the screen edge; zero disables reservation;
+    /// -1 makes the visual surface ignore the work area while the experimental
+    /// compatibility surface owns the positive zone. It excludes zoom/tooltip
+    /// overflow. AutoHide and DodgeWindows ignore it and retain their -1 policy.
     virtual void setExclusiveZone(int zone) = 0;
 
     /// Set the LayerShell margin from the dock's anchored output edge.

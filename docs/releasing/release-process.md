@@ -56,9 +56,12 @@ contains the source archive, both DEBs, Fedora RPM, and `SHA256SUMS`; all four
 archive/package hashes and the manifest hash were verified against GitHub's
 published asset digests. PR #2 by `svan71` remains represented by its original
 commit and was merged without squashing; the owner accepted Drop behavior 6/6.
-The intermittent notification badge that may remain after a notification is
-read or dismissed is a non-blocking Known Issue with unknown root cause; it was
-not declared fixed or changed further for this release.
+The intermittent notification badge that could remain after a notification was
+read or dismissed was a non-blocking Known Issue with unknown root cause at the
+time of v0.7.2. The owner confirmed on 2026-12-07 that it now always clears
+correctly; the historical note is retained. The exact fixing commit cannot be
+proven from the available history; the last badge-lifecycle changes are
+`0778648` and `c87cbfb`.
 
 AUR, OBS, COPR, and Launchpad/PPA are inactive. Optional adapter scripts may
 remain in the repository, but the release CLI's `all` selection means GitHub

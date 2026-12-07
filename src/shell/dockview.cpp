@@ -6,6 +6,7 @@
 #include "config/applicationconfig.h"
 
 #include "config/screensettings.h"
+#include "dockreservationcontroller.h"
 #include "dockvisibilitycontroller.h"
 #include "kdockw.h"
 #include "models/dockpresentationmodel.h"
@@ -13,6 +14,7 @@
 #include "models/taskiconprovider.h"
 #include "models/icondiag.h"
 #include "platform/pointerfocustracker.h"
+#include "platform/waylandreservationsurface.h"
 #include "utils/docksizing.h"
 #include "utils/surfacegeometry.h"
 #include "utils/zoomlayoutvariant.h"
@@ -114,6 +116,23 @@ DockView::DockView(std::unique_ptr<DockPlatform> platform,
 {
     setColor(Qt::transparent);
     setResizeMode(QQuickView::SizeRootObjectToView);
+    m_reservationController = std::make_unique<DockReservationController>(
+        [] { return std::make_unique<WaylandReservationSurface>(); },
+        [this](int zone) {
+            if (m_platform) {
+                m_platform->setExclusiveZone(zone);
+            }
+        },
+        [this] {
+            // QQuickWindow::update() requests the frame that commits the
+            // double-buffered visual exclusive zone.
+            update();
+        });
+    connect(this, &QQuickWindow::frameSwapped, this, [this] {
+        if (m_reservationController) {
+            m_reservationController->activatePending();
+        }
+    });
     m_monotonicClock.start();
 }
 
@@ -182,6 +201,8 @@ void DockView::initialize(TaskManager::TasksModel *tasksModel,
                                                           dockScreen(),
                                                           this);
     m_visibilityController->setMode(visibilityMode);
+    connect(m_visibilityController, &DockVisibilityController::modeChanged,
+            this, &DockView::updateReservation);
 
     // Created once, before show(), so it already holds the compositor's
     // focus when a context menu's popup grab fakes a leave.
@@ -1258,8 +1279,9 @@ void DockView::updateSize()
         m_platform->setSize(QSize(0, h));
     }
 
-    // Reserve the panel bar only when screen-space reservation is enabled.
-    m_platform->setExclusiveZone(kdockw::exclusiveZone(panelBarHeight(), m_settings->windowGap(), m_settings->reserveScreenSpace()));
+    // Resolve Standard, experimental Plasma compatibility and No reservation.
+    // The controller owns the optional separate surface and the visual zone.
+    updateReservation();
 
     if (m_geometryTraceEnabled) {
         traceLayerGeometry(QStringLiteral("size-and-zone-requested"));
@@ -1269,6 +1291,56 @@ void DockView::updateSize()
     if (m_visibilityController) {
         m_visibilityController->setZoomOverflowHeight(zoomOverflowHeight());
     }
+}
+
+void DockView::updateReservation()
+{
+    if (!m_reservationController) {
+        return;
+    }
+    const auto visibilityMode = m_visibilityController
+        ? m_visibilityController->mode()
+        : static_cast<int>(DockPlatform::VisibilityMode::AlwaysVisible);
+    const QScreen *screen = dockScreen();
+    ReservationRequest request;
+    request.reserveScreenSpace = m_settings->reserveScreenSpace();
+    request.strategy = m_settings->reservationStrategy();
+    request.visibilityMode = static_cast<DockPlatform::VisibilityMode>(visibilityMode);
+    request.supported = m_platform->supportsSeparateReservation();
+    request.edge = m_edge;
+    request.screen = const_cast<QScreen *>(screen);
+    request.outputSize = screen ? screen->geometry().size() : QSize();
+    request.span = m_reservationRestSpan;
+    request.depth = kdockw::exclusiveZone(panelBarHeight(), m_settings->windowGap(), true);
+    m_reservationController->evaluate(request);
+}
+
+void DockView::setReservationRestSpan(int span)
+{
+    span = std::max(span, 0);
+    if (m_reservationRestSpan == span) {
+        return;
+    }
+    m_reservationRestSpan = span;
+    updateReservation();
+}
+
+int DockView::effectiveReservationDepth() const
+{
+    if (!m_reservationController) {
+        return 0;
+    }
+    return m_reservationController->effectiveDepth();
+}
+
+int DockView::effectiveReservationMode() const
+{
+    return m_reservationController ? static_cast<int>(m_reservationController->effectiveMode()) : 0;
+}
+
+QString DockView::reservationFallbackReason() const
+{
+    return m_reservationController ? m_reservationController->fallbackReason() : QString();
 }
 
 int DockView::zoomOverflowHeight() const
@@ -1330,7 +1402,10 @@ void DockView::handleScreenChanged(QScreen *newScreen)
     }
 
     // Force surface re-creation: the compositor destroys the layer-shell surface
-    // when the associated output is removed. hide()+show() creates a fresh surface.
+    // when the associated output is removed. Release the separate role first.
+    if (m_reservationController) {
+        m_reservationController->suspend();
+    }
     hide();
     m_backgroundEffectPlan = {};
     updateSize();
@@ -1369,6 +1444,9 @@ void DockView::handleScreenLockChanged(bool active)
         traceLayerGeometry(active ? QStringLiteral("screensaver-active") : QStringLiteral("before-unlock-recovery"));
     }
     if (active) {
+        if (m_reservationController) {
+            m_reservationController->suspend();
+        }
         m_unlockRecoveryPolicy.remember(unlockRecoveryState());
         return;
     }
@@ -1378,6 +1456,10 @@ void DockView::handleScreenLockChanged(bool active)
         qCDebug(lcDockView) << "Screen unlocked — keeping current dock surface"
                             << (decision == UnlockRecoveryPolicy::Decision::Unchanged ? "(unchanged)" : "(no lock snapshot)");
         applyBackgroundStyle();
+        // suspend() destroys the separate reservation role on lock.  Keeping
+        // the visual surface does not recreate it; re-evaluate the unchanged
+        // request so the helper owns the reservation again after unlock.
+        updateReservation();
         if (m_geometryTraceEnabled) {
             traceLayerGeometry(QStringLiteral("after-unlock-surface-kept"));
             m_geometryTraceAfterFrame = QStringLiteral("unlock-surface-kept");
@@ -1390,12 +1472,16 @@ void DockView::handleScreenLockChanged(bool active)
 
     qCDebug(lcDockView) << "Screen unlocked — recovering dock";
     // Surface may have been destroyed during DPMS-off while locked.
-    // hide()+show() ensures a fresh surface on the current screen.
+    // Drop the separate reservation role before recreating either surface.
+    if (m_reservationController) {
+        m_reservationController->suspend();
+    }
     hide();
     m_backgroundEffectPlan = {};
     updateSize();
     applyBackgroundStyle();
     show();
+    updateReservation();
     if (m_geometryTraceEnabled) {
         traceLayerGeometry(QStringLiteral("after-unlock-show"));
         m_geometryTraceAfterFrame = QStringLiteral("unlock-recovery");
@@ -1467,10 +1553,14 @@ void DockView::traceLayerGeometry(const QString &phase)
                                  << "qtFrameGeometry=" << frameGeometry()
                                  << "size=" << size()
                                  << "zoneRequested=" << kdockw::exclusiveZone(panelBarHeight(), m_settings->windowGap(), m_settings->reserveScreenSpace())
+                                 << "zoneEffective=" << effectiveReservationDepth()
+                                 << "reservationMode=" << (m_reservationController ? DockReservationController::modeName(m_reservationController->effectiveMode()) : QStringLiteral("none"))
+                                 << "reservationFallback=" << reservationFallbackReason()
                                  << "zoneLayerShell=" << (layerWindow ? layerWindow->exclusionZone() : -999)
                                  << "anchors=" << (layerWindow ? static_cast<int>(layerWindow->anchors()) : -1)
                                  << "edge=" << static_cast<int>(m_edge)
                                  << "reserve=" << m_settings->reserveScreenSpace()
+                                 << "strategy=" << m_settings->reservationStrategy()
                                  << "visible=" << isVisible()
                                  << "exposed=" << isExposed();
 }

@@ -299,6 +299,7 @@ TEST_CASE("First-run settings match the validated KDockW appearance", "[settings
     CHECK(settings.visibilityMode() == 0);
     CHECK(settings.dodgeActiveOnly());
     CHECK(settings.reserveScreenSpace());
+    CHECK(settings.reservationStrategy() == 0);
     CHECK(settings.edge() == 1);
     CHECK(settings.backgroundStyle() == 2);
     CHECK(settings.backgroundOpacity() == 0.85);

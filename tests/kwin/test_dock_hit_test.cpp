@@ -258,6 +258,31 @@ QRectF baseRect(QQuickItem *item)
     return item->parentItem()->mapRectToScene(QRectF(item->position(), item->size()));
 }
 
+// The dock re-lays out its delegates asynchronously after the media widget is
+// created. Sampling the cached rect before that layout settles produces a
+// stale Wayland pointer position and a false hit-test failure. Wait for the
+// actual scene rectangle to remain unchanged across several event-loop turns.
+QRectF waitForStableRect(QQuickItem *item, int stableMs = 120, int timeoutMs = 3000)
+{
+    QElapsedTimer total;
+    total.start();
+    QElapsedTimer stable;
+    stable.start();
+    QRectF last = baseRect(item);
+    while (total.elapsed() < timeoutMs) {
+        QCoreApplication::processEvents(QEventLoop::AllEvents, 20);
+        QTest::qWait(10);
+        const QRectF current = baseRect(item);
+        if (current != last) {
+            last = current;
+            stable.restart();
+        } else if (stable.elapsed() >= stableMs) {
+            return current;
+        }
+    }
+    return {};
+}
+
 // A point inside the zoomed icon but outside its unscaled rect: past the
 // icon's inner side (away from the screen edge), where the zoom grows.
 QPointF zoomedExtensionPoint(const QRectF &r, Edge edge, qreal scale)
@@ -506,7 +531,8 @@ void runAuthoritativePointerReturn(Edge edge)
     auto *spring = root->findChild<QObject *>(QStringLiteral("dockSpringZoomController"));
     REQUIRE(spring);
     const int mediaIndex = media->property("index").toInt();
-    const QRectF mediaBounds = baseRect(media);
+    const QRectF mediaBounds = waitForStableRect(media);
+    REQUIRE(mediaBounds.width() > 0);
     const QPointF mediaCenter = mediaBounds.center();
     pointerTracker->sendSample(view, mediaCenter);
     REQUIRE(QTest::qWaitFor([&] { return root->property("hoveredIndex").toInt() == mediaIndex; }, 3000));
@@ -532,7 +558,11 @@ void runAuthoritativePointerReturn(Edge edge)
 
     // Deliberately leave QML at the stale Qt point. Only a fresh Wayland
     // sample may restore the Compact hit and SpringZoomController target.
-    pointerTracker->sendSample(view, mediaCenter);
+    // Re-read the settled rest geometry; the popup lifecycle can re-lay out
+    // the media delegate while the pointer was owned by the popup surface.
+    const QRectF restoredBounds = waitForStableRect(media);
+    REQUIRE(restoredBounds.width() > 0);
+    pointerTracker->sendSample(view, restoredBounds.center());
     REQUIRE(QTest::qWaitFor([&] { return root->property("hoveredIndex").toInt() == mediaIndex; }, 3000));
     REQUIRE(QTest::qWaitFor([&] { return spring->property("targetAmount").toReal() > 0.999; }, 3000));
     REQUIRE(QTest::qWaitFor([&] { return media->property("currentScale").toReal() > 1.05; }, 3000));

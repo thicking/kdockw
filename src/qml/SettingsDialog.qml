@@ -99,7 +99,7 @@ Kirigami.AbstractApplicationWindow {
             text: i18n("Behavior"),
             iconName: "preferences-system",
             group: "",
-            keywords: [i18n("Visibility mode"), i18n("Reserve screen space"), i18n("Only dodge active window"),
+            keywords: [i18n("Visibility mode"), i18n("Reserve screen space"), i18n("Plasma panel compatibility"), i18n("Experimental"), i18n("Only dodge active window"),
                 i18n("Show delay (ms)"), i18n("Hide delay (ms)"), i18n("Separate pinned and running apps"),
                 i18n("Single window click action"), i18n("Grouped window click action")]
         },

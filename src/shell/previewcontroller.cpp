@@ -1117,9 +1117,10 @@ void PreviewController::applyEdgeLayout()
     // floating padding is already inside the dock surface and must not be
     // counted a second time.
     const auto *visibility = m_dockView->visibilityController();
+    const int effectiveReservationDepth = m_dockView->effectiveReservationDepth();
     const bool dockReservesPanelBar = visibility
         && visibility->mode() == static_cast<int>(DockPlatform::VisibilityMode::AlwaysVisible)
-        && m_settings->reserveScreenSpace();
+        && effectiveReservationDepth > 0;
     const int zoomOverflow = static_cast<int>(std::ceil(m_settings->iconSize() * (m_settings->maxZoomFactor() - 1.0)));
     const int fallbackDockMargin = computePreviewSurfaceMargin(
         m_dockView->panelBarHeight(), zoomOverflow, m_settings->previewDockGap(), dockReservesPanelBar);
@@ -1222,7 +1223,7 @@ void PreviewController::applyEdgeLayout()
         const int dockExclusiveZone = !visibility
                 || visibility->mode() != static_cast<int>(DockPlatform::VisibilityMode::AlwaysVisible)
             ? -1
-            : kdockw::exclusiveZone(m_dockView->panelBarHeight(), m_settings->windowGap(), m_settings->reserveScreenSpace());
+            : effectiveReservationDepth;
         const int dockReservation = dockExclusiveZone > 0
             ? dockExclusiveZone + m_dockView->platform()->margin()
             : 0;

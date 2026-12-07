@@ -586,11 +586,37 @@ SettingsPage {
         }
 
         FormCard.FormSwitchDelegate {
+            objectName: "reserveScreenSpaceSwitch"
             text: i18n("Reserve screen space")
             description: i18n("Maximized windows avoid the dock")
             checked: DockSettings.reserveScreenSpace
-            onToggled: DockSettings.reserveScreenSpace = checked
+            onToggled: {
+                DockSettings.reserveScreenSpace = checked
+                // Explicit No reservation writes false/0; re-enabling starts
+                // in Standard instead of silently restoring an old experiment.
+                DockSettings.reservationStrategy = 0
+            }
             visible: DockSettings.visibilityMode === 0
+        }
+
+        FormCard.FormSwitchDelegate {
+            objectName: "plasmaCompatibilitySwitch"
+            text: i18n("Plasma panel compatibility (experimental)")
+            description: i18n("Use a separate reservation surface so some non-overlapping Plasma panels keep their position")
+            checked: DockSettings.reservationStrategy === 1
+            onToggled: DockSettings.reservationStrategy = checked ? 1 : 0
+            visible: DockSettings.visibilityMode === 0 && DockSettings.reserveScreenSpace
+        }
+
+        FormCard.FormTextDelegate {
+            objectName: "plasmaCompatibilityWarning"
+            visible: DockSettings.visibilityMode === 0
+                && DockSettings.reserveScreenSpace
+                && DockSettings.reservationStrategy === 1
+            text: i18n("Experimental. A panel that overlaps the dock can still be displaced. KDockW falls back to Standard reservation if this configuration is unsupported.")
+            textItem.color: Kirigami.Theme.neutralTextColor
+            textItem.wrapMode: Text.Wrap
+            textItem.elide: Text.ElideNone
         }
 
         FormCard.FormDelegateSeparator {

@@ -2425,6 +2425,20 @@ Item {
             : (DockView.effectiveIconSize + indicatorReserve + paddingTop + paddingBottom)
         color: "transparent"
 
+        // Rest length published for the experimental separate reservation
+        // surface. It deliberately excludes dockBackground zoom growth,
+        // tooltips and hover expansion.
+        readonly property int reservationRestSpan: Math.ceil(DockView.isVertical ? height : width)
+        // Rest-size animations emit per frame; send the settled span after the
+        // animation instead of recreating the reservation helper on every step.
+        Timer {
+            id: reservationSpanTimer
+            interval: 80
+            repeat: false
+            onTriggered: DockView.setReservationRestSpan(dockPanel.reservationRestSpan)
+        }
+        onReservationRestSpanChanged: reservationSpanTimer.restart()
+
         // Rest slot coordinates stay at the visible panel position even
         // while the actual panel is slid off-screen for AutoHide/Dodge.
         readonly property real restEdgePos: {
@@ -2531,8 +2545,10 @@ Item {
         // Delay enabling animations until after initial layout to avoid startup flicker
         property bool animationsReady: false
         Component.onCompleted: {
-            // Guaranteed initial panel-rect report; coalesces with any already-queued call.
+            // Guaranteed initial panel-rect and rest-span reports; both coalesce
+            // with any already-queued call.
             reportPanelRect()
+            reservationSpanTimer.start()
             Qt.callLater(function() { animationsReady = true })
             springZoom.synchronize(zoomCursor, classicZoomAmount)
             updateSpringTarget("DockPanel.Component.onCompleted")

@@ -160,12 +160,14 @@ void DockShell::connectSettingsSignals()
     connect(s, &KDockWSettings::RunningIndicatorSizeChanged, this, updateIndicatorSize);
 
     // Screen-space reservation is global; reflow both the dock and open preview.
-    connect(s, &KDockWSettings::ReserveScreenSpaceChanged, this, [this]() {
+    const auto updateReservationPolicy = [this]() {
         m_view->updateSize();
         // Exclusive-zone state is double-buffered; publish it when the dock is idle.
         m_view->update();
         m_previewController->updateEdge();
-    });
+    };
+    connect(s, &KDockWSettings::ReserveScreenSpaceChanged, this, updateReservationPolicy);
+    connect(s, &KDockWSettings::ReservationStrategyChanged, this, updateReservationPolicy);
 
     // Shadow: no surface resize needed — shadow renders within available space
     // and naturally clips at surface boundaries (QML ShaderEffect computes its own margin)

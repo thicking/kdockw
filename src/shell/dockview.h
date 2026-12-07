@@ -37,6 +37,7 @@ class QLocalSocket;
 namespace kdockw
 {
 
+class DockReservationController;
 class DockVisibilityController;
 class DockPresentationModel;
 class IconDiagnostics;
@@ -132,6 +133,15 @@ public:
 
     /// Recalculate surface size (called when iconSize/maxZoomFactor/floating/floating margin change).
     void updateSize();
+
+    /// Stable resting length along the dock edge, published by QML. It
+    /// excludes zoom growth, tooltips and hover expansion.
+    Q_INVOKABLE void setReservationRestSpan(int span);
+
+    /// Effective reservation depth for preview geometry and diagnostics.
+    [[nodiscard]] int effectiveReservationDepth() const;
+    [[nodiscard]] int effectiveReservationMode() const;
+    [[nodiscard]] QString reservationFallbackReason() const;
 
     /// Set per-screen settings overlay for size calculations.
     void setScreenSettings(ScreenSettings *screenSettings);
@@ -262,6 +272,7 @@ private:
     [[nodiscard]] qreal configuredIconSpacing() const;
     void recomputeAdaptiveSizing();
     void scheduleAdaptiveSizingUpdate();
+    void updateReservation();
 
     void handleScreenChanged(QScreen *newScreen);
     void handleScreenGeometryChanged();
@@ -275,6 +286,8 @@ private Q_SLOTS:
 
 private:
     std::unique_ptr<DockPlatform> m_platform;
+    std::unique_ptr<DockReservationController> m_reservationController;
+    int m_reservationRestSpan = 0;
     QPointer<QScreen> m_dockScreen;
     KDockWSettings *m_settings = nullptr;
     BackgroundEffectPlan m_backgroundEffectPlan;

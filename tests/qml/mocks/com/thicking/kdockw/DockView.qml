@@ -43,10 +43,12 @@ QtObject {
     property bool mediaHoverDebugEnabled: false
     property var mediaHoverEvents: []
     property bool launcherTimingEnabled: false
+    property int reservationRestSpan: 0
     property int monotonicTimeMs: 0
     property string launcherDiagnosticPage: ""
     property var lastPanelInheritMask: null
     function setPanelInheritMask(mask) { lastPanelInheritMask = mask }
+    function setReservationRestSpan(span) { reservationRestSpan = span }
     function monotonicNowMs() { return ++monotonicTimeMs }
     function traceMediaHover(event, details) {
         if (mediaHoverDebugEnabled)

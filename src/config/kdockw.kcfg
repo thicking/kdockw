@@ -260,6 +260,13 @@
       <default>true</default>
     </entry>
 
+    <entry name="ReservationStrategy" type="Int">
+      <label>Screen-space reservation strategy (0=Standard, 1=Plasma panel compatibility experimental)</label>
+      <default>0</default>
+      <min>0</min>
+      <max>1</max>
+    </entry>
+
     <entry name="DodgeActiveOnly" type="Bool">
       <label>Only dodge the active window (false = dodge all overlapping windows)</label>
       <default>true</default>

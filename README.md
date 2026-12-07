@@ -121,7 +121,7 @@ In `kdockwrc`, `MonitorMode=3` means `SelectedScreens`; `SelectedOutputs` is a s
 ### Integration & Accessibility
 - **KDE Native Integration** — Kirigami UI, KDE color schemes, Plasma theme colors
 - **Wayland Native** — Built on Layer Shell protocol for proper dock behavior
-- **Smart Visibility** — Always visible, auto-hide, or dodge windows modes
+- **Smart Visibility** — Always visible, auto-hide, or dodge windows modes, with Standard, experimental Plasma panel compatibility, or no space reservation
 - **Drag & Drop** — Reorder dock items, drop files onto apps, add launchers by dragging .desktop files, and optionally activate a running app after hovering dragged files over its icon
 - **Settings UI** — Kirigami-based settings dialog (FormCard) with a system, Russian, or English language selector
 - **Keyboard Accessibility** — Full keyboard navigation with AT-SPI screen reader support

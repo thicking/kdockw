@@ -239,6 +239,7 @@ void Application::connectSettingsAutoSave(KDockWSettings *settings, QObject *con
     connect(settings, &KDockWSettings::UseAccentColorChanged, context, saveSettings);
     connect(settings, &KDockWSettings::DodgeActiveOnlyChanged, context, saveSettings);
     connect(settings, &KDockWSettings::ReserveScreenSpaceChanged, context, saveSettings);
+    connect(settings, &KDockWSettings::ReservationStrategyChanged, context, saveSettings);
     connect(settings, &KDockWSettings::SeparateLaunchersChanged, context, saveSettings);
     connect(settings, &KDockWSettings::ApplicationLauncherStyleChanged, context, saveSettings);
     connect(settings, &KDockWSettings::ApplicationLauncherCompactCloseButtonChanged, context, saveSettings);

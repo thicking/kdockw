@@ -22,6 +22,7 @@ carried forward from the Krema-based development period.
 - The Application Launcher resize handle is back in the bottom-right corner in every style and dock position, and held pointer movement now resizes the launcher until the button is released. A bottom-dock launcher can grow upward when it reaches the bottom work-area edge.
 - All KDockW popups now follow the dock background style, color and opacity. The Application Launcher, Downloads Stack, Folder Stack, Overflow Stack and Window Preview share one appearance, and the separate Application Launcher opacity control is gone. Added an option to hide the Launchpad “Page X of Y” text while keeping the page dots.
 - Added a Trash widget. It shows a full or empty trash can, moves files dropped on it to the trash, opens the trash on click, and offers Empty Trash with confirmation in its right-click menu.
+- Added an experimental Plasma panel compatibility reservation mode for Always visible docks. It uses a separate transparent reservation surface so some non-overlapping Plasma panels can keep their position; Standard reservation remains the default, and unsupported configurations fall back to it. KDockW does not claim automatic detection of every panel overlap.
 
 ### Improved
 
@@ -33,6 +34,7 @@ carried forward from the Krema-based development period.
 
 ### Fixed
 
+- Fixed the experimental Plasma panel compatibility warning in Settings so its full text wraps instead of being clipped.
 - Panel Inherit now draws the selected Plasma panel background, including the transparency and tint of a custom desktop theme, instead of an Acrylic-style tint.
 - Fixed the GitHub rate-limit message in Settings so its full explanation and next allowed check time wrap instead of being cut off.
 - Fixed a brief wrong icon on a neighbouring running app after a pinned folder was removed from the dock.
@@ -59,9 +61,10 @@ KDockW 0.7.2 improves file drops on auto-hidden docks and notification badge upd
 - Opening one window no longer clears the badge for every other notification from the same app.
 - Thanks to @svan71 for the first external contribution to KDockW and the auto-hide file drop fix.
 
-### Known Issues
+### Known Issues at release time
 
-- A notification badge may occasionally remain after a notification is read or removed. It may clear later; the cause is not yet known.
+- A notification badge could occasionally remain after a notification was read or removed. The cause was not known at release time.
+  Resolved; the owner confirmed on 2026-12-07 that the badge now always clears correctly.
 
 ## [0.7.1] - 2026-11-21
 

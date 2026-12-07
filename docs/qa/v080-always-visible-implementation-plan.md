@@ -1,6 +1,8 @@
+> **Implementation update (2026-12-01).** The owner subsequently returned Issue #5 to v0.8.0 for the public beta. This plan is the implementation basis for the explicit experimental Plasma panel compatibility mode on `feat/v080-always-visible-modes`; Standard remains the default and unresolved foreign-panel overlap remains a documented limitation. Native acceptance still requires a dedicated VM.
+
 # Always Visible reservation modes — implementation plan for DeepSeek
 
-**Decision** Keep the existing Always Visible choices in v0.8.0. Develop Plasma panel compatibility as a separately gated prototype for a later version. This plan specifies proposed behavior. Implementation, graphical acceptance and publication are outside this review. [Independent architecture review](v080-always-visible-independent-2026-12-01.md).
+**Decision (updated 2026-12-01)** Keep Standard as the default and No reservation available in v0.8.0, and implement Plasma panel compatibility as an explicit experimental opt-in for the public beta. This plan is the implementation basis. Native graphical acceptance and publication remain separately gated. [Independent architecture review](v080-always-visible-independent-2026-12-01.md).
 
 ## 1. User and configuration contract
 
