@@ -434,7 +434,7 @@ void PreviewController::reconcileParentIndexNow()
             // queued presentation rebuild maps the surviving row. Keep the
             // preview open and retry after that rebuild instead of treating
             // the transient gap as "the whole app is gone".
-            QTimer::singleShot(0, this, &PreviewController::reconcileParentIndex);
+            QTimer::singleShot(16, this, &PreviewController::reconcileParentIndex);
             return;
         }
         hidePreview();
@@ -448,7 +448,7 @@ void PreviewController::reconcileParentIndexNow()
         // flag can also flip briefly while TaskManager rebuilds a group, so
         // keep the preview alive while any of its original windows remains.
         if (parentWindowStillExists()) {
-            QTimer::singleShot(0, this, &PreviewController::reconcileParentIndex);
+            QTimer::singleShot(16, this, &PreviewController::reconcileParentIndex);
         } else {
             hidePreview();
         }
@@ -457,7 +457,7 @@ void PreviewController::reconcileParentIndexNow()
     const QVariantList currentWindowIds = m_model->windowIds(taskIndex);
     if (currentWindowIds.isEmpty()) {
         if (parentWindowStillExists()) {
-            QTimer::singleShot(0, this, &PreviewController::reconcileParentIndex);
+            QTimer::singleShot(16, this, &PreviewController::reconcileParentIndex);
             return;
         }
         hidePreview();
