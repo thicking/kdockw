@@ -8,7 +8,7 @@ carried forward from the Krema-based development period.
 
 ## [Unreleased]
 
-## [0.8.0-beta.2] - 2026-12-08
+## [0.8.0-beta.3] - 2026-12-08
 
 This is a public beta for users who want to test the new features and report problems. Stable users should stay on v0.7.2.
 

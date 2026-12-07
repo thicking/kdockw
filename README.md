@@ -144,11 +144,11 @@ In Selected monitors mode, Toggle Dock and app-number shortcuts target the selec
 
 KDockW 0.7.2 is the latest stable release. Download the source archive, packages, and checksums from the [KDockW 0.7.2 GitHub Release](https://github.com/thicking/kdockw/releases/tag/kdockw-v0.7.2).
 
-The public beta [KDockW 0.8.0-beta.2](https://github.com/thicking/kdockw/releases/tag/kdockw-v0.8.0-beta.2) is available for users who want to test the next feature set and report problems. It is not the stable channel. See the [release process](docs/releasing/release-process.md), [versioning policy](docs/releasing/versioning.md), and, on TUXEDO OS, the [build guide](docs/building/tuxedo-os.md) for current Qt/KDE package names and release-build instructions.
+The public beta [KDockW 0.8.0-beta.3](https://github.com/thicking/kdockw/releases/tag/kdockw-v0.8.0-beta.3) is available for users who want to test the next feature set and report problems. It is not the stable channel. See the [release process](docs/releasing/release-process.md), [versioning policy](docs/releasing/versioning.md), and, on TUXEDO OS, the [build guide](docs/building/tuxedo-os.md) for current Qt/KDE package names and release-build instructions.
 
 ### Linux package targets
 
-The v0.7.2 stable release and the v0.8.0-beta.2 public beta provide packages for Debian 13, Ubuntu 26.04 LTS, and Fedora 45. These are the required package and Distro E2E targets; older compatibility recipes remain available for manual checks but are not release assets. GitHub Releases is the only publication channel.
+The v0.7.2 stable release and the v0.8.0-beta.3 public beta provide packages for Debian 13, Ubuntu 26.04 LTS, and Fedora 45. These are the required package and Distro E2E targets; older compatibility recipes remain available for manual checks but are not release assets. GitHub Releases is the only publication channel.
 
 Building KDockW from source requires Qt 6.8 or newer and KDE Frameworks 6.0 or newer.
 
@@ -165,9 +165,9 @@ sudo apt install ./kdockw-0.7.2-ubuntu-26.04.deb
 sudo dnf install ./kdockw-0.7.2-fedora-45.rpm
 
 # Public beta
-sudo apt install ./kdockw-0.8.0-beta.2-debian-13.deb
-sudo apt install ./kdockw-0.8.0-beta.2-ubuntu-26.04.deb
-sudo dnf install ./kdockw-0.8.0-beta.2-fedora-45.rpm
+sudo apt install ./kdockw-0.8.0-beta.3-debian-13.deb
+sudo apt install ./kdockw-0.8.0-beta.3-ubuntu-26.04.deb
+sudo dnf install ./kdockw-0.8.0-beta.3-fedora-45.rpm
 ```
 
 ### Optional browser download progress
