@@ -124,7 +124,12 @@ class KDockW:
             (self.home / d).mkdir(parents=True, exist_ok=True)
         cfg = DEFAULT_CONFIG if config is None else config
         if cfg:
-            self.write_config(cfg)
+            # Per-test marker settings replace the default mapping. Merge them
+            # over the default so controlled dock contents also suppress the
+            # first-run Downloads Stack unless a test explicitly enables it.
+            merged = dict(DEFAULT_CONFIG)
+            merged.update(cfg)
+            self.write_config(merged)
 
     # ---------------------------------------------------------------- lifecycle
     @property
