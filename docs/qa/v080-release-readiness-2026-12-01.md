@@ -98,8 +98,11 @@ VM candidate: `0.8.0-dev`, GNU Build ID
 Automated suites are **not fully green**: Production CTest 320/321 and
 Diagnostic 326/328 both fail the known intermittent
 `kdockw_hittest_tests` media-popup case; the skipped Wayland launch test
-passed separately. Issue #5 is owner-accepted and `done`; the warning wrap fix is verified. The
-unrelated intermittent hittest failure remains a separate release-gate
+passed separately. Issue #5 is owner-accepted and `done`; the warning wrap fix
+(`da6c10a`) is verified. UI-fix candidate: `0.8.0-dev`, GNU Build ID
+`e3b3752a1eb98b80dbeb7e1c651e3918781c3da8`, SHA-256
+`aa5583ad46b57529f5a083d93c6c1f526e4ef3ffa635d0b23281dc08e406e01c`.
+The unrelated intermittent hittest failure remains a separate release-gate
 concern. No release is authorized.
 
 ## Release gate checklist
