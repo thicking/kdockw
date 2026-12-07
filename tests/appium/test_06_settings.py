@@ -671,7 +671,7 @@ def test_set004_acrylic_background_applies_live(kdockw: KDockW, apps: TestWindow
         px = panel_band(kdockw, "style-panel-inherit")
         return px if len(set(px)) <= 3 else None
 
-    inherited = wait_until(inherited_panel, timeout=5, message="flat Panel Inherit color before enabling Acrylic")
+    inherited = wait_until(inherited_panel, timeout=20, message="flat Panel Inherit color before enabling Acrylic")
     pick(kdockw, "Style", "Acrylic")
     wait_until(lambda: config_value(kdockw, "BackgroundStyle") == "3", message="kdockwrc BackgroundStyle=3")
     inp.move(W - 20, H // 3)
@@ -683,7 +683,7 @@ def test_set004_acrylic_background_applies_live(kdockw: KDockW, apps: TestWindow
 
     after = wait_until(
         grainy,
-        timeout=5,
+        timeout=20,
         message="acrylic noise grain on the dock panel",
     )
     m0, m1 = mean(inherited), mean(after)

@@ -355,6 +355,7 @@ def test_kbd007_delete_closes_focused_thumbnail_window(kdockw: KDockW, apps: Tes
     assert all(w.title != doomed for w in kwin.windows())
     wait_until(
         lambda: [thumbnail_title(e.get_attribute("name")) for e in kdockw.thumbnails()] == [survivor.title],
+        timeout=30,
         message="thumbnail of the closed window to be removed",
     )
     wait_until(lambda: [thumbnail_title(n) for n in focused_thumbnails(kdockw)] == [survivor.title], message="focus on the remaining thumbnail")

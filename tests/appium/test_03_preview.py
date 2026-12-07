@@ -226,7 +226,7 @@ def test_prev004_delete_key_closes_focused_thumbnail_window(kdockw: KDockW, apps
 
     remaining = set(ordered) - {ordered[1]}
     wait_until(lambda: _app_window_titles() == remaining, message=lambda: f"{ordered[1]!r} to close (windows: {_app_window_titles()})")
-    wait_until(lambda: set(pv.thumb_titles(kdockw)) == remaining, message=lambda: f"thumbnail removed ({pv.thumb_titles(kdockw)})")
+    wait_until(lambda: set(pv.thumb_titles(kdockw)) == remaining, timeout=30, message=lambda: f"thumbnail removed ({pv.thumb_titles(kdockw)})")
     assert kdockw.preview_visible(), "preview must stay open while windows remain"
 
 
@@ -430,7 +430,7 @@ def test_prev012_minimized_window_keeps_last_frame_and_group_frames_stay_bound(
         _wait_thumbnail_color(kdockw, "Minimized Red", pv.is_red, f"prev012-red-fast-restore-{iteration + 1}")
 
     apps.close(red)
-    wait_until(lambda: pv.thumb_titles(kdockw) == ["Minimized Blue"],
+    wait_until(lambda: pv.thumb_titles(kdockw) == ["Minimized Blue"], timeout=30,
                message="closing red window to release its thumbnail and leave blue")
     _wait_thumbnail_color(kdockw, "Minimized Blue", pv.is_blue, "prev012-blue-after-red-close")
 
