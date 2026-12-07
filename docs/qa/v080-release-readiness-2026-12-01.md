@@ -1,6 +1,6 @@
 # KDockW v0.8.0 — Release Readiness
 
-Date: 2026-12-01
+Date: 2026-12-01 (updated 2026-12-07)
 
 This record supersedes the 2026-11-30 release-readiness snapshot. The owner
 later returned Issue #5 to v0.8.0 for the public beta; this record reflects that
@@ -95,15 +95,34 @@ VM candidate: `0.8.0-dev`, GNU Build ID
 `5a26ed153c3a967b01e153bd2e39b0386d2c7eec`, SHA-256
 `c7bfeae0948b9f63eb7f78e1e25e4f6202d5b8fcec4e21574d675f6cd863708b`.
 
-Automated suites are **not fully green**: Production CTest 320/321 and
-Diagnostic 326/328 both fail the known intermittent
-`kdockw_hittest_tests` media-popup case; the skipped Wayland launch test
-passed separately. Issue #5 is owner-accepted and `done`; the warning wrap fix
-(`da6c10a`) is verified. UI-fix candidate: `0.8.0-dev`, GNU Build ID
+Automated suites now pass on the stabilized tree. The earlier failure was a
+test-synchronization race in `kdockw_hittest_tests`: the test used a cached
+media rectangle before the dock finished its asynchronous layout. The test now
+waits for the media scene rectangle to settle and re-reads it after the popup;
+no assertion was weakened, no test was skipped, and no retry was added.
+Evidence:
+
+- Production Release CTest: **321/321 passed**.
+- Diagnostic Release CTest: **328/328 passed**, including
+  `kdockw_wayland_launch_environment` executed with
+  `KDOCKW_WAYLAND_INTEGRATION=1` and `WAYLAND_DISPLAY=wayland-0` rather than
+  skipped.
+- Targeted media-popup scenario: **100/100** passed across all four edges.
+- Full `kdockw_hittest_tests`: **30/30** passed.
+
+Two intermediate Production runs were affected by VM memory pressure: one
+integration test was killed under `-j2`, and one timed out under `-j1` while
+the VM swap was full. The same test passed isolated in 75.32 s; after stopping
+a leftover diagnostic KDockW candidate and freeing about 253 MB of swap, the
+final `-j1` run passed 321/321 with the integration test at 44.57 s. The test
+timeout was not changed. Details are in
+`docs/qa/v080-hittest-stabilization-2026-12-07.md`.
+
+Issue #5 is owner-accepted and `done`; the warning wrap fix (`da6c10a`) is
+verified. UI-fix candidate: `0.8.0-dev`, GNU Build ID
 `e3b3752a1eb98b80dbeb7e1c651e3918781c3da8`, SHA-256
 `aa5583ad46b57529f5a083d93c6c1f526e4ef3ffa635d0b23281dc08e406e01c`.
-The unrelated intermittent hittest failure remains a separate release-gate
-concern. No release is authorized.
+No release is authorized.
 
 ## Release gate checklist
 
@@ -111,7 +130,7 @@ concern. No release is authorized.
 - [x] Roadmap, QA and PM Compass reflect the three-mode contract and owner acceptance.
 - [x] Issue #5 implementation, automated lifecycle/geometry tests, native VM
   acceptance and warning-wrap UI test completed. The full CTest hittest case
-  remains separately unstable and is not waived.
+  was separately stabilized test-only and passed; no assertion was waived.
 - [x] Issue #5 VM/manual acceptance of experimental mode and documented overlap limits (owner accepted 2026-12-07).
 - [x] Stable & Beta Update Channels manually accepted (6/6, 2026-12-02).
 - [x] Panel Inherit owner visual acceptance (6/6, 2026-12-02).
@@ -120,7 +139,8 @@ concern. No release is authorized.
   Debian 13, Ubuntu 26.04 and Fedora 45 packages for `0.8.0-beta.1`.
 - [ ] Beta release tooling owner-accepted.
 - [ ] Owner authorizes the `0.8.0-beta.1` version bump.
-- [ ] Release candidate passes full Production/Diagnostic CTest.
+- [x] Release candidate passes full Production/Diagnostic CTest: 321/321 and
+  328/328, including the opt-in Wayland launch test.
 - [ ] Exact-SHA Distro E2E passes for Debian 13, Ubuntu 26.04 and Fedora 45.
 - [ ] Signed tag verified with the pinned key.
 - [ ] GitHub pre-release published and verified; previous stable remains Latest.

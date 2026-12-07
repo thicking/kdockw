@@ -9,8 +9,10 @@ The final branch HEAD is reported in the hand-off.
 Status: Done — owner accepted the native VM result on 2026-12-07. The
 experimental warning text was subsequently wrapped in Settings → Behavior
 (`da6c10a`) and verified visually and by a QML regression test. The unrelated
-intermittent `kdockw_hittest_tests` media-popup case remains a separate
-release-gate concern. No production integration or release was performed.
+intermittent `kdockw_hittest_tests` media-popup case was separately stabilized
+test-only on 2026-12-07; see
+`docs/qa/v080-hittest-stabilization-2026-12-07.md`. No production integration
+or release was performed.
 
 ## Implemented contract
 
@@ -135,9 +137,18 @@ Post-fix CTest in the VM:
   full-suite failure is recorded rather than waived. No assertion was
   weakened.
 
-Owner acceptance was completed on 2026-12-07. The VM is left with the
-compatibility candidate running and the four native panels; mode switch and
-expected geometry are in
+Follow-up on 2026-12-07: the media-popup failure was traced to a cached media
+rectangle sampled before the asynchronous dock layout settled. The test now
+waits for the current scene rectangle and re-reads it after the popup. Final
+CTest on the fixed tree: Production **321/321** and Diagnostic **328/328**,
+including the opt-in Wayland launch test. The targeted scenario passed
+**100/100** and the full hittest binary passed **30/30**. The earlier counts
+above are retained as the pre-stabilization snapshot. See
+`docs/qa/v080-hittest-stabilization-2026-12-07.md`.
+
+Owner acceptance was completed on 2026-12-07. The compatibility candidate was
+later stopped on 2026-12-07 to free memory for the final full CTest; the four
+native panels remain. Mode switch and expected geometry are in
 `.agent-work/sessions/issue5-native-vm-2026-12-07/HANDOFF.md`.
 
 ### Settings warning wrap fix — 2026-12-07
