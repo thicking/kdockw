@@ -20,6 +20,11 @@ DockReservationController::DockReservationController(SurfaceFactory surfaceFacto
     , m_setVisualZone(std::move(setVisualZone))
     , m_requestVisualCommit(std::move(requestVisualCommit))
 {
+    m_pendingActivationTimer.setSingleShot(true);
+    m_pendingActivationTimer.setInterval(100);
+    QObject::connect(&m_pendingActivationTimer, &QTimer::timeout, [this] {
+        activatePending();
+    });
 }
 
 DockReservationController::~DockReservationController()
@@ -179,6 +184,11 @@ void DockReservationController::evaluate(const ReservationRequest &request)
             m_effectiveMode = ReservationMode::PlasmaCompatibility;
             m_fallbackReason.clear();
             setVisualZone(-1);
+            // A static layer-shell surface does not always receive another
+            // frameSwapped notification after the visual zone changes. Keep
+            // the frame path as the primary handoff and use a bounded timer as
+            // the fallback so the helper cannot remain pending forever.
+            m_pendingActivationTimer.start();
             qCInfo(lcReservation) << "deferred plasma-compatibility activation until visual zone commit";
             return;
         }
@@ -211,6 +221,7 @@ void DockReservationController::evaluate(const ReservationRequest &request)
     }
 
     // Standard and No reservation never coexist with the separate surface.
+    m_pendingActivationTimer.stop();
     m_pendingCompatibility = false;
     m_pendingSpec = {};
     destroySurface();
@@ -227,6 +238,7 @@ void DockReservationController::evaluate(const ReservationRequest &request)
 
 void DockReservationController::activatePending()
 {
+    m_pendingActivationTimer.stop();
     if (!m_pendingCompatibility) {
         return;
     }

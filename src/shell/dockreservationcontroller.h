@@ -8,6 +8,7 @@
 
 #include <QPointer>
 #include <QSize>
+#include <QTimer>
 #include <QString>
 
 #include <functional>
@@ -97,6 +98,7 @@ private:
     ReservationMode m_effectiveMode = ReservationMode::Standard;
     QString m_fallbackReason;
     ReservationSurfaceSpec m_pendingSpec;
+    QTimer m_pendingActivationTimer;
     bool m_pendingCompatibility = false;
     int m_visualZone = -999;
 };

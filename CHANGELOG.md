@@ -57,6 +57,7 @@ This is a public beta for users who want to test the new features and report pro
 - Rejected relative and non-local file drops on the Trash instead of allowing KIO to resolve them in a different directory.
 - Notification badges now clear correctly after all notifications are read or dismissed, including after a dock restart.
 - Choosing Stable in Update Channels on a public beta build now stays selected after a restart instead of reverting to Beta.
+- Plasma Compatibility now activates after the dock geometry settles even when the compositor does not send another frame, instead of remaining on Standard reservation.
 
 
 ## [0.7.2] - 2026-11-25

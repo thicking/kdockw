@@ -8,6 +8,7 @@
 
 #include <QGuiApplication>
 #include <QScreen>
+#include <QTest>
 
 #include <memory>
 #include <vector>
@@ -131,6 +132,25 @@ TEST_CASE("Plasma compatibility releases the visual zone and creates one surface
     controller.activatePending();
     CHECK(harness.surface->creates == 1);
     CHECK(harness.surface->destroys == 0);
+}
+
+TEST_CASE("Compatibility activates through the bounded frame fallback", "[reservation]")
+{
+    Harness harness;
+    auto controller = harness.controller();
+    auto value = request();
+    value.strategy = 1;
+
+    controller.evaluate(value);
+    REQUIRE(controller.pendingSurfaceActivation());
+    CHECK(controller.visualZone() == -1);
+    CHECK(harness.visualCommitRequests > 0);
+
+    // A static layer-shell surface may not emit another frameSwapped after the
+    // visual zone change. The controller must still create the helper.
+    QTRY_VERIFY_WITH_TIMEOUT(controller.surfaceActive(), 2000);
+    CHECK(controller.effectiveMode() == kdockw::ReservationMode::PlasmaCompatibility);
+    CHECK_FALSE(harness.doublePositiveZone);
 }
 
 TEST_CASE("Reservation mode changes release the old owner first", "[reservation]")
