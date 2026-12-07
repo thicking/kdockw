@@ -140,7 +140,7 @@ Post-fix CTest in the VM:
 Follow-up on 2026-12-07: the media-popup failure was traced to a cached media
 rectangle sampled before the asynchronous dock layout settled. The test now
 waits for the current scene rectangle and re-reads it after the popup. Final
-CTest on the fixed tree: Production **321/321** and Diagnostic **328/328**,
+CTest on the final integrated tree: Production **328/328** and Diagnostic **335/335**,
 including the opt-in Wayland launch test. The targeted scenario passed
 **100/100** and the full hittest binary passed **30/30**. The earlier counts
 above are retained as the pre-stabilization snapshot. See

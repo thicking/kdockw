@@ -102,8 +102,8 @@ waits for the media scene rectangle to settle and re-reads it after the popup;
 no assertion was weakened, no test was skipped, and no retry was added.
 Evidence:
 
-- Production Release CTest: **321/321 passed**.
-- Diagnostic Release CTest: **328/328 passed**, including
+- Production Release CTest: **328/328 passed**.
+- Diagnostic Release CTest: **335/335 passed**, including
   `kdockw_wayland_launch_environment` executed with
   `KDOCKW_WAYLAND_INTEGRATION=1` and `WAYLAND_DISPLAY=wayland-0` rather than
   skipped.
@@ -122,7 +122,9 @@ Issue #5 is owner-accepted and `done`; the warning wrap fix (`da6c10a`) is
 verified. UI-fix candidate: `0.8.0-dev`, GNU Build ID
 `e3b3752a1eb98b80dbeb7e1c651e3918781c3da8`, SHA-256
 `aa5583ad46b57529f5a083d93c6c1f526e4ef3ffa635d0b23281dc08e406e01c`.
-No release is authorized.
+The owner authorized the public beta release on 2026-12-07. Final integrated
+release commit; local package builds, install/upgrade and native VM
+smoke passed. Exact-SHA Distro E2E and publication are the remaining gates.
 
 ## Release gate checklist
 
@@ -139,8 +141,8 @@ No release is authorized.
   Debian 13, Ubuntu 26.04 and Fedora 45 packages for `0.8.0-beta.1`.
 - [x] Beta release tooling owner-accepted 2026-12-07.
 - [x] Owner authorized the `0.8.0-beta.1` version bump and publication.
-- [x] Release candidate passes full Production/Diagnostic CTest: 321/321 and
-  328/328, including the opt-in Wayland launch test.
+- [x] Release candidate passes full Production/Diagnostic CTest: 328/328 and
+  335/335, including the opt-in Wayland launch test.
 - [ ] Exact-SHA Distro E2E passes for Debian 13, Ubuntu 26.04 and Fedora 45.
 - [ ] Signed tag verified with the pinned key.
 - [ ] GitHub pre-release published and verified; previous stable remains Latest.

@@ -70,13 +70,13 @@ Combined targeted stress: 130/130 runs passed with zero failures.
 
 Final clean results on the fixed tree in the VM:
 
-- Production Release: **321/321 passed**, 0 failed, 477.38 s.
-- Diagnostic Release: **328/328 passed**, 0 failed, including
+- Production Release: **328/328 passed**, 0 failed, 513.55 s.
+- Diagnostic Release: **335/335 passed**, 0 failed, including
   `kdockw_wayland_launch_environment` executed with
   `KDOCKW_WAYLAND_INTEGRATION=1` and `WAYLAND_DISPLAY=wayland-0`, 478.82 s.
 
-`kdockw_hittest_tests` passed in both full suites (16.96 s production,
-15.93 s diagnostic).
+`kdockw_hittest_tests` passed in both full suites (16.69 s production,
+17.04 s diagnostic).
 
 Intermediate Production attempts are recorded for honesty:
 
