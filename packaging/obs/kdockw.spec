@@ -77,6 +77,7 @@ Requires:       kf6-kirigami%{?_isa}
 Requires:       kf6-knotifications%{?_isa}
 Requires:       kirigami-addons6%{?_isa}
 Requires:       kpipewire6-imports%{?_isa}
+Requires:       ksvg-imports%{?_isa}
 Requires:       qt6-quick3d-imports%{?_isa}
 Requires:       plasma6-workspace%{?_isa}
 Requires:       layer-shell-qt6%{?_isa}
@@ -85,6 +86,7 @@ Requires:       kf6-kirigami%{?_isa}
 Requires:       kf6-knotifications%{?_isa}
 Requires:       kf6-kirigami-addons%{?_isa}
 Requires:       kpipewire%{?_isa}
+Requires:       kf6-ksvg%{?_isa}
 Requires:       qt6-qtquick3d%{?_isa}
 Requires:       plasma-workspace%{?_isa}
 Requires:       layer-shell-qt%{?_isa}

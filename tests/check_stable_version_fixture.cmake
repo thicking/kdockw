@@ -31,22 +31,28 @@ set(source_version "${CMAKE_MATCH_1}")
 if(NOT source_version)
     message(FATAL_ERROR "Fixture source has no KDOCKW_VERSION")
 endif()
-string(REGEX REPLACE "-dev$" "" stable_version "${source_version}")
-if(source_version MATCHES "-dev$")
-    # Development candidates already carry development package metadata.
-    # Normalize the copied tree back to a synthetic stable baseline so this
-    # fixture continues to test stable-to-development conversion at every
-    # point in the release cycle.
+include("${CMAKE_CURRENT_LIST_DIR}/version_mapping.cmake")
+kdockw_version_mapping("${source_version}" source_core source_package
+    source_debian source_rpm source_development source_prerelease)
+set(stable_version "${source_core}")
+if(source_version STREQUAL stable_version)
+    # The checkout already is the synthetic stable baseline.
+else()
+    # Normalize any development, beta or RC checkout back to the stable core
+    # before testing the reverse stable-to-development conversion.
     string(REPLACE "KDOCKW_VERSION \"${source_version}\""
         "KDOCKW_VERSION \"${stable_version}\"" contents "${contents}")
     file(WRITE "${FIXTURE_DIR}/CMakeLists.txt" "${contents}")
 
     file(READ "${FIXTURE_DIR}/src/com.thicking.kdockw.metainfo.xml" contents)
-    string(REGEX MATCH "<release version=\"${source_version}\" date=\"[0-9-]+\" type=\"development\">" release_header "${contents}")
+    string(REGEX MATCH "<release version=\"${source_version}\"([^>]*)>" release_header "${contents}")
     if(NOT release_header)
-        message(FATAL_ERROR "AppStream development release header is missing for ${source_version}")
+        message(FATAL_ERROR "AppStream release header is missing for ${source_version}")
     endif()
-    string(REPLACE "${release_header}" "<release version=\"${stable_version}\" date=\"2026-01-01\">" contents "${contents}")
+    set(release_attributes "${CMAKE_MATCH_1}")
+    string(REGEX REPLACE " type=\"development\"" "" release_attributes "${release_attributes}")
+    string(REPLACE "${release_header}"
+        "<release version=\"${stable_version}\"${release_attributes}>" contents "${contents}")
     file(WRITE "${FIXTURE_DIR}/src/com.thicking.kdockw.metainfo.xml" "${contents}")
 
     file(READ "${FIXTURE_DIR}/src/po/ru/kdockw.po" contents)
@@ -55,17 +61,21 @@ if(source_version MATCHES "-dev$")
     file(WRITE "${FIXTURE_DIR}/src/po/ru/kdockw.po" "${contents}")
 
     file(READ "${FIXTURE_DIR}/packaging/obs/kdockw.spec" contents)
-    string(REPLACE "Version:        ${stable_version}~dev" "Version:        ${stable_version}" contents "${contents}")
-    string(REPLACE "upstream_version ${source_version}" "upstream_version ${stable_version}" contents "${contents}")
+    string(REPLACE "Version:        ${source_package}"
+        "Version:        ${stable_version}" contents "${contents}")
+    string(REPLACE "Release:        ${source_rpm}%{?dist}"
+        "Release:        1%{?dist}" contents "${contents}")
+    string(REPLACE "upstream_version ${source_version}"
+        "upstream_version ${stable_version}" contents "${contents}")
     file(WRITE "${FIXTURE_DIR}/packaging/obs/kdockw.spec" "${contents}")
 
     file(READ "${FIXTURE_DIR}/packaging/obs/kdockw.dsc" contents)
-    string(REPLACE "Version: ${stable_version}~dev-1" "Version: ${stable_version}-1" contents "${contents}")
+    string(REPLACE "Version: ${source_debian}-1" "Version: ${stable_version}-1" contents "${contents}")
     string(REPLACE "kdockw-${source_version}.tar.gz" "kdockw-${stable_version}.tar.gz" contents "${contents}")
     file(WRITE "${FIXTURE_DIR}/packaging/obs/kdockw.dsc" "${contents}")
 
     file(READ "${FIXTURE_DIR}/packaging/obs/debian.changelog" contents)
-    string(REPLACE "kdockw (${stable_version}~dev-1)" "kdockw (${stable_version}-1)" contents "${contents}")
+    string(REPLACE "kdockw (${source_debian}-1)" "kdockw (${stable_version}-1)" contents "${contents}")
     file(WRITE "${FIXTURE_DIR}/packaging/obs/debian.changelog" "${contents}")
 endif()
 if(NOT stable_version)

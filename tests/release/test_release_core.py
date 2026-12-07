@@ -37,14 +37,20 @@ from release_common import (  # noqa: E402
     archive_manifest,
     check_source_versions,
     command,
+    debian_upstream_version,
     extract_archive,
     gzip_deterministic,
+    is_prerelease_version,
     load_context,
     parse_tag,
+    parse_version,
     release_notes,
     result,
+    rpm_release,
+    rpm_version,
     run_process,
     sha256_bytes,
+    version_sort_key,
 )
 
 COMMIT = "a964a908ecb8904c079a8148403bebaaa427a821"
@@ -54,20 +60,34 @@ PINNED = "90798370719E91DDE1D5028AAA660B7C5AB258E7"
 def source_files(
     version: str = "1.2.3", revision: str = "1", **overrides: str
 ) -> dict[str, str]:
+    parsed = parse_version(version)
+    release_type = ' type="development"' if parsed.is_prerelease else ""
     files = {
-        "CMakeLists.txt": f'set(KDOCKW_VERSION "{version}")\nproject(kdockw VERSION {version} LANGUAGES C CXX)\n',
+        "CMakeLists.txt": f'set(KDOCKW_VERSION "{version}")\nproject(kdockw VERSION {parsed.core} LANGUAGES C CXX)\n',
         "CHANGELOG.md": f"# Changelog\n\n## [Unreleased]\n\n## [{version}] - 2026-10-05\n\n### Fixed\n\n- Something\n\n## [0.1.0] - 2026-01-01\n",
         "src/com.thicking.kdockw.metainfo.xml": (
             '<?xml version="1.0"?>\n<component><releases>'
-            f'<release version="{version}" date="2026-10-05"/><release version="0.1.0"/>'
+            f'<release version="{version}" date="2026-10-05"{release_type}/>'
+            '<release version="0.1.0"/>'
             "</releases></component>\n"
         ),
-        "packaging/obs/kdockw.spec": f"Name: kdockw\nVersion:        {version}\nRelease: 0\n",
+        "src/po/ru/kdockw.po": (
+            'msgid ""\nmsgstr ""\n'
+            f'"Project-Id-Version: KDockW {version}\\n"\n'
+        ),
+        "packaging/obs/kdockw.spec": (
+            "Name: kdockw\n"
+            f"Version:        {rpm_version(version)}\n"
+            f"Release:        {rpm_release(version)}%{{?dist}}\n"
+            f"%global upstream_version {version}\n"
+            "Source0:        https://github.com/thicking/%{name}/archive/refs/tags/"
+            "kdockw-v%{upstream_version}.tar.gz\n"
+        ),
         "packaging/obs/kdockw.dsc": (
-            f"Format: 1.0\nSource: kdockw\nVersion: {version}-{revision}\n"
+            f"Format: 1.0\nSource: kdockw\nVersion: {debian_upstream_version(version)}-{revision}\n"
             f"DEBTRANSFORM-TAR: kdockw-{version}.tar.gz\n"
         ),
-        "packaging/obs/debian.changelog": f"kdockw ({version}-{revision}) unstable; urgency=medium\n\n  * x\n",
+        "packaging/obs/debian.changelog": f"kdockw ({debian_upstream_version(version)}-{revision}) unstable; urgency=medium\n\n  * x\n",
         "tests/distro/targets.tsv": "# comment\nfedora-42\tfedora\tfedora:42\tsha256:x\tFedora_42\t*.rpm\n",
     }
     files.update(overrides)
@@ -134,11 +154,19 @@ class VersionTests(TempDirTest):
         self.assertEqual(parse_tag("v0.10.0"), "0.10.0")
         self.assertEqual(parse_tag("kdockw-v0.10.0"), "0.10.0")
         self.assertEqual(parse_tag("kdockw-v0.3.0"), "0.3.0")
+        self.assertEqual(parse_tag("kdockw-v0.8.0-beta.1"), "0.8.0-beta.1")
+        self.assertEqual(parse_tag("kdockw-v0.8.0-beta.10"), "0.8.0-beta.10")
+        self.assertEqual(parse_tag("kdockw-v0.8.0-rc.1"), "0.8.0-rc.1")
+        self.assertEqual(parse_tag("v0.8.1-beta.1"), "0.8.1-beta.1")
         for bad in (
             "0.10.0",
             "v0.10",
             "v01.2.3",
             "v1.2.3-rc1",
+            "v1.2.3-alpha.1",
+            "v1.2.3-beta.0.1",
+            "v1.2.3-beta.01",
+            "v1.2.3+build",
             "v1.2.3/../x",
             "kdockw-0.10.0",
             "kdockw-v01.2.3",
@@ -146,6 +174,62 @@ class VersionTests(TempDirTest):
         ):
             with self.assertRaises(ReleaseError, msg=bad):
                 parse_tag(bad)
+
+    def test_prerelease_mapping_and_order(self) -> None:
+        expected = {
+            "0.8.0-beta.1": ("0.8.0", "0.8.0~beta.1", "0.1.beta.1", True),
+            "0.8.0-beta.10": ("0.8.0", "0.8.0~beta.10", "0.1.beta.10", True),
+            "0.8.0-rc.1": ("0.8.0", "0.8.0~rc.1", "0.1.rc.1", True),
+            "0.8.0": ("0.8.0", "0.8.0", "1", False),
+        }
+        for version, (core, debian, release, prerelease) in expected.items():
+            with self.subTest(version=version):
+                parsed = parse_version(version)
+                self.assertEqual(parsed.core, core)
+                self.assertEqual(parsed.debian_upstream, debian)
+                self.assertEqual(parsed.rpm_release, release)
+                self.assertEqual(parsed.is_prerelease, prerelease)
+                self.assertTrue(is_prerelease_version(version) == prerelease)
+                self.assertEqual(rpm_version(version), core)
+                self.assertEqual(rpm_release(version), release)
+
+        order = [
+            "0.8.0-beta.1",
+            "0.8.0-beta.2",
+            "0.8.0-beta.10",
+            "0.8.0-rc.1",
+            "0.8.0",
+            "0.8.1-beta.1",
+        ]
+        self.assertEqual(
+            sorted(order, key=version_sort_key),
+            order,
+        )
+        self.assertEqual(
+            sorted(reversed(order), key=version_sort_key),
+            order,
+        )
+
+    def test_prerelease_source_metadata(self) -> None:
+        source = self.tree(version="0.8.0-beta.1")
+        self.assertEqual(check_source_versions(source, "0.8.0-beta.1"), "1")
+        source = self.tree(version="0.8.0-rc.1")
+        self.assertEqual(check_source_versions(source, "0.8.0-rc.1"), "1")
+
+    def test_prerelease_source_rejects_stable_package_forms(self) -> None:
+        source = self.tree(
+            version="0.8.0-beta.1",
+            **{
+                "packaging/obs/kdockw.spec": (
+                    "Name: kdockw\nVersion:        0.8.0-beta.1\n"
+                    "Release:        1%{?dist}\n"
+                    "%global upstream_version 0.8.0-beta.1\n"
+                ),
+            },
+        )
+        with self.assertRaises(ReleaseError) as caught:
+            check_source_versions(source, "0.8.0-beta.1")
+        self.assertIn("mismatch", str(caught.exception))
 
     def test_agreeing_source_returns_revision(self) -> None:
         self.assertEqual(check_source_versions(self.tree(), "1.2.3"), "1")
@@ -217,30 +301,36 @@ class ArchiveSafetyTests(TempDirTest):
 
 class ContextFixture(TempDirTest):
     def write_context(
-        self, files: dict[str, str] | None = None, **changes: object
+        self,
+        files: dict[str, str] | None = None,
+        *,
+        source_version: str = "1.2.3",
+        release_tag: str | None = None,
+        **changes: object,
     ) -> Path:
         """A context produced like ``prepare`` does, in its own work_dir."""
-        files = source_files() if files is None else files
+        files = source_files(source_version) if files is None else files
+        release_tag = release_tag or f"v{source_version}"
         work = self.fresh()
-        data = make_archive(files)
-        archive = work / "kdockw-1.2.3.tar.gz"
+        data = make_archive(files, version=source_version)
+        archive = work / f"kdockw-{source_version}.tar.gz"
         archive.write_bytes(data)
-        source = extract_archive(data, "1.2.3", work)
+        source = extract_archive(data, source_version, work)
         banner = BANNER_URL
         notes = work / "notes.md"
         notes.write_text(
-            release_notes(files["CHANGELOG.md"], "1.2.3", banner), encoding="utf-8"
+            release_notes(files["CHANGELOG.md"], source_version, banner), encoding="utf-8"
         )
         context = {
             "schema_version": 1,
             "repository": "thicking/kdockw",
-            "tag": "v1.2.3",
-            "version": "1.2.3",
+            "tag": release_tag,
+            "version": source_version,
             "commit": COMMIT,
             "source_dir": str(source),
             "archive": str(archive),
             "sha256": sha256_bytes(data),
-            "source_url": "https://github.com/thicking/kdockw/releases/download/v1.2.3/kdockw-1.2.3.tar.gz",
+            "source_url": f"https://github.com/thicking/kdockw/releases/download/{release_tag}/kdockw-{source_version}.tar.gz",
             "work_dir": str(work),
             "notes_path": str(notes),
             "debian_revision": "1",
@@ -719,9 +809,65 @@ class GateDispatchTests(ContextFixture):
         self.assertIn("targets=all", argv)
 
 
+    def test_prerelease_tag_is_dispatched_as_the_workflow_ref(self) -> None:
+        version = "1.2.3-beta.1"
+        tag = "kdockw-v1.2.3-beta.1"
+        context = load_context(
+            self.write_context(source_files(version), source_version=version, release_tag=tag)
+        )
+        captured: list[list[str]] = []
+        out = self.gate(context, lambda argv, **_: captured.append(argv) or "")
+        self.assertEqual(out["status"], "pending")
+        argv = captured[0]
+        self.assertEqual(argv[argv.index("--ref") + 1], tag)
+        self.assertIn(f"expected_sha={COMMIT}", argv)
+
+
 class ReleaseCliDefaultsTest(unittest.TestCase):
     def test_default_repository_is_the_kdockw_fork(self) -> None:
         self.assertEqual(release.DEFAULT_REPOSITORY, "thicking/kdockw")
+
+    def test_versions_command_reports_package_mappings_without_writes(self) -> None:
+        args = release._parser().parse_args(
+            [
+                "versions",
+                "--tag",
+                "kdockw-v0.8.0-beta.10",
+                "--tag",
+                "kdockw-v0.8.0-rc.1",
+                "--tag",
+                "kdockw-v0.8.0",
+            ]
+        )
+        out, code = release.run(args)
+        self.assertEqual(code, 0)
+        self.assertEqual(
+            [
+                (
+                    item["version"],
+                    item["debian_upstream"],
+                    item["rpm_version"],
+                    item["rpm_release"],
+                    item["github_prerelease"],
+                    item["github_make_latest"],
+                )
+                for item in out["versions"]
+            ],
+            [
+                ("0.8.0-beta.10", "0.8.0~beta.10", "0.8.0", "0.1.beta.10", True, False),
+                ("0.8.0-rc.1", "0.8.0~rc.1", "0.8.0", "0.1.rc.1", True, False),
+                ("0.8.0", "0.8.0", "0.8.0", "1", False, True),
+            ],
+        )
+
+    def test_versions_command_rejects_an_invalid_tag(self) -> None:
+        args = release._parser().parse_args(
+            ["versions", "--tag", "kdockw-v0.8.0-alpha.1"]
+        )
+        out, code = release.run(args)
+        self.assertEqual(code, 2)
+        self.assertEqual(out["versions"], [])
+        self.assertIn("not a", out["error"])
 
 
 def recompress(raw_tar: bytes, mtime: int) -> bytes:
@@ -923,9 +1069,109 @@ class GithubPublishTests(ContextFixture):
                     "repos/thicking/kdockw/releases/7",
                     "-F",
                     "draft=false",
+                    "-F",
+                    "prerelease=false",
+                    "-F",
+                    "make_latest=true",
                 ]
             ],
         )
+
+    def test_prerelease_is_published_as_a_non_latest_prerelease(self) -> None:
+        version = "1.2.3-beta.1"
+        tag = "kdockw-v1.2.3-beta.1"
+        context = load_context(
+            self.write_context(source_files(version), source_version=version, release_tag=tag)
+        )
+        match = {f"kdockw-{version}.tar.gz": "match", "SHA256SUMS": "match"}
+        draft = {
+            "state": "draft",
+            "id": 7,
+            "release": "https://x/7",
+            "assets": dict(match),
+            "ours": True,
+            "prerelease": True,
+        }
+        present = {
+            "state": "present",
+            "id": 7,
+            "release": "https://x/7",
+            "assets": dict(match),
+            "prerelease": True,
+        }
+        refs = {
+            f"refs/tags/{tag}": self.TAG_OBJECT,
+            f"refs/tags/{tag}^{{}}": COMMIT,
+        }
+        out, calls = self.publish(context, [draft, draft, present], [refs] * 3)
+        self.assertEqual(out["status"], "published")
+        self.assertEqual(
+            calls,
+            [
+                [
+                    "gh",
+                    "api",
+                    "--method",
+                    "PATCH",
+                    "repos/thicking/kdockw/releases/7",
+                    "-F",
+                    "draft=false",
+                    "-F",
+                    "prerelease=true",
+                    "-F",
+                    "make_latest=false",
+                ]
+            ],
+        )
+
+    def test_missing_prerelease_draft_is_created_with_the_flag(self) -> None:
+        version = "1.2.3-beta.1"
+        tag = "kdockw-v1.2.3-beta.1"
+        context = load_context(
+            self.write_context(source_files(version), source_version=version, release_tag=tag)
+        )
+        match = {f"kdockw-{version}.tar.gz": "match", "SHA256SUMS": "match"}
+        missing = {"state": "missing", "id": None, "release": None, "assets": {}}
+        draft = {
+            "state": "draft",
+            "id": 7,
+            "release": "https://x/7",
+            "assets": dict(match),
+            "ours": True,
+            "prerelease": True,
+        }
+        present = {
+            "state": "present",
+            "id": 7,
+            "release": "https://x/7",
+            "assets": dict(match),
+            "prerelease": True,
+        }
+        refs = {
+            f"refs/tags/{tag}": self.TAG_OBJECT,
+            f"refs/tags/{tag}^{{}}": COMMIT,
+        }
+        out, calls = self.publish(
+            context, [missing, draft, draft, present], [refs] * 3
+        )
+        self.assertEqual(out["status"], "published")
+        create = next(argv for argv in calls if argv[:3] == ["gh", "release", "create"])
+        self.assertIn("--prerelease", create)
+        self.assertTrue(any("make_latest=false" in argv for argv in calls))
+
+    def test_existing_release_with_wrong_prerelease_flag_fails(self) -> None:
+        context = load_context(self.write_context())
+        present = {
+            "state": "present",
+            "id": 7,
+            "release": "https://x/7",
+            "assets": dict(self.MATCH),
+            "prerelease": True,
+        }
+        out, calls = self.publish(context, [present], [])
+        self.assertEqual(out["status"], "failed")
+        self.assertIn("prerelease", out["detail"])
+        self.assertEqual(calls, [])
 
     def test_notes_changed_after_validation_are_never_published(self) -> None:
         context = load_context(self.write_context())

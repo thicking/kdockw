@@ -52,6 +52,14 @@ class GitHubOnlyReleasePolicyTest(unittest.TestCase):
         self.assertIn("scripts/check_distro_releases.py", ci)
         self.assertIn("GitHub Release", runbook)
 
+    def test_panel_inherit_ksvg_runtime_dependencies_are_preserved(self) -> None:
+        """The QML import is runtime-only, so package metadata must carry it."""
+        spec = (ROOT / "packaging/obs/kdockw.spec").read_text(encoding="utf-8")
+        self.assertIn("Requires:       ksvg-imports", spec)
+        self.assertIn("Requires:       kf6-ksvg", spec)
+        control = (ROOT / "packaging/obs/debian.control").read_text(encoding="utf-8")
+        self.assertIn("qml6-module-org-kde-ksvg", control)
+
 
 if __name__ == "__main__":
     unittest.main()
