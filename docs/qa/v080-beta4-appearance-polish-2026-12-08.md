@@ -156,6 +156,8 @@ Acceptance scenarios:
 ## Candidate
 
 - Version: `0.8.0-dev` (diagnostic)
+- Code commits: `3bdbf57` (appearance implementation/tests), `1660bcd`
+  (candidate evidence)
 - Diagnostic binary: `/home/stout/kdockw-beta4-review/build/beta4-diag/bin/kdockw`
 - GNU Build ID: `45e6e2baa49589836843fa2dc6f28ee38a23a736`
 - SHA-256:
