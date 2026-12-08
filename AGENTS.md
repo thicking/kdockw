@@ -45,6 +45,14 @@ Rules that apply to every agent working on this repository, regardless of harnes
   profile under `diagnostics/v080-dev/profiles/`; restore with
   `tools/kdockw-v080-dev-stop-and-restore`. These launchers preserve the
   installed user configuration and must not be used to overwrite it.
+- An acceptance profile must start from a current copy of the installed user's
+  `kdockwrc`, including `DockEntries`, `PinnedLaunchers`, widgets, folders, icon
+  order and placement, sizes, animations and appearance. New or empty profiles
+  are seeded automatically; refresh an existing profile explicitly with
+  `tools/kdockw-v080-dev-start --profile NAME --refresh-config`. Never
+  handcraft a reduced profile and never copy a VM, fixture or another review
+  profile. The production file is read-only; the previous profile config is
+  archived under `diagnostics/v080-dev/backups/profile-config/`.
 - The Debian 14 VM is no longer a mandatory development or acceptance
   environment. It is retained only for Issue #5 compositor research when its
   isolation is useful.

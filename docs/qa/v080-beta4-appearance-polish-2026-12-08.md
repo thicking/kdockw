@@ -120,14 +120,37 @@ with a KConfig unit test.
 The automated results above were collected from the same source before the
 environment policy changed. The beta.4 diagnostic binary was rebuilt on
 TUXEDO OS and passed `--preflight-only`; the suite was not repeated because no
-code changed after those results. Debian 14 is no longer a required test or
-acceptance environment.
+appearance code changed after those results. Debian 14 is no longer a required
+test or acceptance environment. The diagnostic-profile tooling changed
+afterwards; the targeted `kdockw_v080_launcher_reliability` and
+`kdockw_diagnostic_config_seed` tests passed **2/2** in the diagnostic build.
+
+## Profile preparation
+
+The earlier `appearance-polish-review` profile was created with a reduced
+config. The launcher only seeds an absent or empty profile
+(`kdockw_seed_config_if_empty`); it intentionally preserves a non-empty
+profile, so the candidate used the stale settings and lost the owner's
+`DockEntries` and `PinnedLaunchers`. There was no refresh path.
+
+`--refresh-config` now replaces the isolated profile with a current copy of the
+installed user's `kdockwrc`, including `DockEntries`, `PinnedLaunchers`,
+widgets, folders, icon order and placement, sizes, animations and appearance.
+The production file is only read. The previous profile config is archived
+under `diagnostics/v080-dev/backups/profile-config/`; the copy is written
+atomically, checked byte-for-byte, and kept at mode `0600`.
+
+The profile now matches `/home/stout/.config/kdockwrc` byte-for-byte
+(6502 bytes, SHA-256
+`8213394ffb3991062db8da488754c8264ba7a1a3496edc2f00f7693f6648efbc`).
+The production file hash was unchanged by the refresh.
 
 ## Manual acceptance
 
 The diagnostic profile is `diagnostics/v080-dev/profiles/appearance-polish-review`.
-Normal acceptance runs on TUXEDO OS. Stop the installed beta.3 service and
-launch the isolated candidate with the standard diagnostic launcher:
+Normal acceptance runs on TUXEDO OS. If a previous diagnostic session is still
+active, restore it first with the command below. Then stop the installed beta.3
+service and launch the isolated candidate with the current production settings:
 
 ```bash
 cd /home/stout/Documents/vibecoding/kdockw
@@ -135,13 +158,15 @@ mapfile -t units < <(systemctl --user list-units --type=service --state=running 
   --no-legend 'app-com.thicking.kdockw@*.service' | awk '{print $1}')
 ((${#units[@]})) && systemctl --user stop "${units[@]}"
 KDOCKW_STABLE_VERSION=0.8.0-beta.3 \
-  tools/kdockw-v080-dev-start --profile appearance-polish-review
+  tools/kdockw-v080-dev-start --profile appearance-polish-review --refresh-config
 ```
 
-The launcher preserves a permission-matching backup of the installed
-`kdockwrc`, keeps the candidate on the separate profile and does not overwrite
-the user's production configuration. It refuses to start if another KDockW
-process is running; do not use `pkill` to force it.
+`--refresh-config` is required when the profile already exists; without it the
+launcher preserves the profile config. The flag is refused with
+`--preflight-only`. The launcher preserves a permission-matching backup of the
+installed `kdockwrc`, keeps the candidate on the separate profile and does not
+overwrite the user's production configuration. It refuses to start if another
+KDockW process is running; do not use `pkill` to force it.
 
 Return to the installed beta.3 with:
 
@@ -179,6 +204,7 @@ Acceptance scenarios:
 - Version: `0.8.0-dev` (diagnostic)
 - Code commits: `3bdbf57` (appearance implementation/tests), `1660bcd`
   (candidate evidence), `9d3f16e` (manual acceptance steps)
+- Profile refresh tooling: `9b8e794` (`--refresh-config` and tests)
 - Diagnostic binary:
   `/home/stout/Documents/vibecoding/kdockw/build/v080-diagnostic-release/stage/bin/kdockw`
 - GNU Build ID: `d06e007849b9de6eeadd6ee29cb23fe065c12fea`
