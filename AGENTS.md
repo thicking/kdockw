@@ -38,6 +38,24 @@ Rules that apply to every agent working on this repository, regardless of harnes
   experiment, preserve evidence, and investigate before resuming. Never
   automatically rerun the last experiment or a variant.
 
+## Development and manual acceptance environment
+
+- TUXEDO OS is the normal development and manual-acceptance environment. The
+  diagnostic launch path is `tools/kdockw-v080-dev-start` with an isolated
+  profile under `diagnostics/v080-dev/profiles/`; restore with
+  `tools/kdockw-v080-dev-stop-and-restore`. These launchers preserve the
+  installed user configuration and must not be used to overwrite it.
+- The Debian 14 VM is no longer a mandatory development or acceptance
+  environment. It is retained only for Issue #5 compositor research when its
+  isolation is useful.
+- Do not run nested KWin, restart Plasma, replace the installed dock, or run
+  dangerous compositor experiments on the host session. Those experiments
+  still require a separate isolated VM. Normal UI inspection through the
+  diagnostic profile on TUXEDO OS is allowed and does not require a VM.
+- After an unexpected user-session exit, reboot, or suspend, stop the
+  experiment, preserve evidence, and investigate before resuming. Never
+  automatically rerun the last experiment or a variant.
+
 ## Code Rules
 
 - C++23, Qt 6, KDE Frameworks 6.

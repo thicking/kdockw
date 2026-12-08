@@ -95,15 +95,15 @@ with a KConfig unit test.
 
 - Host QML suite: **46/46 PASS** (offscreen, Qt 6.10.2).
 - Background unit tests: **5 cases / 35 assertions PASS**.
-- VM Production Release CTest: **333/333 PASS** (Qt 6.11.2, nested KWin).
-- VM Diagnostic Release CTest: **340 tests, 0 failed, 1 opt-in skip**.
+- Production Release CTest: **333/333 PASS** (prior same-source VM run).
+- Diagnostic Release CTest: **340 tests, 0 failed, 1 opt-in skip** (prior same-source VM run).
 - ColorDialog lifecycle: **30 open/close cycles PASS**, accept and cancel tests
   PASS.
 - Host Qt 6.10.2 reproduction: persistent ColorDialog produced a blank
   saturation gradient on reopen; the loader-based implementation produced an
   identical valid gradient on both opens.
-- VM Qt 6.11.2 did not reproduce the blank gradient, but the lifecycle fix is
-  harmless and the 30-cycle regression passes.
+- The prior Qt 6.11.2 VM run did not reproduce the blank gradient, but the
+  lifecycle fix is harmless and the 30-cycle regression passes.
 - Visual evidence:
   - `.agent-work/sessions/v080-beta4-appearance/screens/before/`
   - `.agent-work/sessions/v080-beta4-appearance/screens/after/`
@@ -117,25 +117,43 @@ with a KConfig unit test.
     client alpha; a full compositor screenshot is not available from the
     nested software compositor.
 
+The automated results above were collected from the same source before the
+environment policy changed. The beta.4 diagnostic binary was rebuilt on
+TUXEDO OS and passed `--preflight-only`; the suite was not repeated because no
+code changed after those results. Debian 14 is no longer a required test or
+acceptance environment.
+
 ## Manual acceptance
 
 The diagnostic profile is `diagnostics/v080-dev/profiles/appearance-polish-review`.
-In the Debian 14 VM, launch the candidate directly against that isolated
-profile:
+Normal acceptance runs on TUXEDO OS. Stop the installed beta.3 service and
+launch the isolated candidate with the standard diagnostic launcher:
 
-```sh
-cd /home/stout/kdockw-beta4-review
-profile="$PWD/diagnostics/v080-dev/profiles/appearance-polish-review"
-mkdir -p "$profile/data" "$profile/cache"
-XDG_CONFIG_HOME="$profile" \
-XDG_DATA_HOME="$profile/data" \
-XDG_CACHE_HOME="$profile/cache" \
-"$PWD/build/beta4-diag/bin/kdockw"
+```bash
+cd /home/stout/Documents/vibecoding/kdockw
+mapfile -t units < <(systemctl --user list-units --type=service --state=running \
+  --no-legend 'app-com.thicking.kdockw@*.service' | awk '{print $1}')
+((${#units[@]})) && systemctl --user stop "${units[@]}"
+KDOCKW_STABLE_VERSION=0.8.0-beta.3 \
+  tools/kdockw-v080-dev-start --profile appearance-polish-review
 ```
 
-The VM has no installed `/usr/bin/kdockw`; this route does not replace or
-modify any stable installation or the owner's production configuration.
-Stopping the process leaves the isolated profile intact.
+The launcher preserves a permission-matching backup of the installed
+`kdockwrc`, keeps the candidate on the separate profile and does not overwrite
+the user's production configuration. It refuses to start if another KDockW
+process is running; do not use `pkill` to force it.
+
+Return to the installed beta.3 with:
+
+```sh
+cd /home/stout/Documents/vibecoding/kdockw
+KDOCKW_STABLE_VERSION=0.8.0-beta.3 tools/kdockw-v080-dev-stop-and-restore
+```
+
+The restore script stops only the recorded candidate service, removes its
+generated KWin Desktop Entry and starts `/usr/bin/kdockw` (v0.8.0-beta.3) from
+the recorded stable binary. It leaves the isolated profile and candidate build
+in place for diagnosis. No nested KWin and no Plasma restart are used.
 
 Acceptance scenarios:
 
@@ -161,11 +179,14 @@ Acceptance scenarios:
 - Version: `0.8.0-dev` (diagnostic)
 - Code commits: `3bdbf57` (appearance implementation/tests), `1660bcd`
   (candidate evidence), `9d3f16e` (manual acceptance steps)
-- Diagnostic binary: `/home/stout/kdockw-beta4-review/build/beta4-diag/bin/kdockw`
-- GNU Build ID: `45e6e2baa49589836843fa2dc6f28ee38a23a736`
+- Diagnostic binary:
+  `/home/stout/Documents/vibecoding/kdockw/build/v080-diagnostic-release/stage/bin/kdockw`
+- GNU Build ID: `d06e007849b9de6eeadd6ee29cb23fe065c12fea`
 - SHA-256:
-  `b8a525f2836e0d4bf84f36a13a0a37a691964872962ef0519d08cd0a0cfbea22`
+  `62879a4aa2d7916c774f44023e403ace0879be0f1844b6dbed29ede18592034d`
 - Profile: `diagnostics/v080-dev/profiles/appearance-polish-review`
+- Built and preflighted on TUXEDO OS with installed `0.8.0-beta.3` running;
+  the candidate was **not** launched by the agent.
 - Manual acceptance is required before any version bump, tag or publication.
 
 ## Known limitations
