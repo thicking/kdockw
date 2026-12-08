@@ -40,6 +40,31 @@ Item {
             return dock
         }
 
+        function test_styleColorSourceIgnoresStaleAccentAndHonorsAcrylicCustom() {
+            const dock = makeDock(1)
+            const background = findChild(dock, "miniDockBackground")
+            const header = findChild(dock, "miniDockHeaderColors")
+            const accent = findChild(dock, "miniDockAccentColors")
+            verify(background && header && accent)
+
+            dock.backgroundStyle = 0
+            dock.useAccentColor = true
+            compare(background.baseColor, header.effectiveColor)
+            verify(background.baseColor !== accent.effectiveColor)
+
+            dock.backgroundStyle = 3
+            dock.useAccentColor = true
+            compare(background.baseColor, accent.effectiveColor)
+
+            dock.useAccentColor = false
+            dock.acrylicUseCustomColor = true
+            dock.acrylicTintColor = "#123456"
+            compare(background.baseColor, "#123456")
+
+            dock.acrylicUseCustomColor = false
+            compare(background.baseColor, header.effectiveColor)
+        }
+
         function test_panelInheritUsesPlasmaPanelBackground() {
             const dock = makeDock(1)
             dock.backgroundStyle = 0

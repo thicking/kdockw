@@ -3,6 +3,10 @@
 
 #include "style/backgroundstyle.h"
 
+#include <KColorScheme>
+
+#include <cmath>
+
 #include <catch2/catch_test_macros.hpp>
 
 using kdockw::BackgroundStyleType;
@@ -82,4 +86,36 @@ TEST_CASE("Background style changes disable only effects no longer used", "[back
     CHECK_FALSE(toTinted.setBlurRegion);
     CHECK(toTinted.disableBlur);
     CHECK_FALSE(toTinted.disableContrast);
+}
+
+TEST_CASE("Resolved popup colors follow the selected style without leaking accent", "[background][effects][popup]")
+{
+    const QColor header = KColorScheme(QPalette::Normal, KColorScheme::Header)
+                              .background(KColorScheme::NormalBackground)
+                              .color();
+    const QColor accent = KColorScheme(QPalette::Normal, KColorScheme::Selection)
+                              .background(KColorScheme::NormalBackground)
+                              .color();
+
+    const QColor panelInherit = kdockw::computeBackgroundColor(
+        BackgroundStyleType::PanelInherit, QStringLiteral("#123456"), 0.5, true, false, true);
+    CHECK(panelInherit.rgb() == header.rgb());
+    CHECK(std::abs(panelInherit.alphaF() - 0.5) < 0.01);
+
+    const QColor acrylicAccent = kdockw::computeBackgroundColor(
+        BackgroundStyleType::Acrylic, QStringLiteral("#123456"), 0.5, true, false, true);
+    CHECK(acrylicAccent.rgb() == accent.rgb());
+
+    const QColor acrylicHeader = kdockw::computeBackgroundColor(
+        BackgroundStyleType::Acrylic, QStringLiteral("#123456"), 0.5, false, false, false);
+    CHECK(acrylicHeader.rgb() == header.rgb());
+
+    const QColor acrylicCustom = kdockw::computeBackgroundColor(
+        BackgroundStyleType::Acrylic, QStringLiteral("#123456"), 0.5, false, false, true);
+    CHECK(acrylicCustom.rgb() == QColor(QStringLiteral("#123456")).rgb());
+    CHECK(std::abs(acrylicCustom.alphaF() - 0.5) < 0.01);
+
+    const QColor transparent = kdockw::computeBackgroundColor(
+        BackgroundStyleType::Transparent, QStringLiteral("#123456"), 0.5);
+    CHECK(transparent.alpha() == 0);
 }

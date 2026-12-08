@@ -3483,9 +3483,7 @@ Item {
         width: tooltipLabel.width + Kirigami.Units.largeSpacing * 2
         height: tooltipLabel.implicitHeight + Kirigami.Units.largeSpacing
         radius: Math.min(DockSettings.cornerRadius, width / 2, height / 2)
-        color: DockView.backgroundColor.a > 0
-            ? DockView.backgroundColor
-            : Qt.alpha(Kirigami.Theme.backgroundColor, DockSettings.backgroundOpacity)
+        color: DockView.popupBackgroundColor
         border.width: 1
         border.color: Qt.alpha(BadgeTextColor.choose(color, Kirigami.Theme.textColor), 0.27)
         shadow.size: DockSettings.shadowEnabled ? DockSettings.shadowLightRadius * 2 : 0

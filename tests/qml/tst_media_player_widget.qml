@@ -182,6 +182,10 @@ Item {
             widget.openPinned()
             const popup = findChild(widget, "mediaPlayerPopup")
             tryVerify(() => popup && popup.visible)
+            // This scenario measures icon paint, not the glass surface; use
+            // the resolved opaque surface so grabImage has a stable backdrop.
+            popup.background.color = widget.surface
+            wait(100)
             const popupPlay = findChild(widget, "mediaPlayerPlayPause")
             const shuffle = findChild(widget, "mediaPlayerShuffle")
             const sourceArrow = findChild(widget, "mediaPlayerSourceArrow")

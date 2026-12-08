@@ -320,9 +320,7 @@ Item {
         readonly property real shadowMargin: Kirigami.Units.smallSpacing * 2
         // Follow the dock's resolved Header/Selection/tint color, not the
         // unrelated Window color from the current Plasma color scheme.
-        readonly property color surfaceColor: DockView.backgroundColor.a > 0
-            ? DockView.backgroundColor
-            : Qt.alpha(Kirigami.Theme.backgroundColor, DockSettings.backgroundOpacity)
+        readonly property color surfaceColor: DockView.popupBackgroundColor
         readonly property color foregroundColor: BadgeTextColor.choose(
             surfaceColor, Kirigami.Theme.textColor)
         readonly property color outlineColor: Qt.alpha(foregroundColor, 0.27)

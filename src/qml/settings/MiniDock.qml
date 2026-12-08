@@ -60,6 +60,8 @@ Item {
     property bool useAccentColor: DockSettings.useAccentColor
     property bool useSystemColor: DockSettings.useSystemColor
     property color tintColor: DockSettings.tintColor
+    property bool acrylicUseCustomColor: DockSettings.acrylicUseCustomColor
+    property color acrylicTintColor: DockSettings.acrylicTintColor
     property real iconOpacity: DockSettings.iconOpacity
     property real otherDesktopOpacity: DockSettings.otherDesktopOpacity
     /// 0 Number, 1 Dot, 2 Off.
@@ -291,26 +293,37 @@ Item {
 
     Item {
         id: headerColors
+        objectName: "miniDockHeaderColors"
         visible: false
+        readonly property color effectiveColor: Kirigami.Theme.backgroundColor
         Kirigami.Theme.colorSet: Kirigami.Theme.Header
         Kirigami.Theme.inherit: false
     }
 
     Item {
         id: accentColors
+        objectName: "miniDockAccentColors"
         visible: false
+        readonly property color effectiveColor: Kirigami.Theme.backgroundColor
         Kirigami.Theme.colorSet: Kirigami.Theme.Selection
         Kirigami.Theme.inherit: false
     }
 
     Item {
         id: background
+        objectName: "miniDockBackground"
 
         readonly property bool blurred: (dock.backgroundStyle === 0 || dock.backgroundStyle === 3) && dock.backdrop !== null
-        readonly property color baseColor: dock.backgroundStyle === 2 && !dock.useSystemColor
-            ? dock.tintColor
-            : (dock.useAccentColor ? accentColors.Kirigami.Theme.backgroundColor
-                                   : headerColors.Kirigami.Theme.backgroundColor)
+        readonly property color baseColor: {
+            if (dock.backgroundStyle === 0)
+                return headerColors.Kirigami.Theme.backgroundColor
+            if (dock.backgroundStyle === 2 && !dock.useSystemColor)
+                return dock.tintColor
+            if (dock.backgroundStyle === 3 && !dock.useAccentColor && dock.acrylicUseCustomColor)
+                return dock.acrylicTintColor
+            return dock.useAccentColor ? accentColors.Kirigami.Theme.backgroundColor
+                                       : headerColors.Kirigami.Theme.backgroundColor
+        }
         readonly property color panelColor: Qt.alpha(baseColor, dock.backgroundStyle === 1 ? 0.0 : dock.backgroundOpacity)
         readonly property real radius: Math.min(dock.thickness / 2, dock.cornerRadius * dock.unit)
 

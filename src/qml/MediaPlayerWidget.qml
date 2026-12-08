@@ -69,6 +69,7 @@ Item {
     property string lastDiagnosticRegion: ""
     property bool lastPointerFocusKnown: false
     property string lastPointerFocusClass: "no-focus"
+    readonly property color popupSurface: DockView.popupBackgroundColor
     readonly property color surface: DockView.backgroundColor.a > 0
         ? BadgeTextColor.composite(DockView.backgroundColor, Kirigami.Theme.backgroundColor)
         : BadgeTextColor.composite(Qt.alpha(Kirigami.Theme.backgroundColor, DockSettings.backgroundOpacity),
@@ -1157,6 +1158,12 @@ Item {
     QQC2.Popup {
         id: popup
         objectName: "mediaPlayerPopup"
+        property QtObject popupGlass: PopupGlass {
+            objectName: "popupGlass"
+            targetWindow: popup.contentItem ? popup.contentItem.Window.window : null
+            blurEnabled: DockView.popupBlurEnabled
+            contrastEnabled: DockView.popupContrastEnabled
+        }
         parent: dockDelegate ? dockDelegate.dockRoot : null
         popupType: QQC2.Popup.Window
         implicitWidth: root.nominalPopupWidth
@@ -1171,7 +1178,7 @@ Item {
         closePolicy: QQC2.Popup.CloseOnEscape | QQC2.Popup.CloseOnPressOutside
 
         background: Rectangle {
-            color: root.surface
+            color: root.popupSurface
             radius: Kirigami.Units.largeSpacing
             border.color: Qt.alpha(root.foreground, 0.22)
             border.width: 1

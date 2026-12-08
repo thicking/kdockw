@@ -965,16 +965,14 @@ Item {
                    <= DockView.screenGeometry.y + DockView.screenGeometry.height + 0.5,
                    "popup window must remain inside the selected output height")
             verify(stack.popupGridHeight > 0, "GridView must receive the popup's remaining layout height")
-            const expectedSurface = DockView.backgroundColor.a > 0
-                ? DockView.backgroundColor
-                : Qt.alpha(Kirigami.Theme.backgroundColor, DockSettings.backgroundOpacity)
-            compare(stack.popupCardColor, expectedSurface,
+            compare(stack.popupCardColor, DockView.popupBackgroundColor,
                     "Folder Stack must use the same resolved surface color and alpha as Window Preview")
             const customSurface = DockView.backgroundColor
+            DockView.backgroundStyleType = 1
             DockView.backgroundColor = "transparent"
-            compare(stack.popupCardColor,
-                    Qt.alpha(Kirigami.Theme.backgroundColor, DockSettings.backgroundOpacity),
-                    "a transparent dock must use the current theme background and opacity")
+            compare(stack.popupCardColor, DockView.popupBackgroundColor,
+                    "a transparent dock must use neutral popup glass")
+            DockView.backgroundStyleType = 2
             DockView.backgroundColor = customSurface
             compare(stack.popupCardPadding, DockSettings.previewCardPadding,
                     "Folder Stack must use the Window Preview card padding setting")

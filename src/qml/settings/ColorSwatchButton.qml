@@ -32,11 +32,20 @@ QQC2.AbstractButton {
 
     Accessible.role: Accessible.Button
     Accessible.name: i18nc("@action:button color setting name and current value", "%1: %2", accessibleName, root.color.toString())
-    Accessible.onPressAction: colorDialog.open()
+    Accessible.onPressAction: root.openColorDialog()
 
-    onClicked: colorDialog.open()
-    Keys.onReturnPressed: colorDialog.open()
-    Keys.onEnterPressed: colorDialog.open()
+    function openColorDialog() {
+        if (!colorDialogLoader.active)
+            colorDialogLoader.active = true
+    }
+
+    function closeColorDialog() {
+        colorDialogLoader.active = false
+    }
+
+    onClicked: root.openColorDialog()
+    Keys.onReturnPressed: root.openColorDialog()
+    Keys.onEnterPressed: root.openColorDialog()
 
     QQC2.ToolTip.visible: hovered
     QQC2.ToolTip.text: accessibleName
@@ -51,11 +60,36 @@ QQC2.AbstractButton {
             : Kirigami.ColorUtils.linearInterpolation(Kirigami.Theme.backgroundColor, Kirigami.Theme.textColor, 0.3)
     }
 
-    ColorDialog {
-        id: colorDialog
-        title: root.dialogTitle
-        selectedColor: root.color
-        options: root.showAlphaChannel ? ColorDialog.ShowAlphaChannel : 0
-        onAccepted: root.picked(selectedColor)
+    // Qt's quick ColorDialog does not reliably rebuild its saturation/
+    // lightness canvas when the same native dialog is reopened; the second
+    // open can show a white gradient. Recreate the dialog for every open so
+    // its scene-graph resources are fresh, while the chosen color stays in
+    // the settings model.
+    Loader {
+        id: colorDialogLoader
+        objectName: "colorDialogLoader"
+        active: false
+        sourceComponent: ColorDialog {
+            id: colorDialog
+            property bool openedOnce: false
+
+            title: root.dialogTitle
+            selectedColor: root.color
+            options: root.showAlphaChannel ? ColorDialog.ShowAlphaChannel : 0
+
+            Component.onCompleted: open()
+            onVisibleChanged: {
+                if (visible) {
+                    openedOnce = true
+                } else if (openedOnce) {
+                    Qt.callLater(root.closeColorDialog)
+                }
+            }
+            onAccepted: {
+                root.picked(selectedColor)
+                Qt.callLater(root.closeColorDialog)
+            }
+            onRejected: Qt.callLater(root.closeColorDialog)
+        }
     }
 }

@@ -390,6 +390,7 @@ public:
     using QObject::QObject;
     QSizeF screenSize() const { return QSizeF(1920, 1080); }
     QUrl wallpaperUrl() const { return {}; }
+    Q_INVOKABLE bool isStyleAvailable(int) const { return true; }
     Q_INVOKABLE QVariantMap zoomLayout(int count,
                                        qreal restStart,
                                        qreal iconSize,

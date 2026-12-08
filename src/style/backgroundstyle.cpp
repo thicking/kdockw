@@ -83,44 +83,56 @@ void removeBackgroundFromWindow(QWindow *window)
     KWindowEffects::enableBackgroundContrast(window, false);
 }
 
-QColor computeBackgroundColor(BackgroundStyleType type, const QString &tintColorHex, qreal opacity, bool useAccentColor, bool useSystemColor)
+QColor computeBackgroundColor(BackgroundStyleType type,
+                              const QString &tintColorHex,
+                              qreal opacity,
+                              bool useAccentColor,
+                              bool useSystemColor,
+                              bool acrylicUseCustomColor)
 {
     if (type == BackgroundStyleType::Transparent) {
         return Qt::transparent;
     }
 
+    const auto headerColor = [] {
+        KColorScheme scheme(QPalette::Normal, KColorScheme::Header);
+        return scheme.background(KColorScheme::NormalBackground).color();
+    };
+    const auto accentColor = [] {
+        KColorScheme scheme(QPalette::Normal, KColorScheme::Selection);
+        return scheme.background(KColorScheme::NormalBackground).color();
+    };
+
     QColor color;
 
     switch (type) {
-    case BackgroundStyleType::PanelInherit:
+    case BackgroundStyleType::PanelInherit: {
+        // The dock paints the Plasma panel artwork. A stale UseAccentColor
+        // value from another style must not leak the Selection color into
+        // popups that share DockView.backgroundColor.
+        color = headerColor();
+        break;
+    }
+
     case BackgroundStyleType::Acrylic: {
         if (useAccentColor) {
-            KColorScheme scheme(QPalette::Normal, KColorScheme::Selection);
-            color = scheme.background(KColorScheme::NormalBackground).color();
+            color = accentColor();
+        } else if (acrylicUseCustomColor) {
+            color = QColor::fromString(tintColorHex);
         }
-        if (!useAccentColor || !color.isValid()) {
-            KColorScheme scheme(QPalette::Normal, KColorScheme::Header);
-            color = scheme.background(KColorScheme::NormalBackground).color();
+        if (!color.isValid()) {
+            color = headerColor();
         }
         break;
     }
 
     case BackgroundStyleType::Tinted: {
         if (useSystemColor) {
-            // System color mode: same as PanelInherit/Acrylic (Header or Selection)
-            if (useAccentColor) {
-                KColorScheme scheme(QPalette::Normal, KColorScheme::Selection);
-                color = scheme.background(KColorScheme::NormalBackground).color();
-            }
-            if (!useAccentColor || !color.isValid()) {
-                KColorScheme scheme(QPalette::Normal, KColorScheme::Header);
-                color = scheme.background(KColorScheme::NormalBackground).color();
-            }
+            color = useAccentColor ? accentColor() : headerColor();
         } else {
             color = QColor::fromString(tintColorHex);
             if (!color.isValid()) {
-                KColorScheme scheme(QPalette::Normal, KColorScheme::Header);
-                color = scheme.background(KColorScheme::NormalBackground).color();
+                color = headerColor();
             }
         }
         break;

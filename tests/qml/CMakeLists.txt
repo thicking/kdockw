@@ -59,6 +59,8 @@ set(KDOCKW_QML_TEST_FILES
     tst_application_launcher_popup_visual
     tst_application_launcher_settings
     tst_application_launcher_popup
+    tst_appearance_matrix
+    tst_color_swatch_button
     tst_dockitem_zoom
     tst_dockitem_geometry
     tst_dockitem_indicators
@@ -67,6 +69,7 @@ set(KDOCKW_QML_TEST_FILES
     tst_icons_page_magnification
     tst_animation_settings
     tst_settings_mini_dock
+    tst_panel_style_page
     tst_settings_layout
     tst_reservation_settings
     tst_shadow_settings

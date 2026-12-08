@@ -4,6 +4,7 @@
 // Mock of DockView (production: per-engine context property).
 pragma Singleton
 import QtQuick
+import org.kde.kirigami as Kirigami
 import kdockw.test
 
 QtObject {
@@ -15,6 +16,15 @@ QtObject {
     readonly property bool isVertical: edge === 2 || edge === 3
     property int backgroundStyleType: 2
     property color backgroundColor: "#99000000"
+    property color popupBackgroundColor: backgroundStyleType === 1
+        ? Qt.alpha(Kirigami.Theme.backgroundColor, DockSettings.popupBackgroundOpacity)
+        : backgroundColor
+    property bool popupBlurEnabled: false
+    property bool popupContrastEnabled: false
+    property var popupGlassCalls: []
+    function setPopupGlass(window, blur, contrast) {
+        popupGlassCalls.push({ window: window, blur: blur, contrast: contrast })
+    }
     property int floatingPadding: 3
     property int iconCacheVersion: 0
     property int tooltipReserve: 0

@@ -11,6 +11,12 @@ import "BadgeTextColor.js" as BadgeTextColor
 QQC2.Popup {
     id: popup
     objectName: "applicationLauncherPopup"
+    property QtObject popupGlass: PopupGlass {
+        objectName: "popupGlass"
+        targetWindow: popup.contentItem ? popup.contentItem.Window.window : null
+        blurEnabled: DockView.popupBlurEnabled
+        contrastEnabled: DockView.popupContrastEnabled
+    }
     property Item dockRoot
     property Item anchorItem
     property real screenX: 0
@@ -44,9 +50,7 @@ QQC2.Popup {
     // selected background style, effective color and opacity. Keep an opaque
     // copy for theme/contrast calculations so content never inherits the
     // surface alpha.
-    readonly property color dockSurface: DockView.backgroundColor.a > 0
-        ? DockView.backgroundColor
-        : Qt.alpha(dockRoot.Kirigami.Theme.backgroundColor, DockSettings.backgroundOpacity)
+    readonly property color dockSurface: DockView.popupBackgroundColor
     readonly property color surface: Qt.rgba(dockSurface.r, dockSurface.g, dockSurface.b, 1.0)
     readonly property color foreground: BadgeTextColor.choose(surface, dockRoot.Kirigami.Theme.textColor)
     readonly property color secondaryForeground: BadgeTextColor.secondary(

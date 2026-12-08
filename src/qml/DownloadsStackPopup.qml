@@ -19,6 +19,12 @@ import "DownloadsStackLayout.js" as StackLayout
 QQC2.Popup {
     id: downloadsPopup
     objectName: "downloadsStackPopup"
+    property QtObject popupGlass: PopupGlass {
+        objectName: "popupGlass"
+        targetWindow: downloadsPopup.contentItem ? downloadsPopup.contentItem.Window.window : null
+        blurEnabled: DockView.popupBlurEnabled
+        contrastEnabled: DockView.popupContrastEnabled
+    }
     parent: dockRoot
     popupType: QQC2.Popup.Window
     modal: false
@@ -79,9 +85,7 @@ QQC2.Popup {
     // Keep the dock surface alpha. Compositing against the theme window color
     // here forced the popup to an opaque color whenever the dock was
     // translucent, so the opacity setting appeared as a tint change only.
-    readonly property color surfaceColor: DockView.backgroundColor.a > 0
-        ? DockView.backgroundColor
-        : Qt.alpha(Kirigami.Theme.backgroundColor, DockSettings.backgroundOpacity)
+    readonly property color surfaceColor: DockView.popupBackgroundColor
     readonly property color foregroundColor: BadgeTextColor.choose(surfaceColor, Kirigami.Theme.textColor)
     readonly property color outlineColor: Qt.alpha(foregroundColor, 0.27)
     readonly property color hoverSurfaceColor: BadgeTextColor.composite(

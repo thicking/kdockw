@@ -286,6 +286,29 @@ public:
     return !image.isNull() && image.save(path);
   }
 
+  Q_INVOKABLE bool captureWindow(QObject *object, const QString &path) const {
+    auto *quickWindow = qobject_cast<QQuickWindow *>(object);
+    if (!quickWindow || path.isEmpty())
+      return false;
+    quickWindow->update();
+    const QImage image = quickWindow->grabWindow();
+    return !image.isNull() && image.save(path);
+  }
+
+  Q_INVOKABLE bool captureWindowByTitle(const QString &title, const QString &path) const {
+    if (title.isEmpty() || path.isEmpty())
+      return false;
+    for (QWindow *window : QGuiApplication::allWindows()) {
+      auto *quickWindow = qobject_cast<QQuickWindow *>(window);
+      if (!quickWindow || !quickWindow->isVisible() || quickWindow->title() != title)
+        continue;
+      quickWindow->update();
+      const QImage image = quickWindow->grabWindow();
+      return !image.isNull() && image.save(path);
+    }
+    return false;
+  }
+
   Q_INVOKABLE void reset() {
     const QVariantList folders = m_state->launchpadFolders();
     for (const QVariant &value : folders)

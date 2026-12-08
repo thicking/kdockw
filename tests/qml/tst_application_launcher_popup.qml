@@ -758,6 +758,19 @@ Item {
             DockSettings.applicationLauncherShowPageCounter = true
         }
 
+        function test_popup_glass_follows_shared_appearance_flags() {
+            DockView.popupBlurEnabled = true
+            DockView.popupContrastEnabled = true
+            popup.openFor(anchor)
+            tryVerify(() => popup.visible)
+            tryVerify(() => DockView.popupGlassCalls.length > 0, 2000,
+                      "popup glass was never applied to the native popup window")
+            const call = DockView.popupGlassCalls[DockView.popupGlassCalls.length - 1]
+            verify(call.blur, "popup blur flag was not forwarded")
+            verify(call.contrast, "popup contrast flag was not forwarded")
+            popup.close()
+        }
+
         function test_background_inherits_the_dock_surface_alpha() {
             const previous = DockView.backgroundColor
             const previousOpacity = DockSettings.backgroundOpacity

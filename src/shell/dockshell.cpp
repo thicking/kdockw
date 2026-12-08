@@ -179,6 +179,10 @@ void DockShell::connectSettingsSignals()
     connect(s, &KDockWSettings::TintColorChanged, m_view.get(), &DockView::applyBackgroundStyle);
     connect(s, &KDockWSettings::UseAccentColorChanged, m_view.get(), &DockView::applyBackgroundStyle);
     connect(s, &KDockWSettings::UseSystemColorChanged, m_view.get(), &DockView::applyBackgroundStyle);
+    connect(s, &KDockWSettings::AcrylicUseCustomColorChanged, m_view.get(), &DockView::applyBackgroundStyle);
+    connect(s, &KDockWSettings::AcrylicTintColorChanged, m_view.get(), &DockView::applyBackgroundStyle);
+    connect(s, &KDockWSettings::PopupBackgroundOpacityChanged, m_view.get(), &DockView::applyBackgroundStyle);
+    connect(s, &KDockWSettings::PopupBlurEnabledChanged, m_view.get(), &DockView::applyBackgroundStyle);
 
     // Re-apply blur region when panel geometry or corner radius changes
     connect(m_view->visibilityController(), &DockVisibilityController::panelRectChanged, m_view.get(), &DockView::applyBackgroundStyle);

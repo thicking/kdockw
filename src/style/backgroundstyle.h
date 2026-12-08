@@ -60,11 +60,12 @@ void applyBackgroundToWindow(QWindow *window,
 void removeBackgroundFromWindow(QWindow *window);
 
 /// Compute the background color for a QML Rectangle.
-/// @param tintColorHex Tinted style user color (hex, e.g. "#1e3a5f")
+/// @param tintColorHex Tinted/Acrylic user color (hex, e.g. "#1e3a5f")
 /// @param opacity Base opacity (0.0–1.0)
 /// @param useAccentColor If true, use Selection (accent) color instead of Header color
 /// @param useSystemColor If true (Tinted), use system Header color instead of tintColorHex
-QColor computeBackgroundColor(BackgroundStyleType type, const QString &tintColorHex, qreal opacity, bool useAccentColor = false, bool useSystemColor = false);
+/// @param acrylicUseCustomColor If true (Acrylic), use tintColorHex instead of Header color
+QColor computeBackgroundColor(BackgroundStyleType type, const QString &tintColorHex, qreal opacity, bool useAccentColor = false, bool useSystemColor = false, bool acrylicUseCustomColor = false);
 
 /// Whether the given style uses blur behind.
 bool styleUsesBlur(BackgroundStyleType type);

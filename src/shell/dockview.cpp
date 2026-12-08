@@ -35,8 +35,10 @@
 #include <LayerShellQt/Window>
 
 #include <taskmanager/tasksmodel.h>
+#include <KColorScheme>
 #include <KIconLoader>
 #include <KLocalizedQmlContext>
+#include <KWindowEffects>
 
 #include <QQmlEngine>
 #include <QMap>
@@ -494,7 +496,56 @@ QColor DockView::backgroundColor() const
     auto type = static_cast<BackgroundStyleType>(m_settings->backgroundStyle());
     qreal opacity = m_settings->backgroundOpacity();
 
-    return computeBackgroundColor(type, m_settings->tintColor(), opacity, m_settings->useAccentColor(), m_settings->useSystemColor());
+    return computeBackgroundColor(type, m_settings->tintColor(), opacity, m_settings->useAccentColor(),
+                                  m_settings->useSystemColor(), m_settings->acrylicUseCustomColor());
+}
+
+QColor DockView::popupBackgroundColor() const
+{
+    const auto type = static_cast<BackgroundStyleType>(m_settings->backgroundStyle());
+    if (type == BackgroundStyleType::Transparent) {
+        // The dock has no panel surface in this style. Own popups still need a
+        // stable readable surface: use a neutral window color whose alpha is
+        // independent from the intentionally invisible dock.
+        KColorScheme scheme(QPalette::Normal, KColorScheme::Window);
+        QColor color = scheme.background(KColorScheme::NormalBackground).color();
+        color.setAlphaF(static_cast<float>(m_settings->popupBackgroundOpacity()));
+        return color;
+    }
+    return backgroundColor();
+}
+
+bool DockView::popupBlurEnabled() const
+{
+    const auto type = static_cast<BackgroundStyleType>(m_settings->backgroundStyle());
+    if (type == BackgroundStyleType::Transparent) {
+        return m_settings->popupBlurEnabled();
+    }
+    return type == BackgroundStyleType::PanelInherit || type == BackgroundStyleType::Acrylic;
+}
+
+bool DockView::popupContrastEnabled() const
+{
+    const auto type = static_cast<BackgroundStyleType>(m_settings->backgroundStyle());
+    return type == BackgroundStyleType::PanelInherit
+        || (type == BackgroundStyleType::Transparent && m_settings->popupBlurEnabled());
+}
+
+void DockView::setPopupGlass(QWindow *window, bool blur, bool contrast)
+{
+    if (!window) {
+        return;
+    }
+    if (blur && KWindowEffects::isEffectAvailable(KWindowEffects::BlurBehind)) {
+        KWindowEffects::enableBlurBehind(window, true);
+    } else {
+        KWindowEffects::enableBlurBehind(window, false);
+    }
+    if (contrast && KWindowEffects::isEffectAvailable(KWindowEffects::BackgroundContrast)) {
+        KWindowEffects::enableBackgroundContrast(window, true, 1.0, 1.0, 1.0);
+    } else {
+        KWindowEffects::enableBackgroundContrast(window, false);
+    }
 }
 
 bool DockView::isPointerInside() const
@@ -1590,6 +1641,7 @@ void DockView::applyBackgroundStyle()
         removeBackgroundFromWindow(this);
         m_backgroundEffectPlan = {};
         Q_EMIT backgroundColorChanged();
+        Q_EMIT popupAppearanceChanged();
         Q_EMIT backgroundStyleTypeChanged();
         return;
     }
@@ -1632,6 +1684,7 @@ void DockView::applyBackgroundStyle()
     }
 
     Q_EMIT backgroundColorChanged();
+    Q_EMIT popupAppearanceChanged();
     Q_EMIT backgroundStyleTypeChanged();
 }
 

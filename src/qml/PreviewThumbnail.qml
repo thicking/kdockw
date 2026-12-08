@@ -102,9 +102,7 @@ Item {
     readonly property real captureContentHeight: captureContentWidth / sourceAspectRatio
     readonly property real thumbnailRadius: Math.min(
         DockSettings.cornerRadius, thumbnailWidth / 2, thumbnailHeight / 2)
-    readonly property color panelColor: DockView.backgroundColor.a > 0
-        ? DockView.backgroundColor
-        : Qt.alpha(Kirigami.Theme.backgroundColor, DockSettings.backgroundOpacity)
+    readonly property color panelColor: DockView.popupBackgroundColor
     readonly property color panelForeground: BadgeTextColor.choose(
         panelColor, Kirigami.Theme.textColor)
     readonly property color inactiveBorderColor: PreviewBorderColor.colorForSurface(

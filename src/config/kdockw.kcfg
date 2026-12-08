@@ -327,6 +327,28 @@
       <default>false</default>
     </entry>
 
+    <entry name="AcrylicUseCustomColor" type="Bool">
+      <label>Use a custom tint color for the Acrylic style instead of the Plasma header color</label>
+      <default>false</default>
+    </entry>
+
+    <entry name="AcrylicTintColor" type="String">
+      <label>Custom tint color for the Acrylic style (hex RGB)</label>
+      <default>#4b4144</default>
+    </entry>
+
+    <entry name="PopupBackgroundOpacity" type="Double">
+      <label>Opacity of popup backgrounds in the Transparent style</label>
+      <default>0.72</default>
+      <min>0.0</min>
+      <max>1.0</max>
+    </entry>
+
+    <entry name="PopupBlurEnabled" type="Bool">
+      <label>Blur behind popup backgrounds in the Transparent style</label>
+      <default>true</default>
+    </entry>
+
     <entry name="UseSystemColor" type="Bool">
       <label>Use system header color for Tinted style instead of custom tint color</label>
       <default>false</default>

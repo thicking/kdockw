@@ -15,6 +15,7 @@
 #include <KConfigGroup>
 
 #include <QTemporaryDir>
+#include <QString>
 
 namespace
 {
@@ -86,5 +87,57 @@ TEST_CASE("BackgroundOpacity keeps every value the settings slider offers", "[se
     {
         CHECK(storeAndReload(-0.2) == 0.0);
         CHECK(storeAndReload(1.5) == 1.0);
+    }
+}
+
+TEST_CASE("Popup and Acrylic appearance settings keep compatible defaults", "[settings][background-appearance]")
+{
+    ScratchConfig config;
+
+    SECTION("new settings have non-destructive defaults")
+    {
+        KDockWSettings settings;
+        settings.load();
+        CHECK_FALSE(settings.acrylicUseCustomColor());
+        CHECK(settings.acrylicTintColor() == QStringLiteral("#4b4144"));
+        CHECK(settings.popupBackgroundOpacity() == 0.72);
+        CHECK(settings.popupBlurEnabled());
+    }
+
+    SECTION("values survive a restart")
+    {
+        {
+            KDockWSettings settings;
+            settings.load();
+            settings.setAcrylicUseCustomColor(true);
+            settings.setAcrylicTintColor(QStringLiteral("#123456"));
+            settings.setPopupBackgroundOpacity(0.55);
+            settings.setPopupBlurEnabled(false);
+            settings.save();
+        }
+        KDockWSettings restarted;
+        restarted.load();
+        CHECK(restarted.acrylicUseCustomColor());
+        CHECK(restarted.acrylicTintColor() == QStringLiteral("#123456"));
+        CHECK(restarted.popupBackgroundOpacity() == 0.55);
+        CHECK_FALSE(restarted.popupBlurEnabled());
+    }
+
+    SECTION("an older config keeps its existing background settings")
+    {
+        {
+            KConfig oldConfig(config.kdockwrc(), KConfig::SimpleConfig);
+            KConfigGroup general = oldConfig.group(QStringLiteral("General"));
+            general.writeEntry("BackgroundStyle", 3);
+            general.writeEntry("BackgroundOpacity", 0.8);
+            general.writeEntry("UseAccentColor", true);
+            general.sync();
+        }
+        KDockWSettings settings;
+        settings.load();
+        CHECK(settings.backgroundStyle() == 3);
+        CHECK(settings.backgroundOpacity() == 0.8);
+        CHECK(settings.useAccentColor());
+        CHECK_FALSE(settings.acrylicUseCustomColor());
     }
 }

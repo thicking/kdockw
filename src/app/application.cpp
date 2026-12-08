@@ -185,6 +185,10 @@ void Application::connectSettingsAutoSave(KDockWSettings *settings, QObject *con
     connect(settings, &KDockWSettings::BackgroundOpacityChanged, context, saveSettings);
     connect(settings, &KDockWSettings::BackgroundStyleChanged, context, saveSettings);
     connect(settings, &KDockWSettings::TintColorChanged, context, saveSettings);
+    connect(settings, &KDockWSettings::AcrylicUseCustomColorChanged, context, saveSettings);
+    connect(settings, &KDockWSettings::AcrylicTintColorChanged, context, saveSettings);
+    connect(settings, &KDockWSettings::PopupBackgroundOpacityChanged, context, saveSettings);
+    connect(settings, &KDockWSettings::PopupBlurEnabledChanged, context, saveSettings);
     connect(settings, &KDockWSettings::VisibilityModeChanged, context, saveSettings);
     connect(settings, &KDockWSettings::EdgeChanged, context, saveSettings);
     connect(settings, &KDockWSettings::ShowDelayChanged, context, saveSettings);

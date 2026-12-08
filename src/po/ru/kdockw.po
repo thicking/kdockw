@@ -2870,3 +2870,35 @@ msgstr "Сбросить размер Launcher"
 #: src/qml/settings/ApplicationLauncherPage.qml
 msgid "Restore the default size for the current style."
 msgstr "Восстановить размер по умолчанию для текущего стиля."
+
+#: src/qml/settings/PanelStylePage.qml
+msgid "Custom color"
+msgstr "Собственный цвет"
+
+#: src/qml/settings/PanelStylePage.qml
+msgid "Use a fixed color instead of the Plasma header color"
+msgstr "Использовать фиксированный цвет вместо цвета заголовка Plasma"
+
+#: src/qml/settings/PanelStylePage.qml
+msgid "Acrylic color"
+msgstr "Цвет акрилового фона"
+
+#: src/qml/settings/PanelStylePage.qml
+msgid "Choose acrylic color"
+msgstr "Выберите цвет акрилового фона"
+
+#: src/qml/settings/PanelStylePage.qml
+msgid "Popup opacity"
+msgstr "Непрозрачность попапов"
+
+#: src/qml/settings/PanelStylePage.qml
+msgid "Blur popups"
+msgstr "Размытие попапов"
+
+#: src/qml/settings/PanelStylePage.qml
+msgid "Use the compositor's blurred background behind popups"
+msgstr "Использовать размытый фон композитора за попапами"
+
+#: src/qml/settings/PanelStylePage.qml
+msgid "Blur strength follows the Plasma compositor setting."
+msgstr "Интенсивность размытия задаётся настройкой композитора Plasma."

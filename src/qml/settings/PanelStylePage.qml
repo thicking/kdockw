@@ -154,11 +154,10 @@ SettingsPage {
         }
     }
 
-    // --- Controls for the selected style (none for Transparent) ---
+    // --- Controls for the dock style ---
     FormCard.FormCard {
         visible: DockSettings.backgroundStyle !== 1
 
-        // Opacity (hidden for Transparent only)
         SliderDelegate {
             text: i18n("Opacity")
             from: 0; to: 100; stepSize: 5
@@ -229,6 +228,84 @@ SettingsPage {
             description: i18n("Use the system accent color instead of the default panel color")
             checked: DockSettings.useAccentColor
             onToggled: DockSettings.useAccentColor = checked
+        }
+
+        FormCard.FormDelegateSeparator {
+            visible: DockSettings.backgroundStyle === 3 && !DockSettings.useAccentColor
+        }
+
+        FormCard.FormSwitchDelegate {
+            objectName: "acrylicCustomColorSwitch"
+            visible: DockSettings.backgroundStyle === 3 && !DockSettings.useAccentColor
+            text: i18n("Custom color")
+            description: i18n("Use a fixed color instead of the Plasma header color")
+            checked: DockSettings.acrylicUseCustomColor
+            onToggled: DockSettings.acrylicUseCustomColor = checked
+        }
+
+        FormCard.FormDelegateSeparator {
+            visible: DockSettings.backgroundStyle === 3
+                     && !DockSettings.useAccentColor && DockSettings.acrylicUseCustomColor
+        }
+
+        FormCard.AbstractFormDelegate {
+            id: acrylicTintDelegate
+            objectName: "acrylicColorDelegate"
+            visible: DockSettings.backgroundStyle === 3
+                     && !DockSettings.useAccentColor && DockSettings.acrylicUseCustomColor
+            background: null
+            focusPolicy: Qt.NoFocus
+            Accessible.ignored: true
+            onClicked: acrylicSwatch.clicked()
+            contentItem: RowLayout {
+                spacing: Kirigami.Units.smallSpacing
+
+                QQC2.Label {
+                    Layout.fillWidth: true
+                    text: i18n("Acrylic color")
+                    elide: Text.ElideRight
+                    color: acrylicTintDelegate.enabled ? Kirigami.Theme.textColor : Kirigami.Theme.disabledTextColor
+                    Accessible.ignored: true
+                }
+
+                ColorSwatchButton {
+                    id: acrylicSwatch
+                    objectName: "acrylicColorSwatch"
+                    accessibleName: i18n("Acrylic color")
+                    dialogTitle: i18n("Choose acrylic color")
+                    color: DockSettings.acrylicTintColor
+                    onPicked: (color) => DockSettings.acrylicTintColor = color.toString()
+                }
+            }
+        }
+    }
+
+    // Transparent keeps the dock itself invisible but gives own popups a
+    // readable neutral glass surface.
+    FormCard.FormCard {
+        visible: DockSettings.backgroundStyle === 1
+
+        SliderDelegate {
+            objectName: "popupOpacitySlider"
+            text: i18n("Popup opacity")
+            from: 0; to: 100; stepSize: 5
+            value: Math.round(DockSettings.popupBackgroundOpacity * 100)
+            valueText: i18nc("@label percentage", "%1%", value)
+            onMoved: (value) => DockSettings.popupBackgroundOpacity = value / 100
+        }
+
+        FormCard.FormSwitchDelegate {
+            objectName: "popupBlurSwitch"
+            text: i18n("Blur popups")
+            description: i18n("Use the compositor's blurred background behind popups")
+            checked: DockSettings.popupBlurEnabled
+            onToggled: DockSettings.popupBlurEnabled = checked
+        }
+
+        FormCard.FormTextDelegate {
+            objectName: "popupBlurNote"
+            visible: DockSettings.popupBlurEnabled
+            text: i18n("Blur strength follows the Plasma compositor setting.")
         }
     }
 }

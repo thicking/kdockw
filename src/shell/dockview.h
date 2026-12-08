@@ -56,6 +56,11 @@ class DockView : public QQuickView
     Q_OBJECT
 
     Q_PROPERTY(QColor backgroundColor READ backgroundColor NOTIFY backgroundColorChanged)
+    /// Resolved background for KDockW-owned popups. Matches the dock for
+    /// Panel Inherit, Tinted and Acrylic; Transparent uses neutral glass.
+    Q_PROPERTY(QColor popupBackgroundColor READ popupBackgroundColor NOTIFY popupAppearanceChanged)
+    Q_PROPERTY(bool popupBlurEnabled READ popupBlurEnabled NOTIFY popupAppearanceChanged)
+    Q_PROPERTY(bool popupContrastEnabled READ popupContrastEnabled NOTIFY popupAppearanceChanged)
     Q_PROPERTY(int backgroundStyleType READ backgroundStyleType NOTIFY backgroundStyleTypeChanged)
     Q_PROPERTY(int floatingPadding READ floatingPadding NOTIFY floatingPaddingChanged)
     Q_PROPERTY(int iconCacheVersion READ iconCacheVersion NOTIFY iconCacheVersionChanged)
@@ -110,6 +115,9 @@ public:
 
     // --- Properties ---
     [[nodiscard]] QColor backgroundColor() const;
+    [[nodiscard]] QColor popupBackgroundColor() const;
+    [[nodiscard]] bool popupBlurEnabled() const;
+    [[nodiscard]] bool popupContrastEnabled() const;
     [[nodiscard]] int backgroundStyleType() const;
     [[nodiscard]] int floatingPadding() const;
     [[nodiscard]] int iconCacheVersion() const;
@@ -233,12 +241,17 @@ public:
     [[nodiscard]] QString launcherDiagnosticPage() const;
     Q_INVOKABLE void traceLauncherUi(const QString &label, const QVariantMap &state) const;
 
+    /// Apply or clear compositor blur/contrast for a KDockW-owned popup window.
+    /// The effect follows the shared popup appearance settings.
+    Q_INVOKABLE void setPopupGlass(QWindow *window, bool blur, bool contrast);
+
 public Q_SLOTS:
     void applyBackgroundStyle();
     void bumpIconCacheVersion();
 
 Q_SIGNALS:
     void backgroundColorChanged();
+    void popupAppearanceChanged();
     void backgroundStyleTypeChanged();
     void floatingPaddingChanged();
     void iconCacheVersionChanged();

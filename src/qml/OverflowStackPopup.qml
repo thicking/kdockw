@@ -19,6 +19,12 @@ import "ShadowVector.js" as ShadowVector
 QQC2.Popup {
     id: overflowPopup
     objectName: "overflowStackPopup"
+    property QtObject popupGlass: PopupGlass {
+        objectName: "popupGlass"
+        targetWindow: overflowPopup.contentItem ? overflowPopup.contentItem.Window.window : null
+        blurEnabled: DockView.popupBlurEnabled
+        contrastEnabled: DockView.popupContrastEnabled
+    }
     parent: dockRoot
     popupType: QQC2.Popup.Window
     modal: false
@@ -45,9 +51,7 @@ QQC2.Popup {
     readonly property real springOverflow:
         DockView.effectiveIconSize * Math.max(0, DockSettings.maxZoomFactor - 1)
     readonly property real previewDockClearance: configuredDockGap + springOverflow
-    readonly property color surfaceColor: DockView.backgroundColor.a > 0
-        ? DockView.backgroundColor
-        : Qt.alpha(Kirigami.Theme.backgroundColor, DockSettings.backgroundOpacity)
+    readonly property color surfaceColor: DockView.popupBackgroundColor
     readonly property color opaqueSurfaceColor: Qt.rgba(surfaceColor.r, surfaceColor.g,
                                                           surfaceColor.b, 1.0)
     readonly property color foregroundColor: BadgeTextColor.choose(

@@ -154,6 +154,13 @@ PreviewController::PreviewController(DockModel *model, DockView *dockView, KDock
         const auto updateBackground = [this]() { updateInputRegion(); };
         connect(m_settings, &KDockWSettings::BackgroundStyleChanged, this, updateBackground);
         connect(m_settings, &KDockWSettings::BackgroundOpacityChanged, this, updateBackground);
+        connect(m_settings, &KDockWSettings::PopupBackgroundOpacityChanged, this, updateBackground);
+        connect(m_settings, &KDockWSettings::PopupBlurEnabledChanged, this, updateBackground);
+        connect(m_settings, &KDockWSettings::AcrylicUseCustomColorChanged, this, updateBackground);
+        connect(m_settings, &KDockWSettings::AcrylicTintColorChanged, this, updateBackground);
+        connect(m_settings, &KDockWSettings::TintColorChanged, this, updateBackground);
+        connect(m_settings, &KDockWSettings::UseAccentColorChanged, this, updateBackground);
+        connect(m_settings, &KDockWSettings::UseSystemColorChanged, this, updateBackground);
         connect(m_settings, &KDockWSettings::CornerRadiusChanged, this, updateBackground);
     }
 
@@ -1466,8 +1473,15 @@ void PreviewController::applyPreviewBackgroundEffect()
     }
 
     const auto type = static_cast<BackgroundStyleType>(m_settings->backgroundStyle());
+    const bool popupBlur = type == BackgroundStyleType::Transparent
+        ? m_settings->popupBlurEnabled() : styleUsesBlur(type);
+    const bool popupContrast = type == BackgroundStyleType::PanelInherit
+        || (type == BackgroundStyleType::Transparent && m_settings->popupBlurEnabled());
+    const bool popupOpacityIsZero = type == BackgroundStyleType::Transparent
+        ? qFuzzyIsNull(m_settings->popupBackgroundOpacity())
+        : qFuzzyIsNull(m_settings->backgroundOpacity());
     if (!m_visible || m_contentWidth <= 0 || m_contentHeight <= 0
-        || (styleUsesBlur(type) && qFuzzyIsNull(m_settings->backgroundOpacity()))) {
+        || (popupBlur && popupOpacityIsZero)) {
         removeBackgroundFromWindow(m_previewView.get());
         m_backgroundEffectPlan = {};
         return;
@@ -1534,7 +1548,9 @@ void PreviewController::applyPreviewBackgroundEffect()
             << "regionBounds=" << region.boundingRect();
     }
 
-    const BackgroundEffectPlan plan = backgroundEffectPlan(type, region);
+    BackgroundEffectPlan plan = backgroundEffectPlan(type, region);
+    plan.blurEnabled = popupBlur;
+    plan.contrastEnabled = popupContrast;
     applyBackgroundToWindow(m_previewView.get(), plan, m_backgroundEffectPlan);
     m_backgroundEffectPlan = plan;
 }
