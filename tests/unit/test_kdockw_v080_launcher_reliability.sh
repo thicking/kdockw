@@ -223,6 +223,26 @@ if grep -q 'production_env_file' "$restore"; then
 fi
 grep -q 'KDOCKW_DIAGNOSTIC_CONFIG=' "$launcher" \
     || fail "diagnostic launcher does not pass an explicit config file"
+grep -q -- '--refresh-config' "$launcher" \
+    || fail "diagnostic launcher has no explicit profile config refresh"
+grep -q 'kdockw_refresh_config_from_production' "$launcher" \
+    || fail "diagnostic launcher does not sync profiles from the installed user config"
+refresh_test_root="${test_root}/refresh-validation"
+mkdir -p "$refresh_test_root/diagnostics" "$refresh_test_root/session"
+if output="$(KDOCKW_TEST_DIAGNOSTIC_ROOT="$refresh_test_root/diagnostics" \
+        KDOCKW_DIAGNOSTIC_SESSION_ROOT="$refresh_test_root/session" \
+        "$launcher" --refresh-config 2>&1)"; then
+    fail "profile refresh without --profile was accepted"
+fi
+[[ "$output" == *"--refresh-config requires an isolated --profile"* ]] \
+    || fail "profile refresh without --profile printed: $output"
+if output="$(KDOCKW_TEST_DIAGNOSTIC_ROOT="$refresh_test_root/diagnostics" \
+        KDOCKW_DIAGNOSTIC_SESSION_ROOT="$refresh_test_root/session" \
+        "$launcher" --preflight-only --profile appearance-polish-review --refresh-config 2>&1)"; then
+    fail "profile refresh was combined with read-only preflight"
+fi
+[[ "$output" == *"--refresh-config modifies the profile"* ]] \
+    || fail "profile refresh with preflight printed: $output"
 grep -q 'KDE environment: inherited from the user manager' "$launcher" \
     || fail "diagnostic launcher does not document the normal KDE environment"
 if grep -Eq 'restore_environment_(set|unset)|/usr/bin/env .*stable_binary' "$restore"; then

@@ -36,6 +36,61 @@ kdockw_seed_config_if_empty "$target_file" "$source_file"
 cmp -s "$source_file" "$target_file"
 printf 'Diagnostic config seeding copies absent/empty targets and preserves non-empty profiles.\n'
 
+# Refresh is explicit: it replaces a stale profile with a consistent copy of
+# the current production config, archives the old profile, and never writes to
+# the production source.
+refresh_root="${temporary_dir}/refresh"
+refresh_source="${refresh_root}/production/kdockwrc"
+refresh_target="${refresh_root}/profile/kdockwrc"
+refresh_archive_dir="${refresh_root}/archive"
+mkdir -p "$(dirname -- "$refresh_source")" "$(dirname -- "$refresh_target")"
+printf '[General]\nPinnedLaunchers=one.desktop,two.desktop\nDockEntries=fresh-order\n' > "$refresh_source"
+printf '[General]\nPinnedLaunchers=one.desktop,two.desktop\nDockEntries=fresh-order\n' > "${refresh_root}/expected"
+printf '[General]\nPinnedLaunchers=stale.desktop\n' > "$refresh_target"
+chmod 0664 "$refresh_target"
+chmod 0600 "$refresh_source"
+refresh_source_sha="$(sha256sum -- "$refresh_source" | awk '{print $1}')"
+refresh_archive="$(kdockw_refresh_config_from_production \
+    "$refresh_target" "$refresh_source" "$refresh_archive_dir")"
+[[ -n "$refresh_archive" && -f "$refresh_archive" ]] \
+    || { printf 'Previous profile config was not archived.\n' >&2; exit 1; }
+cmp -s "$refresh_target" "${refresh_root}/expected"
+[[ "$(stat -c '%a' "$refresh_target")" == 600 ]]
+[[ "$(sha256sum -- "$refresh_source" | awk '{print $1}')" == "$refresh_source_sha" ]]
+[[ "$(cat "$refresh_archive")" == *'PinnedLaunchers=stale.desktop'* ]]
+
+refresh_archive="$(kdockw_refresh_config_from_production \
+    "$refresh_target" "$refresh_source" "$refresh_archive_dir")"
+[[ -z "$refresh_archive" ]] || { printf 'Matching profile was archived unnecessarily.\n' >&2; exit 1; }
+
+printf '[General]\nPinnedLaunchers=three.desktop\nDockEntries=updated-order\n' > "$refresh_source"
+refresh_archive="$(kdockw_refresh_config_from_production \
+    "$refresh_target" "$refresh_source" "$refresh_archive_dir")"
+[[ -n "$refresh_archive" && -f "$refresh_archive" ]] \
+    || { printf 'Updated production config did not archive the old profile.\n' >&2; exit 1; }
+cmp -s "$refresh_target" "$refresh_source"
+
+ln -s "$refresh_source" "${refresh_root}/linked-profile"
+if kdockw_refresh_config_from_production "${refresh_root}/linked-profile" \
+        "$refresh_source" "$refresh_archive_dir"; then
+    printf 'Symlinked profile config was replaced.\n' >&2
+    exit 1
+fi
+[[ -L "${refresh_root}/linked-profile" ]]
+ln -s "$refresh_source" "${refresh_root}/linked-production"
+if kdockw_refresh_config_from_production "$refresh_target" \
+        "${refresh_root}/linked-production" "$refresh_archive_dir"; then
+    printf 'Symlinked production config was accepted.\n' >&2
+    exit 1
+fi
+mkdir -p "${refresh_root}/directory-target"
+if kdockw_refresh_config_from_production "${refresh_root}/directory-target" \
+        "$refresh_source" "$refresh_archive_dir"; then
+    printf 'Directory profile config was accepted.\n' >&2
+    exit 1
+fi
+printf 'Explicit profile refresh copies production settings, archives the old profile, and refuses unsafe paths.\n'
+
 source_xdg="${temporary_dir}/source-xdg"
 target_xdg="${temporary_dir}/target-xdg"
 mkdir -p "$source_xdg"

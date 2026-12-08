@@ -49,6 +49,7 @@ media_hover_debug=false
 launcher_timing=false
 downloads_dir=""
 fresh_update_state=false
+refresh_config=false
 release_mock=false
 mock_service=""
 mock_port_file=""
@@ -102,6 +103,7 @@ while (($#)); do
             ;;
         --downloads-dir=*) downloads_dir="${1#*=}"; shift ;;
         --fresh-update-state) fresh_update_state=true; shift ;;
+        --refresh-config) refresh_config=true; shift ;;
         --model-debug) model_debug=true; shift ;;
         --performance-diagnostics) performance_diagnostics=true; shift ;;
         --qml-profiler) qml_profiler=true; shift ;;
@@ -121,7 +123,7 @@ while (($#)); do
             shift 2
             ;;
         --controls-style=*) controls_style="${1#*=}"; shift ;;
-        *) fail "usage: $0 [--preflight-only] [--wayland-debug] [--profile NAME] [--preview-capture-mode auto|cpu-only] [--task-diagnostics] [--media-popup-trace] [--media-hover-debug] [--launcher-timing] [--downloads-dir PATH] [--fresh-update-state] [--model-debug] [--performance-diagnostics] [--qml-profiler] [--experiment-suppress-task-model-forwarding] [--gdb-attach] [--object-census] [--kservice-trace] [--launcher-page PAGE] [--controls-style org.kde.desktop|Fusion|Basic]" ;;
+        *) fail "usage: $0 [--preflight-only] [--wayland-debug] [--profile NAME] [--refresh-config] [--preview-capture-mode auto|cpu-only] [--task-diagnostics] [--media-popup-trace] [--media-hover-debug] [--launcher-timing] [--downloads-dir PATH] [--fresh-update-state] [--model-debug] [--performance-diagnostics] [--qml-profiler] [--experiment-suppress-task-model-forwarding] [--gdb-attach] [--object-census] [--kservice-trace] [--launcher-page PAGE] [--controls-style org.kde.desktop|Fusion|Basic]" ;;
     esac
 done
 if [[ -n "$launcher_page" ]]; then
@@ -155,6 +157,11 @@ if [[ -n "$profile_name" ]]; then
 fi
 if [[ "$fresh_update_state" == true ]]; then
     [[ -n "$profile_name" ]] || fail "--fresh-update-state requires an isolated --profile"
+fi
+if [[ "$refresh_config" == true ]]; then
+    [[ -n "$profile_name" ]] || fail "--refresh-config requires an isolated --profile"
+    [[ "$preflight_only" == false ]] \
+        || fail "--refresh-config modifies the profile and cannot be combined with --preflight-only"
 fi
 if [[ "$profile_name" == launcher-review ]]; then
     # The owner reproduction profile collects low-rate TaskManager, icon,
@@ -534,6 +541,16 @@ kdockw_git_metadata "$repo_root"
 mkdir -p "$state_dir" "$(dirname -- "$config_file")" "$(dirname -- "$log_file")"
 install -d -m 0700 "$trash_fixture_root" "$trash_store_root" "$trash_store_root/files"
 source_config_file="${source_config_home}/kdockwrc"
+if [[ "$refresh_config" == true ]]; then
+    refresh_archive="$(kdockw_refresh_config_from_production \
+        "$config_file" "$production_config" "${diagnostic_root}/backups/profile-config")" \
+        || fail "could not refresh the isolated profile config from the installed user config"
+    if [[ -n "$refresh_archive" ]]; then
+        printf 'Refreshed the diagnostic profile from the installed user config; previous profile config archived at %s\n' "$refresh_archive"
+    else
+        printf 'Diagnostic profile config already matches the installed user config.\n'
+    fi
+fi
 if [[ ! -s "$config_file" && -f "$source_config_file" \
         && ( ! -e "$config_file" || ( -f "$config_file" && ! -L "$config_file" ) ) ]]; then
     kdockw_seed_config_if_empty "$config_file" "$source_config_file" \

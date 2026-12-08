@@ -22,6 +22,7 @@ and profile names, then delegate to the shared v0.7 launcher implementation.
 | Diagnostic Trash fixtures | `diagnostics/v080-dev/profiles/<profile>/trash-fixtures/` |
 | Diagnostic Trash store | `diagnostics/v080-dev/profiles/<profile>/trash-store/` |
 | Production backup | `diagnostics/v080-dev/backups/kdockwrc.production[.<profile>]` |
+| Profile config refresh backup | `diagnostics/v080-dev/backups/profile-config/` |
 | Worktree-local restore record | `diagnostics/v080-dev/launcher-state/restore-state` |
 | Shared active-session record | `${XDG_STATE_HOME:-$HOME/.local/state}/kdockw-diagnostic-session/active-session` |
 | Shared lock and archive | same directory: `lock`, `archive/` |
@@ -63,9 +64,17 @@ default `diagnostics/v080-dev/config/kdockwrc` is used. The launcher:
    differing backup is archived with a unique timestamped name and replaced
    only when no active session owns it. The copy is verified byte-for-byte and
    keeps mode and ownership before any runtime state changes.
-4. Refreshes the isolated install tree, checks the ELF GNU Build ID, the
+4. An absent or empty diagnostic profile is seeded once from the current
+   production `kdockwrc`. A non-empty profile is never replaced implicitly.
+   Pass `--refresh-config` with `--profile` to replace an existing profile with
+   a current copy of the installed user's configuration, including
+   `DockEntries`, `PinnedLaunchers`, widgets, folders, icon layout, sizes,
+   animations and appearance. The previous profile config is archived under
+   `diagnostics/v080-dev/backups/profile-config/`; the production file is only
+   read. `--refresh-config` is refused with `--preflight-only`.
+5. Refreshes the isolated install tree, checks the ELF GNU Build ID, the
    Russian catalog and the generated KWin authorization Desktop Entry.
-5. Writes the versioned local and shared session records atomically, installs
+6. Writes the versioned local and shared session records atomically, installs
    the uniquely named Desktop Entry into the normal user data home, refreshes
    sycoca, and starts a transient systemd user unit. The unit inherits the
    user manager's normal KDE environment and receives only the explicit

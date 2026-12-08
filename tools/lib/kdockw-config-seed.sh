@@ -41,6 +41,63 @@ kdockw_seed_config_if_empty() {
     mv -f -- "$temporary" "$target"
 }
 
+# Replace an isolated diagnostic config with the current production config.
+# The production file is only read; an existing profile config is archived
+# before replacement. Prints the archive path when the previous profile was
+# preserved, and an empty line when both files already match.
+kdockw_refresh_config_from_production() {
+    local target="$1"
+    local source="$2"
+    local archive_dir="$3"
+    local temporary="" archive="" source_before source_after
+
+    [[ -f "$source" && ! -L "$source" ]] || return 1
+    [[ "$(stat -c '%u' -- "$source" 2>/dev/null || true)" == "$(id -u)" ]] || return 1
+    [[ ! -e "$target" || ( -f "$target" && ! -L "$target" ) ]] || return 1
+    [[ "$(realpath -m -- "$source")" != "$(realpath -m -- "$target")" ]] || return 1
+
+    if [[ -f "$target" ]] && cmp -s -- "$source" "$target"; then
+        chmod 0600 -- "$target" || return 1
+        return 0
+    fi
+
+    mkdir -p -- "$(dirname -- "$target")" || return 1
+    install -d -m 0700 -- "$archive_dir" || return 1
+    temporary="$(mktemp "${target}.refresh.XXXXXX")" || return 1
+    source_before="$(sha256sum -- "$source" | awk '{print $1}')"
+    [[ -n "$source_before" ]] || { rm -f -- "$temporary"; return 1; }
+    if ! cp -p -- "$source" "$temporary" || ! cmp -s -- "$source" "$temporary"; then
+        rm -f -- "$temporary"
+        return 1
+    fi
+    source_after="$(sha256sum -- "$source" | awk '{print $1}')"
+    if [[ -z "$source_after" || "$source_before" != "$source_after" ]]; then
+        rm -f -- "$temporary"
+        return 1
+    fi
+    chmod 0600 -- "$temporary" || {
+        rm -f -- "$temporary"
+        return 1
+    }
+
+    if [[ -f "$target" ]]; then
+        archive="${archive_dir}/kdockwrc.$(date -u +%Y%m%dT%H%M%S.%N).$$"
+        mv -- "$target" "$archive" || {
+            rm -f -- "$temporary"
+            return 1
+        }
+    fi
+    if ! mv -f -- "$temporary" "$target"; then
+        if [[ -n "$archive" && ! -e "$target" ]]; then
+            mv -- "$archive" "$target" || true
+        fi
+        rm -f -- "$temporary"
+        return 1
+    fi
+    [[ -n "$archive" ]] && printf '%s\n' "$archive"
+    return 0
+}
+
 # Copy only the icon theme selection into an isolated diagnostic profile. The
 # profile keeps its own KDockW settings while Qt/KDE resolve icons through the
 # user's installed theme. Existing candidate theme choices are never replaced.
