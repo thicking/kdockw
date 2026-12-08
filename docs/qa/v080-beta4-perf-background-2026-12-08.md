@@ -169,6 +169,9 @@ KDOCKW_STABLE_VERSION=0.8.0-beta.3 \
   --refresh-config --performance-diagnostics
 ```
 
+Use `--refresh-config` only for the first launch of this acceptance run. When
+restarting the same candidate later, omit it so the test settings are preserved.
+
 Scenario:
 
 1. Leave the dock idle for 10 s after the first frame.
