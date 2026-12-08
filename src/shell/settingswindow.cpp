@@ -215,6 +215,7 @@ SettingsWindow::SettingsWindow(KDockWSettings *settings, QObject *parent)
     connect(m_settings, &KDockWSettings::AcrylicTintColorChanged, this, updatePreviewBackground);
     connect(m_settings, &KDockWSettings::PopupBackgroundOpacityChanged, this, updatePreviewBackground);
     connect(m_settings, &KDockWSettings::PopupBlurEnabledChanged, this, updatePreviewBackground);
+    connect(&m_plasmaTheme, &PlasmaDesktopTheme::themeNameChanged, this, updatePreviewBackground);
 
     // KCoreAddons' QML Core.AboutData singleton snapshots applicationData()
     // when the QML engine first requests it. Queue a notification for the
@@ -285,12 +286,7 @@ QVariantMap SettingsWindow::aboutData() const
 
 QColor SettingsWindow::previewBackgroundColor() const
 {
-    return computeBackgroundColor(static_cast<BackgroundStyleType>(m_settings->backgroundStyle()),
-                                  m_settings->tintColor(),
-                                  m_settings->backgroundOpacity(),
-                                  m_settings->useAccentColor(),
-                                  m_settings->useSystemColor(),
-                                  m_settings->acrylicUseCustomColor());
+    return resolvedBackgroundColor(*m_settings);
 }
 
 bool SettingsWindow::hasSelectedMonitorFallback() const

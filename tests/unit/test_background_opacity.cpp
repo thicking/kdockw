@@ -8,6 +8,7 @@
 // as chosen and survive a restart instead of being clamped by KConfigXT.
 
 #include "kdockw.h"
+#include "style/backgroundstyle.h"
 
 #include <catch2/catch_test_macros.hpp>
 
@@ -16,6 +17,8 @@
 
 #include <QTemporaryDir>
 #include <QString>
+
+#include <cmath>
 
 namespace
 {
@@ -139,5 +142,23 @@ TEST_CASE("Popup and Acrylic appearance settings keep compatible defaults", "[se
         CHECK(settings.backgroundOpacity() == 0.8);
         CHECK(settings.useAccentColor());
         CHECK_FALSE(settings.acrylicUseCustomColor());
+    }
+
+    SECTION("resolved Acrylic color follows AcrylicTintColor, not Tinted TintColor")
+    {
+        KDockWSettings settings;
+        settings.load();
+        settings.setBackgroundStyle(3);
+        settings.setBackgroundOpacity(0.6);
+        settings.setUseAccentColor(false);
+        settings.setUseSystemColor(false);
+        settings.setTintColor(QStringLiteral("#112233"));
+        settings.setAcrylicUseCustomColor(true);
+        settings.setAcrylicTintColor(QStringLiteral("#abcdef"));
+
+        const QColor resolved = kdockw::resolvedBackgroundColor(settings);
+        CHECK(resolved.rgb() == QColor(QStringLiteral("#abcdef")).rgb());
+        CHECK(resolved.rgb() != QColor(QStringLiteral("#112233")).rgb());
+        CHECK(std::abs(resolved.alphaF() - 0.6) < 0.01);
     }
 }

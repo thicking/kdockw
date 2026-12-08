@@ -2055,6 +2055,14 @@ Item {
         }
     }
 
+    // Panel Inherit popups resolve the active Plasma theme's own colors file.
+    // Recompute them when the Plasma desktop theme changes, even if the panel
+    // mask happens to keep the same shape.
+    Connections {
+        target: typeof DockTheme !== "undefined" ? DockTheme : null
+        function onThemeNameChanged() { DockView.applyBackgroundStyle() }
+    }
+
     Connections {
         target: DockSettings
         function onContentPaddingLeftChanged() { dockPanel.reportPanelRect() }
@@ -2528,6 +2536,7 @@ Item {
             // Acrylic overlay: tint + noise via GPU shader, composited over KWin blur.
             // Shader handles rounded corners via SDF mask — no clip wrapper needed.
             ShaderEffect {
+                objectName: "acrylicOverlay"
                 anchors.fill: parent
                 visible: DockView.backgroundStyleType === 3
                 property real tintR: DockView.backgroundColor.r

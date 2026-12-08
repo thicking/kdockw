@@ -493,11 +493,7 @@ void DockView::initialize(TaskManager::TasksModel *tasksModel,
 
 QColor DockView::backgroundColor() const
 {
-    auto type = static_cast<BackgroundStyleType>(m_settings->backgroundStyle());
-    qreal opacity = m_settings->backgroundOpacity();
-
-    return computeBackgroundColor(type, m_settings->tintColor(), opacity, m_settings->useAccentColor(),
-                                  m_settings->useSystemColor(), m_settings->acrylicUseCustomColor());
+    return resolvedBackgroundColor(*m_settings);
 }
 
 QColor DockView::popupBackgroundColor() const

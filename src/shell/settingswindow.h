@@ -13,6 +13,8 @@
 #include <QVariantList>
 #include <QVariantMap>
 
+#include "style/plasmadtheme.h"
+
 class KDockWSettings;
 class QQmlComponent;
 class QQmlEngine;
@@ -132,6 +134,7 @@ private:
     QSizeF m_screenSize;
     // Device pixels of the primary screen, for picking the wallpaper size.
     QSize m_screenPixels;
+    PlasmaDesktopTheme m_plasmaTheme;
 };
 
 } // namespace kdockw

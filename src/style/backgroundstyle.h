@@ -8,6 +8,8 @@
 #include <QRegion>
 #include <QWindow>
 
+class KDockWSettings;
+
 namespace kdockw
 {
 
@@ -60,12 +62,34 @@ void applyBackgroundToWindow(QWindow *window,
 void removeBackgroundFromWindow(QWindow *window);
 
 /// Compute the background color for a QML Rectangle.
-/// @param tintColorHex Tinted/Acrylic user color (hex, e.g. "#1e3a5f")
+/// @param tintColorHex Tinted user color (hex, e.g. "#1e3a5f")
+/// @param acrylicTintColorHex Acrylic user color (hex, e.g. "#e8e8e8")
 /// @param opacity Base opacity (0.0–1.0)
 /// @param useAccentColor If true, use Selection (accent) color instead of Header color
 /// @param useSystemColor If true (Tinted), use system Header color instead of tintColorHex
-/// @param acrylicUseCustomColor If true (Acrylic), use tintColorHex instead of Header color
-QColor computeBackgroundColor(BackgroundStyleType type, const QString &tintColorHex, qreal opacity, bool useAccentColor = false, bool useSystemColor = false, bool acrylicUseCustomColor = false);
+/// @param acrylicUseCustomColor If true (Acrylic), use acrylicTintColorHex instead of Header color
+QColor computeBackgroundColor(BackgroundStyleType type,
+                              const QString &tintColorHex,
+                              const QString &acrylicTintColorHex,
+                              qreal opacity,
+                              bool useAccentColor = false,
+                              bool useSystemColor = false,
+                              bool acrylicUseCustomColor = false);
+
+/// Color of the active Plasma desktop theme's panel background artwork.
+///
+/// Resolves the same `plasma/desktoptheme/<theme>/colors` file and
+/// `KColorScheme::Window` background that KSvg uses to colorize
+/// `widgets/panel-background`. This is deliberately independent of the
+/// application Header palette.
+QColor plasmaPanelBackgroundColor();
+
+/// Resolve the exact background color represented by @p settings.
+///
+/// This is the single settings-to-renderer mapping used by the dock and its
+/// settings preview. It selects TintColor for Tinted and AcrylicTintColor for
+/// Acrylic, and applies the configured opacity.
+QColor resolvedBackgroundColor(const KDockWSettings &settings);
 
 /// Whether the given style uses blur behind.
 bool styleUsesBlur(BackgroundStyleType type);

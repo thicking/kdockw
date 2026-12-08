@@ -6,6 +6,9 @@
 #include "app/application.h"
 #include "kdockw.h"
 #include "models/icondiag.h"
+#include "platform/dockplatform.h"
+#include "shell/dockview.h"
+#include "style/backgroundstyle.h"
 
 #include <KAboutData>
 #include <KLocalizedString>
@@ -22,6 +25,30 @@
 #include <QTemporaryDir>
 #include <QUrl>
 #include <memory>
+
+namespace
+{
+
+class TestDockPlatform final : public kdockw::DockPlatform
+{
+public:
+    void setupWindow(QWindow *) override { }
+    void setScreen(QScreen *) override { }
+    void setEdge(Edge edge) override { m_edge = edge; }
+    void setExclusiveZone(int) override { }
+    void setMargin(int) override { }
+    [[nodiscard]] int margin() const override { return 0; }
+    void setVisibilityMode(VisibilityMode) override { }
+    void setSize(const QSize &) override { }
+    void setInputRegion(const QRegion &) override { }
+    [[nodiscard]] Edge edge() const override { return m_edge; }
+    void setKeyboardInteractivity(bool) override { }
+
+private:
+    Edge m_edge = Edge::Bottom;
+};
+
+} // namespace
 
 int main(int argc, char *argv[])
 {
@@ -65,6 +92,16 @@ int main(int argc, char *argv[])
                        expectedCaptureMetrics
             ? 0
             : 2;
+    }
+
+    if (argc == 3 && QString::fromLocal8Bit(argv[1]) == QLatin1String("--verify-panel-inherit-color")) {
+        QGuiApplication app(argc, argv);
+        const QColor expected = QColor::fromString(QString::fromLocal8Bit(argv[2]));
+        KDockWSettings settings;
+        settings.setBackgroundStyle(static_cast<int>(kdockw::BackgroundStyleType::PanelInherit));
+        settings.setBackgroundOpacity(1.0);
+        kdockw::DockView view(std::make_unique<TestDockPlatform>(), &settings);
+        return view.popupBackgroundColor().rgb() == expected.rgb() ? 0 : 1;
     }
 
     if (argc == 3 && QString::fromLocal8Bit(argv[1]) == QLatin1String("--verify-preview-capture-mode")) {

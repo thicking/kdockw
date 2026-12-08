@@ -1552,6 +1552,22 @@ Item {
             tryVerify(() => !panelBackground.visible)
         }
 
+        function test_acrylicOverlayReceivesResolvedBackgroundColor() {
+            DockView.backgroundStyleType = 3
+            const tint = Qt.rgba(0.55, 0.7, 0.2, 0.6)
+            DockView.backgroundColor = tint
+            addTasks(["A"])
+            makeDock(1)
+            settleDeferredCallbacks()
+            const overlay = findChild(root, "acrylicOverlay")
+            verify(overlay !== null, "Acrylic has no shader overlay")
+            verify(overlay.visible)
+            compare(overlay.tintR, tint.r)
+            compare(overlay.tintG, tint.g)
+            compare(overlay.tintB, tint.b)
+            compare(overlay.tintOpacity, tint.a)
+        }
+
         function test_spacingChangeRelayoutsLive() {
             addTasks(["A", "B"])
             let its = items(makeDock(2))

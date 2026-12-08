@@ -3,10 +3,18 @@
 
 #include "backgroundstyle.h"
 
+#include "kdockw.h"
+
 #include <KColorScheme>
+#include <KConfig>
+#include <KConfigGroup>
+#include <KSharedConfig>
 #include <KWindowEffects>
 
 #include <QPainterPath>
+#include <QStandardPaths>
+
+#include <utility>
 
 namespace kdockw
 {
@@ -83,8 +91,46 @@ void removeBackgroundFromWindow(QWindow *window)
     KWindowEffects::enableBackgroundContrast(window, false);
 }
 
+QColor plasmaPanelBackgroundColor()
+{
+    // Match KSvg's ImageSet color source for the panel artwork: the active
+    // Plasma desktop theme's own colors file, Window color set, Normal
+    // background. The application palette is unrelated to the Plasma theme.
+    auto plasmaConfig = KSharedConfig::openConfig(QStringLiteral("plasmarc"));
+    plasmaConfig->reparseConfiguration();
+    const KConfigGroup themeGroup(plasmaConfig, QStringLiteral("Theme"));
+    QString themeName = themeGroup.readEntry("name", QStringLiteral("default"));
+    if (themeName.isEmpty()) {
+        themeName = QStringLiteral("default");
+    }
+
+    QStringList candidates{themeName};
+    if (themeName != QStringLiteral("default")) {
+        candidates.append(QStringLiteral("default"));
+    }
+
+    for (const QString &candidate : std::as_const(candidates)) {
+        const QString colorsPath = QStandardPaths::locate(
+            QStandardPaths::GenericDataLocation,
+            QStringLiteral("plasma/desktoptheme/%1/colors").arg(candidate));
+        if (colorsPath.isEmpty()) {
+            continue;
+        }
+        const auto colorsConfig = KSharedConfig::openConfig(colorsPath, KConfig::SimpleConfig);
+        const KColorScheme scheme(QPalette::Active, KColorScheme::Window, colorsConfig);
+        const QColor color = scheme.background(KColorScheme::NormalBackground).color();
+        if (color.isValid()) {
+            return color;
+        }
+    }
+
+    const KColorScheme fallback(QPalette::Active, KColorScheme::Window);
+    return fallback.background(KColorScheme::NormalBackground).color();
+}
+
 QColor computeBackgroundColor(BackgroundStyleType type,
                               const QString &tintColorHex,
+                              const QString &acrylicTintColorHex,
                               qreal opacity,
                               bool useAccentColor,
                               bool useSystemColor,
@@ -107,10 +153,10 @@ QColor computeBackgroundColor(BackgroundStyleType type,
 
     switch (type) {
     case BackgroundStyleType::PanelInherit: {
-        // The dock paints the Plasma panel artwork. A stale UseAccentColor
-        // value from another style must not leak the Selection color into
-        // popups that share DockView.backgroundColor.
-        color = headerColor();
+        // The dock paints the Plasma panel artwork. Resolve the same theme
+        // color source KSvg uses for that artwork instead of the application
+        // Header palette, which can come from an unrelated color scheme.
+        color = plasmaPanelBackgroundColor();
         break;
     }
 
@@ -118,7 +164,7 @@ QColor computeBackgroundColor(BackgroundStyleType type,
         if (useAccentColor) {
             color = accentColor();
         } else if (acrylicUseCustomColor) {
-            color = QColor::fromString(tintColorHex);
+            color = QColor::fromString(acrylicTintColorHex);
         }
         if (!color.isValid()) {
             color = headerColor();
@@ -144,6 +190,17 @@ QColor computeBackgroundColor(BackgroundStyleType type,
 
     color.setAlphaF(static_cast<float>(opacity));
     return color;
+}
+
+QColor resolvedBackgroundColor(const KDockWSettings &settings)
+{
+    return computeBackgroundColor(static_cast<BackgroundStyleType>(settings.backgroundStyle()),
+                                  settings.tintColor(),
+                                  settings.acrylicTintColor(),
+                                  settings.backgroundOpacity(),
+                                  settings.useAccentColor(),
+                                  settings.useSystemColor(),
+                                  settings.acrylicUseCustomColor());
 }
 
 bool styleUsesBlur(BackgroundStyleType type)

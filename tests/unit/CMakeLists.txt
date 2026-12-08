@@ -69,6 +69,29 @@ catch_discover_tests(kdockw_unit_tests
         ENVIRONMENT "QT_QPA_PLATFORM=offscreen"
 )
 
+# Resolve the Panel Inherit popup color from a controlled Plasma theme. The
+# fixture has a dark Window background and a light Header background so a
+# regression to KColorScheme::Header fails the test.
+set(KDOCKW_PLASMA_PANEL_COLOR_TEST_ROOT "${CMAKE_CURRENT_BINARY_DIR}/plasma-panel-color")
+file(MAKE_DIRECTORY
+    "${KDOCKW_PLASMA_PANEL_COLOR_TEST_ROOT}/config"
+    "${KDOCKW_PLASMA_PANEL_COLOR_TEST_ROOT}/data/plasma/desktoptheme/test-panel"
+    "${KDOCKW_PLASMA_PANEL_COLOR_TEST_ROOT}/data-dirs"
+)
+file(WRITE "${KDOCKW_PLASMA_PANEL_COLOR_TEST_ROOT}/config/plasmarc"
+    "[Theme]\nname=test-panel\n")
+file(WRITE "${KDOCKW_PLASMA_PANEL_COLOR_TEST_ROOT}/data/plasma/desktoptheme/test-panel/colors"
+    "[Colors:Window]\nBackgroundNormal=12,34,56\n\n[Colors:Header]\nBackgroundNormal=200,200,200\n")
+add_test(NAME kdockw_panel_inherit_theme_color
+    COMMAND ${CMAKE_COMMAND} -E env
+        "QT_QPA_PLATFORM=offscreen"
+        "XDG_CONFIG_HOME=${KDOCKW_PLASMA_PANEL_COLOR_TEST_ROOT}/config"
+        "XDG_DATA_HOME=${KDOCKW_PLASMA_PANEL_COLOR_TEST_ROOT}/data"
+        "XDG_DATA_DIRS=${KDOCKW_PLASMA_PANEL_COLOR_TEST_ROOT}/data-dirs"
+        $<TARGET_FILE:kdockw_unit_tests> --verify-panel-inherit-color "#0c2238"
+)
+set_tests_properties(kdockw_panel_inherit_theme_color PROPERTIES LABELS "unit;background" TIMEOUT 10)
+
 find_program(DBUS_RUN_SESSION_EXECUTABLE dbus-run-session)
 if(DBUS_RUN_SESSION_EXECUTABLE)
     add_test(NAME kdockw_mpris_backend_integration
