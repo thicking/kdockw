@@ -680,7 +680,7 @@ Recommended order: integration of the accepted beta infrastructure, Always Visib
 - [x] **AP-02 Transparent popup glass:** keep the dock transparent, add neutral popup glass with independent opacity and real compositor blur enablement; KWin does not expose per-window blur radius. Owner accepted.
 - [x] **AP-03 Acrylic custom color:** system accent, system header or a custom color, shared by the dock and popups. Owner accepted.
 - [x] **AP-04 ColorDialog reopen:** make repeated color picker opens paint the saturation gradient reliably and preserve OK/Cancel semantics. Owner accepted.
-- [x] **AP-05 Unified popup appearance:** apply one resolved color source to the Application Launcher, Folder, Downloads, Overflow, Media Player and Window Preview, with native KDE menus/tooltips documented as the intentional exception. Owner accepted with the AP-01/AP-03 exceptions.
+- [x] **AP-05 Unified popup appearance:** apply one resolved color source to the Application Launcher, Folder, Downloads, Overflow, Media Player and Window Preview, with native KDE menus/tooltips documented as the intentional exception. Owner accepted.
 
 
 Post-acceptance regressions under investigation: PERF-01 first/last-icon magnification, PERF-02 first pointer-entry lag, AP-06 apparent overlapping dock backgrounds/corners. These are review items; beta.3 is the reference behavior.
