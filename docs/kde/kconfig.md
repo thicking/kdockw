@@ -260,9 +260,13 @@ class DockSettings : public QObject {
 | `ReservationStrategy` | int | 0 | Reservation strategy: 0 = Standard (visual dock surface reserves), 1 = Plasma panel compatibility (experimental separate reservation surface). Only used when `ReserveScreenSpace=true` in Always visible mode; unsupported configurations fall back to Standard |
 | `BackgroundStyle` | int | 2 | Background style (0 = Panel Inherit, 1 = Transparent, 2 = Tinted, 3 = Acrylic) |
 | `BackgroundOpacity` | qreal | 0.9 | Background opacity |
-| `UseAccentColor` | bool | false | Use the system accent color for the dock background |
+| `UseAccentColor` | bool | false | Use the system accent color for the Acrylic background (and for Tinted system color) |
+| `AcrylicUseCustomColor` | bool | false | Use `AcrylicTintColor` instead of the Plasma header color when accent is disabled |
+| `AcrylicTintColor` | QString | `#4b4144` | Custom Acrylic tint, used only when `AcrylicUseCustomColor=true` |
+| `PopupBackgroundOpacity` | qreal | 0.72 | Neutral glass opacity for own popups in the Transparent style |
+| `PopupBlurEnabled` | bool | true | Enable compositor blur behind own popups in the Transparent style |
 | `UseSystemColor` | bool | false | Use the system header color instead of the custom tint |
-| `TintColor` | QString | `#4b4144` | Custom tint used by the default Tinted background |
+| `TintColor` | QString | `#4b4144` | Custom tint used by the Tinted background |
 | `ShadowEnabled` | bool | true | Enable the panel shadow |
 | `ShadowLightX` / `ShadowLightY` | int | `-26` / `-82` | Shadow light position relative to the panel center |
 | `ShadowLightRadius` | qreal | 5.5 | Shadow softness |

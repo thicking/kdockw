@@ -8,6 +8,16 @@ carried forward from the Krema-based development period.
 
 ## [Unreleased]
 
+### Added
+
+- Added popup opacity and compositor blur controls for the Transparent style, and a custom Acrylic color with an independent color picker.
+
+### Fixed
+
+- Fixed Panel Inherit popups using the system accent color instead of the panel color.
+- Fixed the Tinted and Acrylic color picker showing a blank gradient when it was reopened.
+- Fixed popup backgrounds and foregrounds using inconsistent color sources across the Application Launcher, Folder Stack, Downloads Stack, Overflow Stack, Media Player, Window Preview and dock tooltips.
+
 ## [0.8.0-beta.3] - 2026-12-08
 
 This is a public beta for users who want to test the new features and report problems. Stable users should stay on v0.7.2.

@@ -674,6 +674,15 @@ The approved scope below stays in v0.8.0. The owner returned Issue #5 to v0.8.0 
 
 Recommended order: integration of the accepted beta infrastructure, Always Visible modes and update channels, then the final release checks for the public beta. The cancelled Follow Active external-drag task remains excluded. Eleven of thirteen v0.8.0 tasks are complete; Issue #5 is accepted and done, Beta Release Infrastructure is done, Issue #3 is blocked, and Integration Acceptance is in progress.
 
+### v0.8.0-beta.4 — Panel & Popup Appearance Polish (in progress)
+
+- [ ] **AP-01 Panel Inherit popup color:** popups must use the actual panel color, not the system accent color left over from another style.
+- [ ] **AP-02 Transparent popup glass:** keep the dock transparent, add neutral popup glass with independent opacity and real compositor blur enablement; KWin does not expose per-window blur radius.
+- [ ] **AP-03 Acrylic custom color:** allow the system accent, the system header color, or a custom color, shared by the dock and popups.
+- [ ] **AP-04 ColorDialog reopen:** make repeated color picker opens paint the saturation gradient reliably and preserve OK/Cancel semantics.
+- [ ] **AP-05 Unified popup appearance:** apply one resolved color source to the Application Launcher, Folder, Downloads, Overflow, Media Player and Window Preview, with native KDE menus/tooltips documented as the intentional exception.
+
+
 Follow Active external drag (`9a617a384d89dd4b`) is cancelled and is not part of
 v0.8.0: the owner declined further development of automatic dock movement that
 follows the active monitor. The existing Follow Active mode remains unchanged.

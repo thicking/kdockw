@@ -184,3 +184,14 @@ KWindowEffects::slideWindow(dockWindow, KWindowEffects::BottomEdge);
 // Translucent dock with readable text
 KWindowEffects::enableBackgroundContrast(dockWindow, true, 0.5, 0.8, 1.2);
 ```
+
+## Per-window blur radius limitation
+
+`enableBlurBehind()` enables the compositor's blur effect for a window and
+accepts only a region. KWin 6.7 does not expose a per-window blur radius,
+strength, or Gaussian kernel through this API; the radius comes from the
+global Blur effect configuration. `enableBackgroundContrast()` exposes
+contrast, intensity, and saturation for the contrast effect, not the blur
+radius, and must not be presented to users as a blur-strength control.
+KDockW therefore exposes popup blur as an on/off effect and documents that
+the Plasma compositor owns the radius.

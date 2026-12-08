@@ -1,0 +1,173 @@
+# KDockW v0.8.0-beta.4 appearance polish — candidate evidence
+
+Date: 2026-12-08
+
+This record covers AP-01–AP-05, the first appearance-polish task after the
+public `0.8.0-beta.3` release. The candidate is prepared for owner manual
+acceptance; no version bump, tag, push, merge or publication was performed.
+
+## Baseline
+
+- Published beta.3 commit: `992d1373427f8e46ab227e6d4f18c93676a77374`
+- Post-release documentation commit: `68d870586b9652a6f95279c05d1b056947397b0a`
+- Feature branch: `fix/v080-beta4-appearance-polish`
+
+## AP-01 — Panel Inherit popup color
+
+**Root cause:** `computeBackgroundColor()` applied the hidden/stale
+`UseAccentColor` value to Panel Inherit. The Panel Style page hides the accent
+switch for this style, so a value left over from Acrylic could not be cleared.
+The dock painted the Plasma panel artwork, while every popup consumed
+`DockView.backgroundColor` and used the Selection (accent) color.
+
+**Fix:** Panel Inherit now resolves the Plasma Header color and ignores
+`UseAccentColor`. Acrylic/Tinted keep their explicit accent/system/custom
+behavior. All KDockW-owned popups consume the resolved
+`DockView.popupBackgroundColor`, which is Header for Panel Inherit.
+
+## AP-02 — Transparent popup glass
+
+**Root cause:** the Transparent style hid the dock surface but popups fell
+back to an opaque theme color at `BackgroundOpacity`; there was no independent
+popup opacity or blur control.
+
+**Fix:** added neutral popup glass in Transparent using a Window color with
+`PopupBackgroundOpacity` (default 0.72) and `PopupBlurEnabled` (default true).
+`PopupGlass.qml` applies `KWindowEffects::enableBlurBehind()` and the optional
+background-contrast effect to each native KDockW popup window when visible.
+The preview surface applies the same rule in `PreviewController`. The dock
+itself stays fully transparent.
+
+KWin 6.7 exposes no per-window blur-radius setting through
+`KWindowEffects`. The page offers only a real blur on/off control and states
+that the Plasma compositor owns the radius. No fake intensity slider was
+added.
+
+## AP-03 — Acrylic custom color
+
+`AcrylicUseCustomColor` (default false) and `AcrylicTintColor` (default
+`#4b4144`) were added. Existing Acrylic configurations continue to use the
+Header color unless the owner explicitly enables the custom color, preserving
+the old appearance. The setting page reuses the Tinted switch and color-swatch
+components. The dock and all own popups use the same resolved tint.
+
+## AP-04 — ColorDialog reopen
+
+**Root cause:** the persistent Qt Quick `ColorDialog` reuses its internal
+saturation/lightness canvas across hide/show. On Qt 6.10.2 the second open
+showed a blank/white gradient while the HEX field, hue slider and picker handle
+survived. A standalone reproduction captured this before the fix.
+
+**Fix:** `ColorSwatchButton` now creates the dialog through a `Loader` for each
+open and destroys it after close/accept/cancel. This gives the saturation
+canvas fresh scene-graph resources. The selected color is still read from the
+host and persisted only on accept; cancel leaves it unchanged. A QML regression
+test performs 30 open/close cycles and checks accept/cancel behavior.
+
+## AP-05 — Unified popup appearance
+
+The shared popup source was extended to the Application Launcher (all three
+styles and categories), Folder Stack, Downloads Stack, Overflow Stack, Media
+Player, Window Preview, grouped-preview thumbnails and the dock tooltip.
+Transparent popups use the new neutral glass; other styles use the resolved
+dock color. Native KDE context menus and system tooltips remain KDE-themed:
+forcing the dock palette into `QMenu`/KDE-native surfaces would break the
+platform integration, so they are documented as an intentional exception.
+The Trash widget has no KDockW-owned popup; its menu is native KDE.
+
+## Configuration
+
+New `General` keys:
+
+| Key | Default | Purpose |
+| --- | --- | --- |
+| `AcrylicUseCustomColor` | false | Enable a fixed Acrylic tint |
+| `AcrylicTintColor` | `#4b4144` | Acrylic custom tint |
+| `PopupBackgroundOpacity` | 0.72 | Transparent popup glass opacity |
+| `PopupBlurEnabled` | true | Blur behind Transparent popups |
+
+No existing key is rewritten on load. An older config keeps its
+`BackgroundStyle`, `BackgroundOpacity`, `TintColor`, `UseAccentColor` and
+`UseSystemColor` values; the new keys take their defaults. This was checked
+with a KConfig unit test.
+
+## Verification
+
+- Host QML suite: **46/46 PASS** (offscreen, Qt 6.10.2).
+- Background unit tests: **5 cases / 35 assertions PASS**.
+- VM Production Release CTest: **333/333 PASS** (Qt 6.11.2, nested KWin).
+- VM Diagnostic Release CTest: **340 tests, 0 failed, 1 opt-in skip**.
+- ColorDialog lifecycle: **30 open/close cycles PASS**, accept and cancel tests
+  PASS.
+- Host Qt 6.10.2 reproduction: persistent ColorDialog produced a blank
+  saturation gradient on reopen; the loader-based implementation produced an
+  identical valid gradient on both opens.
+- VM Qt 6.11.2 did not reproduce the blank gradient, but the lifecycle fix is
+  harmless and the 30-cycle regression passes.
+- Visual evidence:
+  - `.agent-work/sessions/v080-beta4-appearance/screens/before/`
+  - `.agent-work/sessions/v080-beta4-appearance/screens/after/`
+  - `.agent-work/sessions/v080-beta4-appearance/screens/vm-before/`
+  - `.agent-work/sessions/v080-beta4-appearance/screens/vm-after/`
+  - ColorDialog before/after: `color-dialog-legacy-reopen.png`,
+    `color-dialog-reopen.png`.
+  - Dock/launcher matrix: `*-desktop.png`, `*-launcher.png`. The QML
+    offscreen matrix cannot render the Acrylic shader; real compositor
+    acceptance remains owner-only. The transparent launcher capture preserves
+    client alpha; a full compositor screenshot is not available from the
+    nested software compositor.
+
+## Manual acceptance
+
+The diagnostic profile is `diagnostics/v080-dev/profiles/appearance-polish-review`.
+In the Debian 14 VM, start it with the diagnostic build directory and root
+overridden for this candidate:
+
+```sh
+cd /home/stout/kdockw-beta4-review
+KDOCKW_DIAGNOSTIC_BUILD_DIR="$PWD/build/beta4-diag" \
+KDOCKW_DIAGNOSTIC_ROOT="$PWD/diagnostics/v080-dev" \
+tools/kdockw-v080-dev-start --profile appearance-polish-review
+```
+
+Stable `/usr/bin/kdockw` is not replaced. Use
+`tools/kdockw-v080-dev-stop-and-restore` to stop the candidate and restore the
+stable state.
+
+Acceptance scenarios:
+
+1. Panel Inherit: dock and Application Launcher (all styles), Folder Stack,
+   Downloads Stack, Overflow Stack, Media Player and Window Preview use the
+   panel color, not blue accent; switch a leftover accent on/off and restart.
+2. Transparent: dock has no panel; popups show neutral glass at the configured
+   opacity; toggle blur off/on and compare (radius is compositor-owned);
+   switch Light/Dark and move the dock to all four edges.
+3. Acrylic: accent on, accent off with Header, and custom `AcrylicTintColor`;
+   restart and confirm persistence; check dock and all popups share the color
+   and keep blur.
+4. Tinted: open the color picker, choose a color, OK; open/close 30 times;
+   verify the saturation gradient every time; Cancel leaves the old color;
+   close/reopen Settings; restart KDockW.
+5. AP-05: open every own popup from the list above; confirm the same resolved
+   surface color. Native KDE context menus/tooltips are intentionally
+   system-themed.
+6. Capture before/after screenshots or a short video for the owner report.
+
+## Candidate
+
+- Version: `0.8.0-dev` (diagnostic)
+- Diagnostic binary: `/home/stout/kdockw-beta4-review/build/beta4-diag/bin/kdockw`
+- GNU Build ID: `45e6e2baa49589836843fa2dc6f28ee38a23a736`
+- SHA-256:
+  `b8a525f2836e0d4bf84f36a13a0a37a691964872962ef0519d08cd0a0cfbea22`
+- Profile: `diagnostics/v080-dev/profiles/appearance-polish-review`
+- Manual acceptance is required before any version bump, tag or publication.
+
+## Known limitations
+
+- KWin controls blur radius globally; no per-window radius is exposed.
+- Native KDE context menus and system tooltips intentionally stay native.
+- Acrylic shader rendering is not captured by the offscreen QML matrix.
+- Compositor-level alpha, fractional scaling, rotation and exhaustive
+  light/dark combinations remain NOT VERIFIED.
+- Issue #3 remains blocked and is outside this task.
