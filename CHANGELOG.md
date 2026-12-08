@@ -14,7 +14,8 @@ carried forward from the Krema-based development period.
 
 ### Fixed
 
-- Fixed Panel Inherit popups using the system accent color instead of the panel color.
+- Fixed Panel Inherit popups using a light application header color instead of the actual Plasma panel theme background, so popups now match the dock.
+- Fixed the custom Acrylic color being ignored by the dock and its popups, which could keep using the separate Tinted color instead.
 - Fixed the Tinted and Acrylic color picker showing a blank gradient when it was reopened.
 - Fixed popup backgrounds and foregrounds using inconsistent color sources across the Application Launcher, Folder Stack, Downloads Stack, Overflow Stack, Media Player, Window Preview and dock tooltips.
 
