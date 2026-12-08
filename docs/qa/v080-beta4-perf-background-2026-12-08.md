@@ -207,9 +207,9 @@ magnification to obtain performance.
 ## Automated verification
 
 - Production Release CTest: **335/335 PASS**
-  - Log: `.agent-work/sessions/v080-beta4-appearance/ctest-prod-perf-final.log`
+  - Log: `.agent-work/sessions/v080-beta4-appearance/ctest-prod-perf-final2.log`
 - Diagnostic Release CTest: **342 tests, 0 failed, 1 opt-in skip**
-  - Log: `.agent-work/sessions/v080-beta4-appearance/ctest-diag-perf-final.log`
+  - Log: `.agent-work/sessions/v080-beta4-appearance/ctest-diag-perf-final2.log`
 - QML `tst_dock_main`: **PASS** after adding the single-background-layer
   check.
 - Background/dockview unit tests: PASS.
