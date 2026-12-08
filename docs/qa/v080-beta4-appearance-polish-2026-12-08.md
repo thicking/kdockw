@@ -120,19 +120,22 @@ with a KConfig unit test.
 ## Manual acceptance
 
 The diagnostic profile is `diagnostics/v080-dev/profiles/appearance-polish-review`.
-In the Debian 14 VM, start it with the diagnostic build directory and root
-overridden for this candidate:
+In the Debian 14 VM, launch the candidate directly against that isolated
+profile:
 
 ```sh
 cd /home/stout/kdockw-beta4-review
-KDOCKW_DIAGNOSTIC_BUILD_DIR="$PWD/build/beta4-diag" \
-KDOCKW_DIAGNOSTIC_ROOT="$PWD/diagnostics/v080-dev" \
-tools/kdockw-v080-dev-start --profile appearance-polish-review
+profile="$PWD/diagnostics/v080-dev/profiles/appearance-polish-review"
+mkdir -p "$profile/data" "$profile/cache"
+XDG_CONFIG_HOME="$profile" \
+XDG_DATA_HOME="$profile/data" \
+XDG_CACHE_HOME="$profile/cache" \
+"$PWD/build/beta4-diag/bin/kdockw"
 ```
 
-Stable `/usr/bin/kdockw` is not replaced. Use
-`tools/kdockw-v080-dev-stop-and-restore` to stop the candidate and restore the
-stable state.
+The VM has no installed `/usr/bin/kdockw`; this route does not replace or
+modify any stable installation or the owner's production configuration.
+Stopping the process leaves the isolated profile intact.
 
 Acceptance scenarios:
 
@@ -157,7 +160,7 @@ Acceptance scenarios:
 
 - Version: `0.8.0-dev` (diagnostic)
 - Code commits: `3bdbf57` (appearance implementation/tests), `1660bcd`
-  (candidate evidence)
+  (candidate evidence), `9d3f16e` (manual acceptance steps)
 - Diagnostic binary: `/home/stout/kdockw-beta4-review/build/beta4-diag/bin/kdockw`
 - GNU Build ID: `45e6e2baa49589836843fa2dc6f28ee38a23a736`
 - SHA-256:
