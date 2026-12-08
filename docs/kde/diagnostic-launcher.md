@@ -49,7 +49,11 @@ each own it. Build, profile and diagnostic logs remain worktree-local.
 ## Start
 
 `--profile NAME` selects an explicit diagnostic config. Without it, the
-default `diagnostics/v080-dev/config/kdockwrc` is used. The launcher:
+default `diagnostics/v080-dev/config/kdockwrc` is used. The v0.8 wrappers detect
+the installed `kdockw` version when `KDOCKW_STABLE_VERSION` is unset; the
+shared launcher still verifies the installed binary path, exact version and
+restore ownership. An explicit `KDOCKW_STABLE_VERSION` remains available for a
+known baseline. The launcher:
 
 1. Takes the lock, validates the candidate build and the installed stable
    binary, and verifies the Plasma session through the user systemd manager.

@@ -683,7 +683,13 @@ Recommended order: integration of the accepted beta infrastructure, Always Visib
 - [x] **AP-05 Unified popup appearance:** apply one resolved color source to the Application Launcher, Folder, Downloads, Overflow, Media Player and Window Preview, with native KDE menus/tooltips documented as the intentional exception. Owner accepted.
 
 
-Post-acceptance regressions under investigation: PERF-01 first/last-icon magnification, PERF-02 first pointer-entry lag, AP-06 apparent overlapping dock backgrounds/corners. These are review items; beta.3 is the reference behavior.
+- [x] **PERF-01 First/last icon magnification:** owner accepted; background color/config lookups no longer run per QML read or per zoom frame.
+- [x] **PERF-02 Initial pointer entry:** owner accepted; the first entry uses the cached background path.
+- [x] **AP-06 Background layers/corners:** owner accepted; the static layer tree remains beta.3-equivalent and the background update churn was removed.
+
+### v0.8.0-beta.4 — Media Player anti-flicker (in progress)
+
+- [ ] **MEDIA-01 Media Player flicker:** debounce automatic visibility so short browser notification sounds cannot add/remove the widget, while keeping manual visible mode and continuous playback responsive.
 
 Follow Active external drag (`9a617a384d89dd4b`) is cancelled and is not part of
 v0.8.0: the owner declined further development of automatic dock movement that

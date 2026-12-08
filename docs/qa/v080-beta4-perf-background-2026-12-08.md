@@ -12,7 +12,9 @@ The owner accepted the complete appearance polish:
 - AP-04 ColorDialog reopen — **Done**
 - AP-05 Unified popup appearance — **Done**
 
-Appearance progress: **5/5**. The accepted AP fixes are not being redesigned.
+Appearance progress: **5/5**. The owner subsequently accepted PERF-01,
+PERF-02 and AP-06 as well; all eight beta.4 tasks are Done. The accepted
+appearance, magnification and background work is not being redesigned.
 
 ## Baseline
 
@@ -238,6 +240,8 @@ magnification to obtain performance.
   diagnostic candidate is active.
 - The agent did not launch the candidate.
 - Preflight after the final build: **PASS**.
+- This performance candidate was superseded by the MEDIA-01 candidate and
+  verification; see `docs/qa/v080-beta4-media-anti-flicker-2026-12-08.md`.
 
 ## Remaining NOT VERIFIED
 
