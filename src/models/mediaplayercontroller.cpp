@@ -84,6 +84,20 @@ MediaPlayerController::MediaPlayerController(QObject *parent, SystemVolumeBacken
     connect(m_systemVolumeBackend, &SystemVolumeBackend::stateChanged, this, [this] {
         notifyVolumeStateChanged();
     });
+    m_showVisibilityTimer.setSingleShot(true);
+    m_showVisibilityTimer.setInterval(m_showVisibilityDelayMs);
+    connect(&m_showVisibilityTimer, &QTimer::timeout, this, [this] {
+        if (m_autoVisibility && hasEligibleSession()) {
+            setAvailable(true);
+        }
+    });
+    m_hideVisibilityTimer.setSingleShot(true);
+    m_hideVisibilityTimer.setInterval(m_hideVisibilityDelayMs);
+    connect(&m_hideVisibilityTimer, &QTimer::timeout, this, [this] {
+        if (m_autoVisibility && !hasEligibleSession()) {
+            setAvailable(false);
+        }
+    });
     m_stoppedHideTimer.setSingleShot(true);
     m_stoppedHideTimer.setInterval(m_stoppedHideDelayMs);
     connect(&m_stoppedHideTimer, &QTimer::timeout, this, [this] {
@@ -112,6 +126,11 @@ MediaPlayerController::MediaPlayerController(QObject *parent, SystemVolumeBacken
 
 MediaPlayerController::~MediaPlayerController()
 {
+    m_showVisibilityTimer.stop();
+    m_hideVisibilityTimer.stop();
+    m_stoppedHideTimer.stop();
+    m_progressTimer.stop();
+    m_volumeVerificationTimer.stop();
     m_bus.disconnect(QString::fromLatin1(kBusService), QString::fromLatin1(kBusPath),
                      QStringLiteral("org.freedesktop.DBus"), QStringLiteral("NameOwnerChanged"),
                      this, SLOT(onNameOwnerChanged(QString,QString,QString)));
@@ -698,7 +717,6 @@ void MediaPlayerController::selectService(const QString &service, bool manual)
     Q_EMIT selectionModeChanged();
     Q_EMIT currentSessionChanged();
     notifyVolumeStateChanged();
-    Q_EMIT availabilityChanged();
     updateProgressTimer();
     updateVisibility();
     logDiagnosticSources(QStringLiteral("selection-changed"));
@@ -757,21 +775,83 @@ void MediaPlayerController::setVisibilityPolicy(bool autoVisibility, bool showPa
     m_autoVisibility = autoVisibility;
     m_showPaused = showPaused;
     m_stoppedHideDelayMs = hideDelayMs;
+    m_hideVisibilityDelayMs = hideDelayMs;
     m_stoppedHideTimer.setInterval(hideDelayMs);
+    m_hideVisibilityTimer.setInterval(hideDelayMs);
+    if (!m_autoVisibility) {
+        m_showVisibilityTimer.stop();
+        m_hideVisibilityTimer.stop();
+        setAvailable(true);
+    } else {
+        updateVisibility();
+    }
     Q_EMIT visibilityPolicyChanged();
     updateAutomaticSelection();
 }
 
+bool MediaPlayerController::hasEligibleSession() const
+{
+    for (const Session &session : m_sessions) {
+        if (session.playbackStatus == QLatin1String("Playing")) {
+            return true;
+        }
+        if (m_showPaused && session.playbackStatus == QLatin1String("Paused")) {
+            return true;
+        }
+    }
+    return false;
+}
+
+void MediaPlayerController::setAvailable(bool available)
+{
+    if (m_available == available) {
+        return;
+    }
+    m_available = available;
+#ifdef KDOCKW_DIAGNOSTIC_BUILD
+    qCInfo(lcMediaPlayer).noquote() << "MPRIS visibility" << (available ? "shown" : "hidden")
+                                    << "eligible=" << hasEligibleSession()
+                                    << "sessions=" << m_sessions.size();
+#endif
+    Q_EMIT availabilityChanged();
+}
+
 void MediaPlayerController::updateVisibility()
 {
-    const Session *session = selected();
-    const bool visible = !m_autoVisibility || (session &&
-        (session->playbackStatus == QLatin1String("Playing")
-         || (m_showPaused && session->playbackStatus == QLatin1String("Paused"))
-         || m_stoppedHideTimer.isActive()));
-    if (m_available == visible) return;
-    m_available = visible;
-    Q_EMIT availabilityChanged();
+    if (!m_autoVisibility) {
+        m_showVisibilityTimer.stop();
+        m_hideVisibilityTimer.stop();
+        setAvailable(true);
+        return;
+    }
+
+    const bool eligible = hasEligibleSession();
+    if (eligible) {
+        m_hideVisibilityTimer.stop();
+        if (m_available) {
+            m_showVisibilityTimer.stop();
+        } else if (!m_showVisibilityTimer.isActive()) {
+            m_showVisibilityTimer.start(m_showVisibilityDelayMs);
+        }
+        return;
+    }
+
+    m_showVisibilityTimer.stop();
+    if (m_available) {
+        if (!m_hideVisibilityTimer.isActive()) {
+            m_hideVisibilityTimer.start(m_hideVisibilityDelayMs);
+        }
+    } else {
+        m_hideVisibilityTimer.stop();
+    }
+}
+
+void MediaPlayerController::setVisibilityDebounceForTesting(int showDelayMs, int hideDelayMs)
+{
+    m_showVisibilityDelayMs = std::clamp(showDelayMs, 0, 30'000);
+    m_hideVisibilityDelayMs = std::clamp(hideDelayMs, 0, 30'000);
+    m_showVisibilityTimer.setInterval(m_showVisibilityDelayMs);
+    m_hideVisibilityTimer.setInterval(m_hideVisibilityDelayMs);
 }
 
 bool MediaPlayerController::sendPlayerMethod(const QString &method, const QVariantList &arguments)

@@ -255,6 +255,16 @@ existing widget codec and keeps the stable entry identity/order. The one-time
 seed marker prevents re-adding a widget removed by the user. Existing duplicate
 entries are not deleted or normalized automatically.
 
+Automatic visibility is debounced independently of MPRIS data handling. A
+suitable session must play continuously for 2000 ms before the widget is added
+to the dock. When no suitable session remains, the widget is retained for the
+existing stopped-session delay (default 3 seconds) and is removed only after
+that interval. Short notification sounds therefore cancel before the show
+delay; a brief stop or track transition cancels a pending hide. Playback
+commands, metadata, artwork, volume and an already visible widget are not
+delayed. Manual "automatic visibility off" keeps the widget visible and
+bypasses both timers. The accepted AP-01–AP-05 appearance code is unaffected.
+
 ## Verification boundary
 
 The locally verified QtDBus APIs and MPRIS units are documented in

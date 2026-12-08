@@ -125,6 +125,9 @@ public:
     Q_INVOKABLE bool setLoopStatus(const QString &value);
     Q_INVOKABLE bool raisePlayer();
     void setVisibilityPolicy(bool autoVisibility, bool showPaused, int stoppedHideDelayMs);
+    /// Test hook for fast, deterministic debounce coverage. Production uses
+    /// the fixed 2000 ms show / 3000 ms hide policy.
+    void setVisibilityDebounceForTesting(int showDelayMs, int hideDelayMs);
 
 Q_SIGNALS:
     void countChanged();
@@ -214,6 +217,8 @@ private:
     qint64 estimatedPosition(const Session &session) const;
     void updateProgressTimer();
     void updateVisibility();
+    [[nodiscard]] bool hasEligibleSession() const;
+    void setAvailable(bool available);
     void notifySessionChanged(const QString &service, const QList<int> &roles = {});
     void logDiagnosticSources(const QString &event) const;
 
@@ -225,9 +230,13 @@ private:
     bool m_available = false;
     bool m_autoVisibility = true;
     bool m_showPaused = true;
-    int m_stoppedHideDelayMs = 5000;
+    int m_stoppedHideDelayMs = 3000;
+    int m_showVisibilityDelayMs = 2000;
+    int m_hideVisibilityDelayMs = 3000;
     QElapsedTimer m_clock;
     QTimer m_progressTimer;
+    QTimer m_showVisibilityTimer;
+    QTimer m_hideVisibilityTimer;
     QTimer m_stoppedHideTimer;
     QTimer m_volumeVerificationTimer;
     QSet<QObject *> m_progressClients;

@@ -768,7 +768,7 @@
     </entry>
     <entry name="MediaPlayerStoppedHideDelay" type="Int">
       <label>Delay before hiding a stopped media player, in seconds</label>
-      <default>5</default>
+      <default>3</default>
       <min>0</min>
       <max>30</max>
     </entry>

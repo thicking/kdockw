@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // SPDX-FileCopyrightText: 2026 Krema Contributors
 
+#include "models/dockentriesmodel.h"
+#include "models/dockpresentationmodel.h"
 #include "models/mediaplayercontroller.h"
 #include "models/systemvolumebackend.h"
 
@@ -13,6 +15,7 @@
 #include <QElapsedTimer>
 #include <QSignalSpy>
 #include <QCoreApplication>
+#include <QStandardItemModel>
 #include <QTimer>
 #include <QTest>
 
@@ -125,6 +128,16 @@ public:
             return true;
         }
         return false;
+    }
+
+    void setPlaybackStatus(const QDBusConnection &connection, const QString &status)
+    {
+        playbackStatus = status;
+        QDBusMessage signal = QDBusMessage::createSignal(QString::fromLatin1(kPath),
+            QString::fromLatin1(kProperties), QStringLiteral("PropertiesChanged"));
+        signal << QString::fromLatin1(kPlayer)
+               << QVariantMap{{QStringLiteral("PlaybackStatus"), status}} << QStringList{};
+        connection.send(signal);
     }
 
     void changeTitle(const QDBusConnection &connection, const QString &newTitle)
@@ -624,4 +637,214 @@ TEST_CASE("Missing pactl leaves system volume unavailable without blocking", "[m
     backend.startMonitoring();
     QCoreApplication::processEvents(QEventLoop::AllEvents, 50);
     CHECK_FALSE(backend.available());
+}
+
+
+namespace
+{
+QString visibilityService(const char *suffix)
+{
+    return QStringLiteral("org.mpris.MediaPlayer2.kdockw_%1_%2")
+        .arg(QString::fromLatin1(suffix)).arg(QCoreApplication::applicationPid());
+}
+
+struct MediaVisibilityHarness {
+    kdockw::DockEntriesModel entries;
+    QStandardItemModel tasks;
+    kdockw::DockPresentationModel presentation{&tasks, &entries};
+    kdockw::MediaPlayerController controller;
+    QSignalSpy availability{&controller, &kdockw::MediaPlayerController::availabilityChanged};
+
+    MediaVisibilityHarness()
+    {
+        entries.appendMediaPlayer();
+        presentation.setMediaPlayerAvailable(controller.available());
+        QObject::connect(&controller, &kdockw::MediaPlayerController::availabilityChanged,
+                         &presentation, [this] {
+                             presentation.setMediaPlayerAvailable(controller.available());
+                         });
+        controller.setVisibilityPolicy(true, true, 3000);
+        controller.setVisibilityDebounceForTesting(1000, 500);
+    }
+};
+
+bool waitForService(kdockw::MediaPlayerController &controller, const QString &service)
+{
+    return waitUntil([&] {
+        for (int row = 0; row < controller.rowCount(); ++row) {
+            if (controller.serviceAt(row) == service) return true;
+        }
+        return false;
+    }, 3000);
+}
+} // namespace
+
+TEST_CASE("MPRIS short notification sounds do not expose the media widget", "[media-player][mpris-integration][visibility]")
+{
+    QDBusConnection bus = QDBusConnection::sessionBus();
+    if (!bus.isConnected()) SKIP("A D-Bus session bus is required for the MPRIS fixture test");
+
+    const QString service = visibilityService("short");
+    MprisFixture fixture;
+    MprisRegistration registration(bus, service);
+    REQUIRE(bus.registerService(service));
+    REQUIRE(bus.registerVirtualObject(QString::fromLatin1(kPath), &fixture, QDBusConnection::SingleNode));
+
+    MediaVisibilityHarness harness;
+    REQUIRE(waitForService(harness.controller, service));
+    QTest::qWait(40);
+    fixture.setPlaybackStatus(bus, QStringLiteral("Stopped"));
+    QTest::qWait(300);
+
+    CHECK_FALSE(harness.controller.available());
+    CHECK(harness.availability.count() == 0);
+    QTRY_COMPARE_WITH_TIMEOUT(harness.presentation.rowCount(), 0, 1000);
+}
+
+TEST_CASE("MPRIS continuous playback shows the media widget once and hides it after a delay", "[media-player][mpris-integration][visibility]")
+{
+    QDBusConnection bus = QDBusConnection::sessionBus();
+    if (!bus.isConnected()) SKIP("A D-Bus session bus is required for the MPRIS fixture test");
+
+    const QString service = visibilityService("continuous");
+    MprisFixture fixture;
+    MprisRegistration registration(bus, service);
+    REQUIRE(bus.registerService(service));
+    REQUIRE(bus.registerVirtualObject(QString::fromLatin1(kPath), &fixture, QDBusConnection::SingleNode));
+
+    MediaVisibilityHarness harness;
+    REQUIRE(waitForService(harness.controller, service));
+    QTRY_VERIFY_WITH_TIMEOUT(harness.controller.available(), 2000);
+    CHECK(harness.availability.count() == 1);
+    QTRY_COMPARE_WITH_TIMEOUT(harness.presentation.rowCount(), 1, 1000);
+
+    fixture.setPlaybackStatus(bus, QStringLiteral("Stopped"));
+    QTest::qWait(80);
+    CHECK(harness.controller.available());
+    QTRY_VERIFY_WITH_TIMEOUT(!harness.controller.available(), 2000);
+    CHECK(harness.availability.count() == 2);
+    QTRY_COMPARE_WITH_TIMEOUT(harness.presentation.rowCount(), 0, 1000);
+}
+
+TEST_CASE("MPRIS pause, track changes and player switching keep the widget stable", "[media-player][mpris-integration][visibility]")
+{
+    QDBusConnection bus = QDBusConnection::sessionBus();
+    if (!bus.isConnected()) SKIP("A D-Bus session bus is required for the MPRIS fixture test");
+
+    const QString service = visibilityService("stable");
+    MprisFixture fixture;
+    MprisRegistration registration(bus, service);
+    REQUIRE(bus.registerService(service));
+    REQUIRE(bus.registerVirtualObject(QString::fromLatin1(kPath), &fixture, QDBusConnection::SingleNode));
+
+    MediaVisibilityHarness harness;
+    REQUIRE(waitForService(harness.controller, service));
+    QTRY_VERIFY_WITH_TIMEOUT(harness.controller.available(), 2000);
+    const int initialChanges = harness.availability.count();
+
+    fixture.setPlaybackStatus(bus, QStringLiteral("Paused"));
+    QTest::qWait(220);
+    CHECK(harness.controller.available());
+    fixture.setPlaybackStatus(bus, QStringLiteral("Playing"));
+    fixture.changeTitle(bus, QStringLiteral("Next track"));
+    QTest::qWait(120);
+    CHECK(harness.controller.available());
+    REQUIRE(waitUntil([&] { return harness.controller.title() == QStringLiteral("Next track"); }, 3000));
+    CHECK(harness.availability.count() == initialChanges);
+    QTRY_COMPARE_WITH_TIMEOUT(harness.presentation.rowCount(), 1, 1000);
+}
+
+TEST_CASE("MPRIS brief stopped transitions cancel a pending hide", "[media-player][mpris-integration][visibility]")
+{
+    QDBusConnection bus = QDBusConnection::sessionBus();
+    if (!bus.isConnected()) SKIP("A D-Bus session bus is required for the MPRIS fixture test");
+
+    const QString service = visibilityService("resume");
+    MprisFixture fixture;
+    MprisRegistration registration(bus, service);
+    REQUIRE(bus.registerService(service));
+    REQUIRE(bus.registerVirtualObject(QString::fromLatin1(kPath), &fixture, QDBusConnection::SingleNode));
+
+    MediaVisibilityHarness harness;
+    REQUIRE(waitForService(harness.controller, service));
+    QTRY_VERIFY_WITH_TIMEOUT(harness.controller.available(), 2000);
+    const int initialChanges = harness.availability.count();
+
+    fixture.setPlaybackStatus(bus, QStringLiteral("Stopped"));
+    QTest::qWait(60);
+    fixture.setPlaybackStatus(bus, QStringLiteral("Playing"));
+    QTest::qWait(260);
+    CHECK(harness.controller.available());
+    CHECK(harness.availability.count() == initialChanges);
+}
+
+TEST_CASE("MPRIS manual pin bypasses automatic visibility debounce", "[media-player][mpris-integration][visibility]")
+{
+    MediaVisibilityHarness harness;
+    harness.controller.setVisibilityPolicy(false, true, 3000);
+    CHECK(harness.controller.available());
+    QTRY_COMPARE_WITH_TIMEOUT(harness.presentation.rowCount(), 1, 1000);
+    const int changes = harness.availability.count();
+
+    harness.controller.setVisibilityPolicy(true, true, 3000);
+    harness.controller.setVisibilityDebounceForTesting(1000, 500);
+    CHECK(harness.controller.available());
+    QTRY_VERIFY_WITH_TIMEOUT(!harness.controller.available(), 2000);
+    CHECK(harness.availability.count() > changes);
+}
+
+TEST_CASE("MPRIS short notification durations stay below the default show delay", "[media-player][mpris-integration][visibility]")
+{
+    QDBusConnection bus = QDBusConnection::sessionBus();
+    if (!bus.isConnected()) SKIP("A D-Bus session bus is required for the MPRIS fixture test");
+
+    const QString service = visibilityService("durations");
+    MprisFixture fixture;
+    MprisRegistration registration(bus, service);
+    REQUIRE(bus.registerService(service));
+    REQUIRE(bus.registerVirtualObject(QString::fromLatin1(kPath), &fixture, QDBusConnection::SingleNode));
+
+    MediaVisibilityHarness harness;
+    harness.controller.setVisibilityDebounceForTesting(2000, 3000);
+    REQUIRE(waitForService(harness.controller, service));
+    for (const int duration : {100, 500, 1000}) {
+        fixture.setPlaybackStatus(bus, QStringLiteral("Playing"));
+        QTest::qWait(duration);
+        fixture.setPlaybackStatus(bus, QStringLiteral("Stopped"));
+        QTest::qWait(120);
+        CHECK_FALSE(harness.controller.available());
+    }
+    fixture.setPlaybackStatus(bus, QStringLiteral("Playing"));
+    QTRY_VERIFY_WITH_TIMEOUT(harness.controller.available(), 3000);
+}
+
+TEST_CASE("MPRIS fast player registration changes do not flicker the media widget", "[media-player][mpris-integration][visibility]")
+{
+    QDBusConnection bus = QDBusConnection::sessionBus();
+    if (!bus.isConnected()) SKIP("A D-Bus session bus is required for the MPRIS fixture test");
+
+    const QString service = visibilityService("reregister");
+    MediaVisibilityHarness harness;
+    {
+        MprisFixture fixture;
+        MprisRegistration registration(bus, service);
+        REQUIRE(bus.registerService(service));
+        REQUIRE(bus.registerVirtualObject(QString::fromLatin1(kPath), &fixture, QDBusConnection::SingleNode));
+        REQUIRE(waitForService(harness.controller, service));
+        QTRY_VERIFY_WITH_TIMEOUT(harness.controller.available(), 1000);
+    }
+    QTest::qWait(80);
+    CHECK(harness.controller.available());
+
+    {
+        MprisFixture fixture;
+        MprisRegistration registration(bus, service);
+        REQUIRE(bus.registerService(service));
+        REQUIRE(bus.registerVirtualObject(QString::fromLatin1(kPath), &fixture, QDBusConnection::SingleNode));
+        REQUIRE(waitForService(harness.controller, service));
+        QTest::qWait(100);
+        CHECK(harness.controller.available());
+    }
+    QTRY_VERIFY_WITH_TIMEOUT(!harness.controller.available(), 2000);
+    CHECK(harness.availability.count() == 2);
 }
