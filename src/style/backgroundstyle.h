@@ -74,7 +74,8 @@ QColor computeBackgroundColor(BackgroundStyleType type,
                               qreal opacity,
                               bool useAccentColor = false,
                               bool useSystemColor = false,
-                              bool acrylicUseCustomColor = false);
+                              bool acrylicUseCustomColor = false,
+                              const QColor &panelInheritColor = {});
 
 /// Color of the active Plasma desktop theme's panel background artwork.
 ///
@@ -89,7 +90,7 @@ QColor plasmaPanelBackgroundColor();
 /// This is the single settings-to-renderer mapping used by the dock and its
 /// settings preview. It selects TintColor for Tinted and AcrylicTintColor for
 /// Acrylic, and applies the configured opacity.
-QColor resolvedBackgroundColor(const KDockWSettings &settings);
+QColor resolvedBackgroundColor(const KDockWSettings &settings, const QColor &panelInheritColor = {});
 
 /// Whether the given style uses blur behind.
 bool styleUsesBlur(BackgroundStyleType type);

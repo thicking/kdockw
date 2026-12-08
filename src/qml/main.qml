@@ -2060,7 +2060,7 @@ Item {
     // mask happens to keep the same shape.
     Connections {
         target: typeof DockTheme !== "undefined" ? DockTheme : null
-        function onThemeNameChanged() { DockView.applyBackgroundStyle() }
+        function onThemeNameChanged() { DockView.refreshPanelInheritColor() }
     }
 
     Connections {
@@ -2353,6 +2353,7 @@ Item {
     // Shadow renders within available surface space; overflow clips naturally at screen edges.
     ShaderEffect {
         id: dockShadow
+        objectName: "dockShadow"
         visible: DockSettings.shadowEnabled
         z: dockPanel.z - 1
         Accessible.ignored: true
@@ -2504,6 +2505,7 @@ Item {
         // already smoothed by dockPanel.zoomAmount.
         Rectangle {
             id: dockBackground
+            objectName: "dockBackground"
             z: -1
             readonly property real leadingGrowth: dockPanel.zoomLayout.leadingGrowth ?? 0
             readonly property real trailingGrowth: dockPanel.zoomLayout.trailingGrowth ?? 0

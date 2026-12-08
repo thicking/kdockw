@@ -244,6 +244,8 @@ public:
     /// Apply or clear compositor blur/contrast for a KDockW-owned popup window.
     /// The effect follows the shared popup appearance settings.
     Q_INVOKABLE void setPopupGlass(QWindow *window, bool blur, bool contrast);
+    /// Re-resolve the Plasma theme color after a desktop theme change.
+    Q_INVOKABLE void refreshPanelInheritColor();
 
 public Q_SLOTS:
     void applyBackgroundStyle();
@@ -305,6 +307,18 @@ private:
     KDockWSettings *m_settings = nullptr;
     BackgroundEffectPlan m_backgroundEffectPlan;
     QRegion m_panelInheritMask;
+    QColor m_panelInheritColor;
+    QColor m_backgroundColor;
+    QColor m_popupBackgroundColor;
+    int m_lastBackgroundStyleType = -1;
+    bool m_lastPopupBlurEnabled = false;
+    bool m_lastPopupContrastEnabled = false;
+    mutable quint64 m_backgroundColorReads = 0;
+    mutable quint64 m_popupColorReads = 0;
+    quint64 m_backgroundApplies = 0;
+    quint64 m_backgroundEffectUpdates = 0;
+    quint64 m_blurRegionUpdates = 0;
+    quint64 m_contrastRegionUpdates = 0;
     ScreenSettings *m_screenSettings = nullptr;
     QPointer<DockPresentationModel> m_presentationModel;
     qreal m_effectiveIconSize = 0.0;

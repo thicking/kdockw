@@ -1568,6 +1568,29 @@ Item {
             compare(overlay.tintOpacity, tint.a)
         }
 
+        function test_onlyOneDockBackgroundLayerIsVisiblePerStyle() {
+            addTasks(["A"])
+            makeDock(1)
+            settleDeferredCallbacks()
+            const background = findChild(root, "dockBackground")
+            const panel = findChild(root, "panelInheritBackground")
+            const acrylic = findChild(root, "acrylicOverlay")
+            verify(background && panel && acrylic, "dock background layers are missing")
+            compare(background.radius, DockSettings.cornerRadius)
+
+            for (const style of [0, 1, 2, 3]) {
+                DockView.backgroundStyleType = style
+                DockView.backgroundColor = style === 1
+                    ? "transparent" : Qt.rgba(0.2, 0.3, 0.4, 0.8)
+                tryVerify(() => panel.visible === (style === 0))
+                tryVerify(() => acrylic.visible === (style === 3))
+                if (style === 2)
+                    compare(background.color.a, 0.8)
+                else
+                    compare(background.color.a, 0)
+            }
+        }
+
         function test_spacingChangeRelayoutsLive() {
             addTasks(["A", "B"])
             let its = items(makeDock(2))

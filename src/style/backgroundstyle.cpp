@@ -134,7 +134,8 @@ QColor computeBackgroundColor(BackgroundStyleType type,
                               qreal opacity,
                               bool useAccentColor,
                               bool useSystemColor,
-                              bool acrylicUseCustomColor)
+                              bool acrylicUseCustomColor,
+                              const QColor &panelInheritColor)
 {
     if (type == BackgroundStyleType::Transparent) {
         return Qt::transparent;
@@ -156,7 +157,7 @@ QColor computeBackgroundColor(BackgroundStyleType type,
         // The dock paints the Plasma panel artwork. Resolve the same theme
         // color source KSvg uses for that artwork instead of the application
         // Header palette, which can come from an unrelated color scheme.
-        color = plasmaPanelBackgroundColor();
+        color = panelInheritColor.isValid() ? panelInheritColor : plasmaPanelBackgroundColor();
         break;
     }
 
@@ -192,7 +193,7 @@ QColor computeBackgroundColor(BackgroundStyleType type,
     return color;
 }
 
-QColor resolvedBackgroundColor(const KDockWSettings &settings)
+QColor resolvedBackgroundColor(const KDockWSettings &settings, const QColor &panelInheritColor)
 {
     return computeBackgroundColor(static_cast<BackgroundStyleType>(settings.backgroundStyle()),
                                   settings.tintColor(),
@@ -200,7 +201,8 @@ QColor resolvedBackgroundColor(const KDockWSettings &settings)
                                   settings.backgroundOpacity(),
                                   settings.useAccentColor(),
                                   settings.useSystemColor(),
-                                  settings.acrylicUseCustomColor());
+                                  settings.acrylicUseCustomColor(),
+                                  panelInheritColor);
 }
 
 bool styleUsesBlur(BackgroundStyleType type)

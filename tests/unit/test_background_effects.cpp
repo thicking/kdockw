@@ -174,8 +174,20 @@ TEST_CASE("DockView exposes the resolved Acrylic custom color", "[background][ef
     CHECK(std::abs(resolved.alphaF() - 0.6) < 0.01);
 
     QSignalSpy colorChanged(&view, &kdockw::DockView::backgroundColorChanged);
+    QSignalSpy popupAppearanceChanged(&view, &kdockw::DockView::popupAppearanceChanged);
+    QSignalSpy styleChanged(&view, &kdockw::DockView::backgroundStyleTypeChanged);
+
     settings.setAcrylicTintColor(QStringLiteral("#fedcba"));
     view.applyBackgroundStyle();
     CHECK(colorChanged.count() == 1);
+    CHECK(popupAppearanceChanged.count() == 1);
+    CHECK(styleChanged.count() == 1);
     CHECK(view.backgroundColor().rgb() == QColor(QStringLiteral("#fedcba")).rgb());
+
+    // Geometry-only re-applies during magnification must not invalidate QML
+    // color bindings or repeat the settings-to-color resolution.
+    view.applyBackgroundStyle();
+    CHECK(colorChanged.count() == 1);
+    CHECK(popupAppearanceChanged.count() == 1);
+    CHECK(styleChanged.count() == 1);
 }

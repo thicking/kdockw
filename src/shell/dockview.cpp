@@ -440,6 +440,12 @@ void DockView::initialize(TaskManager::TasksModel *tasksModel,
                 << "frames=" << m_frameSamples
                 << "framesOver25ms=" << m_frameOver25Ms
                 << "maxFrameIntervalMs=" << m_frameMaxIntervalMs
+                << "backgroundApplies=" << m_backgroundApplies
+                << "backgroundEffectUpdates=" << m_backgroundEffectUpdates
+                << "blurRegionUpdates=" << m_blurRegionUpdates
+                << "contrastRegionUpdates=" << m_contrastRegionUpdates
+                << "backgroundColorReads=" << m_backgroundColorReads
+                << "popupColorReads=" << m_popupColorReads
                 << "visible=" << isVisible();
             m_eventLoopSamples = 0;
             m_eventLoopOver66Ms = 0;
@@ -449,6 +455,12 @@ void DockView::initialize(TaskManager::TasksModel *tasksModel,
             m_frameSamples = 0;
             m_frameOver25Ms = 0;
             m_frameMaxIntervalMs = 0;
+            m_backgroundApplies = 0;
+            m_backgroundEffectUpdates = 0;
+            m_blurRegionUpdates = 0;
+            m_contrastRegionUpdates = 0;
+            m_backgroundColorReads = 0;
+            m_popupColorReads = 0;
         });
         m_performanceReportTimer->start();
 
@@ -493,11 +505,19 @@ void DockView::initialize(TaskManager::TasksModel *tasksModel,
 
 QColor DockView::backgroundColor() const
 {
-    return resolvedBackgroundColor(*m_settings);
+    ++m_backgroundColorReads;
+    if (m_backgroundColor.isValid()) {
+        return m_backgroundColor;
+    }
+    return resolvedBackgroundColor(*m_settings, m_panelInheritColor);
 }
 
 QColor DockView::popupBackgroundColor() const
 {
+    ++m_popupColorReads;
+    if (m_popupBackgroundColor.isValid()) {
+        return m_popupBackgroundColor;
+    }
     const auto type = static_cast<BackgroundStyleType>(m_settings->backgroundStyle());
     if (type == BackgroundStyleType::Transparent) {
         // The dock has no panel surface in this style. Own popups still need a
@@ -1626,19 +1646,62 @@ void DockView::setPanelInheritMask(const QVariant &mask)
     applyBackgroundStyle();
 }
 
+void DockView::refreshPanelInheritColor()
+{
+    m_panelInheritColor = plasmaPanelBackgroundColor();
+    applyBackgroundStyle();
+}
+
 void DockView::applyBackgroundStyle()
 {
-    auto type = static_cast<BackgroundStyleType>(m_settings->backgroundStyle());
-    qreal opacity = m_settings->backgroundOpacity();
+    ++m_backgroundApplies;
+    const auto type = static_cast<BackgroundStyleType>(m_settings->backgroundStyle());
+    const qreal opacity = m_settings->backgroundOpacity();
+
+    if (!m_panelInheritColor.isValid()) {
+        m_panelInheritColor = plasmaPanelBackgroundColor();
+    }
+
+    // Resolve the settings once per apply. QML can read DockView.backgroundColor
+    // many times per frame; the getter must never perform Plasma theme/config
+    // I/O. This also lets us emit color signals only when the color changed.
+    const QColor nextBackgroundColor = resolvedBackgroundColor(*m_settings, m_panelInheritColor);
+    QColor nextPopupColor;
+    if (type == BackgroundStyleType::Transparent) {
+        const KColorScheme scheme(QPalette::Normal, KColorScheme::Window);
+        nextPopupColor = scheme.background(KColorScheme::NormalBackground).color();
+        nextPopupColor.setAlphaF(static_cast<float>(m_settings->popupBackgroundOpacity()));
+    } else {
+        nextPopupColor = nextBackgroundColor;
+    }
+    const bool nextPopupBlur = popupBlurEnabled();
+    const bool nextPopupContrast = popupContrastEnabled();
+    const bool backgroundChanged = nextBackgroundColor != m_backgroundColor;
+    const bool popupAppearanceChangedNow = nextPopupColor != m_popupBackgroundColor
+        || nextPopupBlur != m_lastPopupBlurEnabled
+        || nextPopupContrast != m_lastPopupContrastEnabled;
+    const bool styleChanged = static_cast<int>(type) != m_lastBackgroundStyleType;
+
+    m_backgroundColor = nextBackgroundColor;
+    m_popupBackgroundColor = nextPopupColor;
+    m_lastBackgroundStyleType = static_cast<int>(type);
+    m_lastPopupBlurEnabled = nextPopupBlur;
+    m_lastPopupContrastEnabled = nextPopupContrast;
 
     // When opacity is 0, compositor effects (blur/contrast) must also be disabled.
     // Otherwise KWindowEffects creates a visible frosted layer even with transparent QML color.
     if (styleUsesBlur(type) && qFuzzyIsNull(opacity)) {
         removeBackgroundFromWindow(this);
         m_backgroundEffectPlan = {};
-        Q_EMIT backgroundColorChanged();
-        Q_EMIT popupAppearanceChanged();
-        Q_EMIT backgroundStyleTypeChanged();
+        if (backgroundChanged) {
+            Q_EMIT backgroundColorChanged();
+        }
+        if (popupAppearanceChangedNow || styleChanged) {
+            Q_EMIT popupAppearanceChanged();
+        }
+        if (styleChanged) {
+            Q_EMIT backgroundStyleTypeChanged();
+        }
         return;
     }
 
@@ -1662,6 +1725,13 @@ void DockView::applyBackgroundStyle()
     } else {
         const BackgroundEffectPlan plan = backgroundEffectPlan(type, region);
         applyBackgroundToWindow(this, plan, m_backgroundEffectPlan);
+        ++m_backgroundEffectUpdates;
+        if (plan.blurEnabled) {
+            ++m_blurRegionUpdates;
+        }
+        if (plan.contrastEnabled) {
+            ++m_contrastRegionUpdates;
+        }
         m_backgroundEffectPlan = plan;
     }
     if (m_geometryTraceEnabled) {
@@ -1679,9 +1749,15 @@ void DockView::applyBackgroundStyle()
             << "regionEmpty=" << region.isEmpty();
     }
 
-    Q_EMIT backgroundColorChanged();
-    Q_EMIT popupAppearanceChanged();
-    Q_EMIT backgroundStyleTypeChanged();
+    if (backgroundChanged) {
+        Q_EMIT backgroundColorChanged();
+    }
+    if (popupAppearanceChangedNow || styleChanged) {
+        Q_EMIT popupAppearanceChanged();
+    }
+    if (styleChanged) {
+        Q_EMIT backgroundStyleTypeChanged();
+    }
 }
 
 } // namespace kdockw
