@@ -154,6 +154,8 @@ service and launch the isolated candidate with the current production settings:
 
 ```bash
 cd /home/stout/Documents/vibecoding/kdockw
+KDOCKW_STABLE_VERSION=0.8.0-beta.3 tools/kdockw-v080-dev-stop-and-restore
+systemctl --user stop kdockw-v080-restored.service 2>/dev/null || true
 mapfile -t units < <(systemctl --user list-units --type=service --state=running \
   --no-legend 'app-com.thicking.kdockw@*.service' | awk '{print $1}')
 ((${#units[@]})) && systemctl --user stop "${units[@]}"
@@ -161,12 +163,17 @@ KDOCKW_STABLE_VERSION=0.8.0-beta.3 \
   tools/kdockw-v080-dev-start --profile appearance-polish-review --refresh-config
 ```
 
+The first command is a safe no-op when no diagnostic session exists; it restores
+the installed beta.3 if a previous candidate is still recorded. The next two
+commands stop the installed beta.3 whether it was started by Plasma or by the
+restore script. The diagnostic launcher refuses to start while any KDockW
+process is running; do not use `pkill` to force it.
+
 `--refresh-config` is required when the profile already exists; without it the
 launcher preserves the profile config. The flag is refused with
 `--preflight-only`. The launcher preserves a permission-matching backup of the
 installed `kdockwrc`, keeps the candidate on the separate profile and does not
-overwrite the user's production configuration. It refuses to start if another
-KDockW process is running; do not use `pkill` to force it.
+overwrite the user's production configuration.
 
 Return to the installed beta.3 with:
 

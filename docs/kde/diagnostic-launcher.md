@@ -87,6 +87,11 @@ metadata. Missing upstream is recorded as empty and is a normal local-branch
 state; detached HEAD is recorded as `DETACHED`. The launcher never creates an
 upstream or runs `push`.
 
+The launcher refuses to start while any KDockW process is running. Stop the
+installed stable first. A stable restored by the diagnostic restore script may
+run under the transient `kdockw-v080-restored.service` in addition to Plasma's
+`app-com.thicking.kdockw@*.service`; stop both before a candidate launch.
+
 `KDOCKW_GEOMETRY_TRACE`, `KDOCKW_PREVIEW_CAPTURE_MODE`, task/media
 diagnostics, mock endpoints, scheduler intervals and trace destinations are
 bootstrap switches. KDockW reads and caches them during startup and removes
