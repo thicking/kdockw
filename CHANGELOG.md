@@ -16,6 +16,8 @@ carried forward from the Krema-based development period.
 
 - Fixed Panel Inherit popups using a light application header color instead of the actual Plasma panel theme background, so popups now match the dock.
 - Fixed the custom Acrylic color being ignored by the dock and its popups, which could keep using the separate Tinted color instead.
+- Fixed magnification at the first and last dock icons and the first pointer entry becoming slow because the dock background color repeatedly re-read the Plasma theme configuration. The resolved color is now cached and background signals are emitted only when the color actually changes.
+- Fixed transient overlapping dock-background contours and weak corner rounding during background updates by removing redundant per-frame visual updates.
 - Fixed the Tinted and Acrylic color picker showing a blank gradient when it was reopened.
 - Fixed popup backgrounds and foregrounds using inconsistent color sources across the Application Launcher, Folder Stack, Downloads Stack, Overflow Stack, Media Player, Window Preview and dock tooltips.
 

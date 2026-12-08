@@ -8,15 +8,12 @@ was performed.
 
 ## Status
 
-- AP-02 Transparent popup glass: **accepted**.
-- AP-04 ColorDialog reopen: **accepted**.
-- AP-05 Unified popup appearance: **accepted** with the remaining AP-01/AP-03
-  exceptions.
-- AP-01 Panel Inherit popup color: **failed round 1, fixed for round 2; review**.
-- AP-03 Acrylic custom color: **failed round 1, fixed for round 2; review**.
+Owner acceptance is complete: **AP-01–AP-05 are Done (5/5)**. The round-1
+failures and round-2 evidence below are retained as history. The accepted
+appearance code is not being redesigned.
 
-AP-02, AP-04 and AP-05 are not being redesigned. The round-2 changes are
-limited to the two failed color paths and their regression coverage.
+The separate post-acceptance rendering/performance regressions are recorded in
+`docs/qa/v080-beta4-perf-background-2026-12-08.md`.
 
 ## Baseline
 

@@ -676,12 +676,14 @@ Recommended order: integration of the accepted beta infrastructure, Always Visib
 
 ### v0.8.0-beta.4 — Panel & Popup Appearance Polish (in progress)
 
-- [ ] **AP-01 Panel Inherit popup color:** popups must use the actual Plasma panel theme background, matching the dock; the first acceptance round used the application Header color and failed.
+- [x] **AP-01 Panel Inherit popup color:** popups use the actual Plasma panel theme background, matching the dock. Owner accepted.
 - [x] **AP-02 Transparent popup glass:** keep the dock transparent, add neutral popup glass with independent opacity and real compositor blur enablement; KWin does not expose per-window blur radius. Owner accepted.
-- [ ] **AP-03 Acrylic custom color:** allow the system accent, the system header color, or a custom color, shared by the dock and popups; the first acceptance round did not apply the custom color.
+- [x] **AP-03 Acrylic custom color:** system accent, system header or a custom color, shared by the dock and popups. Owner accepted.
 - [x] **AP-04 ColorDialog reopen:** make repeated color picker opens paint the saturation gradient reliably and preserve OK/Cancel semantics. Owner accepted.
 - [x] **AP-05 Unified popup appearance:** apply one resolved color source to the Application Launcher, Folder, Downloads, Overflow, Media Player and Window Preview, with native KDE menus/tooltips documented as the intentional exception. Owner accepted with the AP-01/AP-03 exceptions.
 
+
+Post-acceptance regressions under investigation: PERF-01 first/last-icon magnification, PERF-02 first pointer-entry lag, AP-06 apparent overlapping dock backgrounds/corners. These are review items; beta.3 is the reference behavior.
 
 Follow Active external drag (`9a617a384d89dd4b`) is cancelled and is not part of
 v0.8.0: the owner declined further development of automatic dock movement that
