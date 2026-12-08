@@ -201,9 +201,9 @@ appearance remains owner-visual.
 ## Verification
 
 - Production Release CTest: **335/335 PASS**
-  - Log: `.agent-work/sessions/v080-beta4-appearance/ctest-prod-round2.log`
+  - Log: `.agent-work/sessions/v080-beta4-appearance/ctest-prod-round2-final.log`
 - Diagnostic Release CTest: **342 tests, 0 failed, 1 opt-in skip**
-  - Log: `.agent-work/sessions/v080-beta4-appearance/ctest-diag-round2.log`
+  - Log: `.agent-work/sessions/v080-beta4-appearance/ctest-diag-round2-final.log`
 - Host QML suite: **48/48 PASS** in the diagnostic configuration.
 - Background unit tests: **5 cases / 38 assertions PASS** plus the new
   `[dockview]` and `[background-appearance]` cases.
@@ -294,7 +294,11 @@ KDOCKW_STABLE_VERSION=0.8.0-beta.3 tools/kdockw-v080-dev-stop-and-restore
   `a6040382f39ac5eab64d3dcae2003fbff17f9d87c46c44ff488c0b39d96b20af`
 - Profile: `diagnostics/v080-dev/profiles/appearance-polish-review`
 - The candidate was **not launched by the agent**. The installed beta.3 was
-  not modified; the profile was refreshed by its documented helper.
+  not modified; the profile was refreshed by its documented helper. An
+  owner-launched round-1 candidate session was still active at handoff and was
+  stopped with the standard restore script; installed `0.8.0-beta.3` is
+  running again under `kdockw-v080-restored.service`.
+- Preflight after the round-2 build: PASS, stable beta.3 remained running.
 
 ## Known limitations
 
