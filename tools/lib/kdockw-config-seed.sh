@@ -51,7 +51,7 @@ kdockw_refresh_config_from_production() {
     local archive_dir="$3"
     local temporary="" archive="" source_before source_after
 
-    [[ -f "$source" && ! -L "$source" ]] || return 1
+    [[ -s "$source" && ! -L "$source" ]] || return 1
     [[ "$(stat -c '%u' -- "$source" 2>/dev/null || true)" == "$(id -u)" ]] || return 1
     [[ ! -e "$target" || ( -f "$target" && ! -L "$target" ) ]] || return 1
     [[ "$(realpath -m -- "$source")" != "$(realpath -m -- "$target")" ]] || return 1

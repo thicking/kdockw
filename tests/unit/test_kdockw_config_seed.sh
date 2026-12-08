@@ -89,6 +89,12 @@ if kdockw_refresh_config_from_production "${refresh_root}/directory-target" \
     printf 'Directory profile config was accepted.\n' >&2
     exit 1
 fi
+: > "${refresh_root}/empty-production"
+if kdockw_refresh_config_from_production "$refresh_target" \
+        "${refresh_root}/empty-production" "$refresh_archive_dir"; then
+    printf 'Empty production config was accepted.\n' >&2
+    exit 1
+fi
 printf 'Explicit profile refresh copies production settings, archives the old profile, and refuses unsafe paths.\n'
 
 source_xdg="${temporary_dir}/source-xdg"
