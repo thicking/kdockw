@@ -5,7 +5,12 @@ script_dir="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd -P)"
 repo_root="$(cd -- "${script_dir}/.." && pwd -P)"
 
 export KDOCKW_CANDIDATE_VERSION=0.8.0
-export KDOCKW_STABLE_VERSION="${KDOCKW_STABLE_VERSION:-0.7.2}"
+source "${script_dir}/lib/kdockw-stable-version.sh"
+if [[ -z "${KDOCKW_STABLE_VERSION:-}" ]]; then
+    KDOCKW_STABLE_VERSION="$(kdockw_detect_installed_version)" \
+        || { printf 'Cannot determine the installed KDockW version; set KDOCKW_STABLE_VERSION explicitly.\n' >&2; exit 1; }
+fi
+export KDOCKW_STABLE_VERSION
 export KDOCKW_DIAGNOSTIC_BUILD_DIR="${repo_root}/build/v080-diagnostic-release"
 export KDOCKW_DIAGNOSTIC_ROOT="${repo_root}/diagnostics/v080-dev"
 export KDOCKW_CANDIDATE_DESKTOP_ID=kdockw-v080-diagnostic-release.desktop

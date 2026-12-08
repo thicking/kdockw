@@ -9,6 +9,7 @@ set -euo pipefail
 
 repo_root="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/../.." && pwd -P)"
 source "${repo_root}/tools/lib/kdockw-diagnostic-session.sh"
+source "${repo_root}/tools/lib/kdockw-stable-version.sh"
 
 test_root="$(mktemp -d "${TMPDIR:-/tmp}/kdockw-launcher-test.XXXXXX")"
 trap 'rm -rf -- "$test_root"' EXIT
@@ -20,6 +21,25 @@ kdockw_session_init "$repo_root" || { echo "cannot initialize session helpers" >
 
 fail() { echo "FAIL: $*" >&2; exit 1; }
 assert_eq() { [[ "$1" == "$2" ]] || fail "expected '$2', got '$1' ($3)"; }
+
+# The installed-version probe follows the actual installed binary instead of
+# the stale v0.7.2 launcher default. The real launcher still verifies the
+# binary path, exact version and restore ownership after this probe.
+fake_bin="${test_root}/fake-bin"
+mkdir -p "$fake_bin"
+cat >"$fake_bin/kdockw" <<'SH'
+#!/bin/sh
+printf 'kdockw 0.8.0-beta.3\n'
+SH
+chmod 0755 "$fake_bin/kdockw"
+assert_eq "$(PATH="$fake_bin:$PATH" kdockw_detect_installed_version)" "0.8.0-beta.3" "detected installed version"
+cat >"$fake_bin/kdockw" <<'SH'
+#!/bin/sh
+printf 'unexpected output\n'
+SH
+if PATH="$fake_bin:$PATH" kdockw_detect_installed_version >/dev/null 2>&1; then
+    fail "malformed installed version was accepted"
+fi
 
 # Versioned state round-trip, including spaces, '=' and an empty value.
 state_file="${test_root}/state/active-session"
