@@ -670,11 +670,11 @@ The approved scope below stays in v0.8.0. The owner returned Issue #5 to v0.8.0 
   - [x] Optional Launchpad page counter (`6b8175be92c9f7d7`, done).
   - [x] Mouse-wheel page navigation (`44b741968df82847`, done).
   The accepted feature branch was fast-forwarded into `feat/v0.8.0-adaptive-dock-sizing` at `5722959`; integration build GNU Build ID `e8ae2a071eaea3e8017da7413a221f0f6c239e85` passed Production 310/310 and Diagnostic 317/317. Final owner acceptance was 4 PASS, 0 Partial, 0 FAIL. Issue #7 remains open until the fix ships in a stable release.
-- [ ] **v0.8.0 Integration Acceptance & Release Readiness (`988117de8db48fbd`, in progress):** after feature work, run regression and independent review, RU/EN localization, Production/Diagnostic CTest, required Distro E2E, DEB/RPM install and upgrade, Update Checker and optional `libunity` checks; prepare release notes, README/site/KDE Store materials, respond to issue reporters and close issues only after verified fixes and the release. Preserve `svan71` authorship and thank them in release notes. Release only after separate owner approval. The public beta `0.8.0-beta.3` was published on 2026-12-08 from commit `992d137`; stable v0.8.0 remains pending separate integration acceptance and owner approval.
+- [ ] **v0.8.0 Integration Acceptance & Release Readiness (`988117de8db48fbd`, in progress):** after feature work, run regression and independent review, RU/EN localization, Production/Diagnostic CTest, required Distro E2E, DEB/RPM install and upgrade, Update Checker and optional `libunity` checks; prepare release notes, README/site/KDE Store materials, respond to issue reporters and close issues only after verified fixes and the release. Preserve `svan71` authorship and thank them in release notes. Release only after separate owner approval. The public beta `0.8.0-beta.3` was published on 2026-12-08 from commit `992d137`. The `0.8.0-beta.4` release candidate includes the owner-accepted appearance, performance and Media Player fixes; its local gate passed Production 342/342 and Diagnostic 349/349 (one opt-in skip), and DEB/RPM packages passed clean-install and beta.3 upgrade checks. Exact-SHA Distro E2E and publication remain pending separate owner approval. Stable v0.8.0 remains pending integration acceptance and owner approval.
 
 Recommended order: integration of the accepted beta infrastructure, Always Visible modes and update channels, then the final release checks for the public beta. The cancelled Follow Active external-drag task remains excluded. Eleven of thirteen v0.8.0 tasks are complete; Issue #5 is accepted and done, Beta Release Infrastructure is done, Issue #3 is blocked, and Integration Acceptance is in progress.
 
-### v0.8.0-beta.4 — Panel & Popup Appearance Polish (in progress)
+### v0.8.0-beta.4 — Panel & Popup Appearance Polish (done, release candidate prepared)
 
 - [x] **AP-01 Panel Inherit popup color:** popups use the actual Plasma panel theme background, matching the dock. Owner accepted.
 - [x] **AP-02 Transparent popup glass:** keep the dock transparent, add neutral popup glass with independent opacity and real compositor blur enablement; KWin does not expose per-window blur radius. Owner accepted.
@@ -687,9 +687,9 @@ Recommended order: integration of the accepted beta infrastructure, Always Visib
 - [x] **PERF-02 Initial pointer entry:** owner accepted; the first entry uses the cached background path.
 - [x] **AP-06 Background layers/corners:** owner accepted; the static layer tree remains beta.3-equivalent and the background update churn was removed.
 
-### v0.8.0-beta.4 — Media Player anti-flicker (in progress)
+### v0.8.0-beta.4 — Media Player anti-flicker (done, release candidate prepared)
 
-- [ ] **MEDIA-01 Media Player flicker:** debounce automatic visibility so short browser notification sounds cannot add/remove the widget, while keeping manual visible mode and continuous playback responsive.
+- [x] **MEDIA-01 Media Player flicker:** owner accepted; automatic visibility debounces short browser notification sounds without delaying continuous playback or manual visible mode.
 
 Follow Active external drag (`9a617a384d89dd4b`) is cancelled and is not part of
 v0.8.0: the owner declined further development of automatic dock movement that

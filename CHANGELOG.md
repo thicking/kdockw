@@ -8,6 +8,10 @@ carried forward from the Krema-based development period.
 
 ## [Unreleased]
 
+## [0.8.0-beta.4] - 2026-12-09
+
+This is a public beta for users who want to test the new features and report problems. Stable users should stay on v0.7.2.
+
 ### Added
 
 - Added popup opacity and compositor blur controls for the Transparent style, and a custom Acrylic color with an independent color picker.
@@ -19,9 +23,12 @@ carried forward from the Krema-based development period.
 - Fixed magnification at the first and last dock icons and the first pointer entry becoming slow because the dock background color repeatedly re-read the Plasma theme configuration. The resolved color is now cached and background signals are emitted only when the color actually changes.
 - Fixed transient overlapping dock-background contours and weak corner rounding during background updates by removing redundant per-frame visual updates.
 - Fixed the dock Media Player widget flickering when a browser played a short notification sound. Automatic visibility now waits for continuous playback and keeps the widget stable through brief stops, track changes and player switches.
-- Fixed the diagnostic launcher requiring the outdated v0.7.2 version instead of detecting the installed KDockW version automatically; installed-binary safety checks remain.
 - Fixed the Tinted and Acrylic color picker showing a blank gradient when it was reopened.
 - Fixed popup backgrounds and foregrounds using inconsistent color sources across the Application Launcher, Folder Stack, Downloads Stack, Overflow Stack, Media Player, Window Preview and dock tooltips.
+
+### Developer
+
+- The diagnostic launcher detects the installed KDockW version while retaining the installed-binary path, exact-version and restore checks. New MPRIS visibility tests cover short sounds, continuous playback, pause/resume, player switching, service registration changes and actual dock presentation-model rows.
 
 ## [0.8.0-beta.3] - 2026-12-08
 

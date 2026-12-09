@@ -106,6 +106,8 @@ make_source_tarball() {
         --exclude='./build' --exclude='./build-*' --exclude='./cmake-build-*'
         --exclude='./out' --exclude='./node_modules' --exclude='./.idea'
         --exclude='./.vscode' --exclude='./.claude/worktrees' --exclude='./.omo'
+        # Agent working materials must never enter the build source tree.
+        --exclude='./.agent-work'
         # Package cache and E2E run artifacts (screenshots, logs).
         --exclude='./tests/distro/.cache' --exclude='./tests/appium/artifacts*'
     )
