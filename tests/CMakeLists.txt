@@ -22,6 +22,10 @@ if(KDOCKW_PYTHON3_EXECUTABLE)
         COMMAND ${KDOCKW_PYTHON3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/unit/test_update_checker_launcher.py
     )
     set_tests_properties(kdockw_update_checker_launcher_tests PROPERTIES LABELS "diagnostic;launcher" TIMEOUT 30)
+    add_test(NAME kdockw_core_metadata
+        COMMAND ${KDOCKW_PYTHON3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/unit/test_core_metadata.py
+    )
+    set_tests_properties(kdockw_core_metadata PROPERTIES LABELS "unit;diagnostic" TIMEOUT 15)
     if(KDOCKW_DIAGNOSTIC_BUILD AND KDOCKW_DIAGNOSTIC_VERSION STREQUAL "0.7.0")
         add_test(NAME kdockw_v070_wayland_trace_tools
             COMMAND ${KDOCKW_PYTHON3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/unit/test_kdockw_v070_wayland_trace_tools.py

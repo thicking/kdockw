@@ -248,6 +248,13 @@ remained alive and owned its session D-Bus name, independently of KDockW exit
 status. Symbols may be fetched from debuginfod when `DEBUGINFOD_URLS` is
 available in the container.
 
+Core filenames use the kernel's `%e` field, which is the crashing thread's
+comm. A KDockW worker-thread crash can therefore be named
+`core.QQuickPixmapRea.<pid>` rather than `core.kdockw.<pid>`. The collector
+reads the authoritative PID, `fname` and `psargs` from ELF `NT_PRPSINFO` and
+matches the PID against the process manifests; `core_metadata.py` implements
+that lookup and has a regression test in `tests/unit/test_core_metadata.py`.
+
 **Activity manager.** When the image has kactivitymanagerd (Tier 3:
 kdockw's `plasma-workspace` dependency pulls it in), `entrypoint.sh` starts
 it inside the kwin session before pytest and waits for

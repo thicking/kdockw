@@ -18,6 +18,9 @@
 
 set -eu
 
+script_dir=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)
+core_metadata_py="$script_dir/core_metadata.py"
+
 if [ -n "${KDOCKW_CORE_DUMP_DIR:-}" ]; then
     mkdir -p "$KDOCKW_CORE_DUMP_DIR"
     {
@@ -253,6 +256,22 @@ collect_process_core_backtraces() {
                 if [ "$proc_pid" != unknown ]; then
                     meta=$(grep -R -l -E '"pid"[[:space:]]*:[[:space:]]*'"$proc_pid"'([,}])' /artifacts --include='*.process.json' 2>/dev/null | head -n 1 || true)
                     [ -z "$meta" ] || exe=$(python3 -c 'import json,sys; print(json.load(open(sys.argv[1]))["executable"])' "$meta")
+                fi
+            fi
+            # %e is the crashing thread's comm.  For worker-thread crashes that
+            # is e.g. QQuickPixmapRea, not kdockw, so derive the process identity
+            # from ELF NT_PRPSINFO and the PID manifest instead of the name.
+            if [ -f "$core_metadata_py" ] && command -v python3 >/dev/null 2>&1; then
+                core_info=$(python3 "$core_metadata_py" "$core" /artifacts 2>/dev/null || true)
+                if [ -n "$core_info" ]; then
+                    core_pid=$(printf '%s\n' "$core_info" | sed -n 's/^pid=//p')
+                    core_name=$(printf '%s\n' "$core_info" | sed -n 's/^fname=//p')
+                    core_exe=$(printf '%s\n' "$core_info" | sed -n 's/^executable=//p')
+                    core_meta=$(printf '%s\n' "$core_info" | sed -n 's/^metadata=//p')
+                    [ -z "$core_pid" ] || proc_pid=$core_pid
+                    [ -z "$core_name" ] || proc_name=$core_name
+                    [ -z "$core_exe" ] || exe=$core_exe
+                    [ -z "$core_meta" ] || meta=$core_meta
                 fi
             fi
             report="/artifacts/core-$proc_name-$proc_pid.txt"
