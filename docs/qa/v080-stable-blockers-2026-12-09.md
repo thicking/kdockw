@@ -147,9 +147,11 @@ a core-note fallback, and non-ELF input.
 - Production: `build/v080-production-release/bin/kdockw`,
   `0.8.0-beta.4`, Build ID `de23eb948fda2aecc489e71aa24b07e9a92957d6`,
   SHA-256 `6d6c46ecba5e6f9f616c541aa963d791b2887814d049808b4dd141801be728a1`.
-- Diagnostic: `build/v080-diagnostic-release/bin/kdockw`, `0.8.0-dev`,
-  Build ID `b532bb891eafe8a6388018ff38eea1c5f9e9d5b2`,
-  SHA-256 `bbea7b37ff3f1ec1d4d40664d21f80a5aab3ed37895ba7ea0fa12f7e1c052cf1`.
+- Diagnostic stage: `build/v080-diagnostic-release/stage/bin/kdockw`,
+  `0.8.0-dev`, Build ID `b532bb891eafe8a6388018ff38eea1c5f9e9d5b2`,
+  SHA-256 `46f58db7f66a449baf7ecf694161ff580629cdf4696025e014d4e0cf38925cea`.
+  The source binary `build/v080-diagnostic-release/bin/kdockw` has the same
+  Build ID (SHA-256 `bbea7b37...`).
 - Diagnostic profile: `diagnostics/v080-dev/profiles/ci-blockers-review`,
   copied from the current production config (6877 bytes, SHA-256
   `f911bead81e21e7e539090afa147e28f97ed48587d21f5f4bf09d72cab046fa4`).
