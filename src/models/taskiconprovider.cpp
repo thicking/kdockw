@@ -92,6 +92,9 @@ QString TaskIconProvider::cacheIdentity(const QString &id)
             kept.append(part);
         }
     }
+    if (kept.isEmpty()) {
+        return name;
+    }
     return name + QLatin1Char('\x1f') + kept.join(QLatin1Char('&'));
 }
 
