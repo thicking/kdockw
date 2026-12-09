@@ -78,6 +78,22 @@ contains the source archive, all three required packages, and `SHA256SUMS`;
 the publisher verified every asset against the prepared context, and stable
 v0.7.2 remains the Latest release.
 
+KDockW v0.8.0-beta.4 was published on 2026-12-09 from commit
+`f367f86de4068c329850abca83f7772e0a9c2467` with signed tag
+`kdockw-v0.8.0-beta.4` (tag object
+`b2ed4881c7cb7fbc1a2057698d84126c295772f9`), verified with the pinned key.
+The release commit was fast-forwarded to `main` without a merge commit.
+Exact-SHA Build & tests
+[48239181713](https://github.com/thicking/kdockw/actions/runs/48239181713)
+passed Release tooling 164 tests with one opt-in skip and CTest 342/342.
+Exact-SHA Distro E2E
+[48239186521](https://github.com/thicking/kdockw/actions/runs/48239186521)
+passed on Debian 13, Ubuntu 26.04 and Fedora 45; Ubuntu and Fedora also passed
+the two-output suites and the three-output selected-subset test. The public
+[GitHub Pre-release](https://github.com/thicking/kdockw/releases/tag/kdockw-v0.8.0-beta.4)
+contains the source archive, all three required packages, and `SHA256SUMS`;
+every downloaded asset matched the manifest and stable v0.7.2 remains Latest.
+
 AUR, OBS, COPR, and Launchpad/PPA are inactive. Optional adapter scripts may
 remain in the repository, but the release CLI's `all` selection means GitHub
 only. No release preflight or gate may require credentials, accounts, projects,
