@@ -155,6 +155,13 @@ a core-note fallback, and non-ELF input.
   `f911bead81e21e7e539090afa147e28f97ed48587d21f5f4bf09d72cab046fa4`).
   The candidate was not launched.
 
+## Commits
+
+- `360af21` — keep QIcon resolution on the GUI thread
+- `3f8e064` — align the Acrylic E2E setup with AP-03
+- `537ba3e` — resolve core dumps from thread-named processes
+- `7cf0e89` — QA record
+
 ## Pending
 
 - Exact-SHA targeted Debian E2E with at least 20 PREV-011[right] repeats
