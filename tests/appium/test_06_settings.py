@@ -647,6 +647,13 @@ def test_set003_auto_hide_applies_immediately_and_persists(kdockw: KDockW, apps:
     "BackgroundOpacity": 0.9,
     "UseSystemColor": False,
     "TintColor": "#4b4144",
+    # AP-03 gives Acrylic its own color source: accent, its own custom color,
+    # or the Plasma Header color.  This test compares Acrylic with the flat
+    # panel/tinted surface, so opt into the same custom tint explicitly instead
+    # of relying on the unrelated Tinted key or on a Header color that changes
+    # with the Plasma color scheme.
+    "AcrylicUseCustomColor": True,
+    "AcrylicTintColor": "#4b4144",
 })
 def test_set004_acrylic_background_applies_live(kdockw: KDockW, apps: TestWindows) -> None:
     requires_capture()
