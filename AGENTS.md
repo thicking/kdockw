@@ -38,6 +38,36 @@ Rules that apply to every agent working on this repository, regardless of harnes
   experiment, preserve evidence, and investigate before resuming. Never
   automatically rerun the last experiment or a variant.
 
+## Workspace storage hygiene
+
+These rules apply to every task in addition to the temporary-resource
+Definition of Done below.
+
+- Measure the project size before resource-heavy builds or test matrices.
+  Create scratch data under `.agent-work/sessions/<task>/` or
+  `$CODEX_BUILD_TMP`, and clean it with `trap`/`finally` on success, failure
+  and interruption.
+- After a task, remove reproducible build outputs, ccache and package caches,
+  downloaded test artifacts, copied browser/app profiles, raw logs and
+  fixtures that no longer support an active acceptance or open investigation.
+- Keep compact evidence: current release assets and `SHA256SUMS`, the release
+  context, QA reports, JUnit summaries and only the screenshots/logs needed to
+  verify an open issue. Do not retain a raw test environment when a report and
+  a reproduction script are sufficient.
+- Do not keep an unbounded chain of release candidates. Retain the published
+  release assets, current production/development builds and the minimum
+  rollback profile; remove superseded candidate packages and archives.
+- Compress large logs that still have evidence value, verify the archive with
+  `tar -tzf`, then delete the originals.
+- Eliminate duplication across the source tree, Git history, worktrees,
+  release bundles, staging directories and `.agent-work`. Git history, tags
+  and published releases are the backup of committed source; do not keep
+  multi-gigabyte bundle copies of commits already reachable from them.
+- Never delete another agent's working material or a registered worktree
+  without checking its Git status, active processes and owner approval.
+- Record the before/after size, deleted and retained resources and remaining
+  limitations in the final report.
+
 ## Development and manual acceptance environment
 
 - TUXEDO OS is the normal development and manual-acceptance environment. The
