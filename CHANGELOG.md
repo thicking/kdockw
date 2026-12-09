@@ -8,6 +8,10 @@ carried forward from the Krema-based development period.
 
 ## [Unreleased]
 
+### Fixed
+
+- Fixed a dock crash when application icons were loaded while windows appeared quickly, by resolving and rasterizing theme icons on the GUI thread instead of in a QML image-provider worker.
+
 ## [0.8.0-beta.4] - 2026-12-09
 
 This is a public beta for users who want to test the new features and report problems. Stable users should stay on v0.7.2.

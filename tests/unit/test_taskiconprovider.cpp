@@ -6,6 +6,8 @@
 #include <catch2/catch_test_macros.hpp>
 
 #include <QColor>
+#include <QCoreApplication>
+#include <QElapsedTimer>
 #include <QDir>
 #include <QFile>
 #include <QGuiApplication>
@@ -15,13 +17,18 @@
 #include <QPixmap>
 #include <QRect>
 #include <QScopeGuard>
+#include <QSignalSpy>
 #include <QSize>
 #include <QString>
 #include <QUrl>
 #include <QTemporaryDir>
 #include <QStringList>
+#include <QThread>
 
 #include <algorithm>
+#include <memory>
+#include <thread>
+#include <vector>
 
 namespace
 {
@@ -294,4 +301,193 @@ TEST_CASE("TaskIconProvider resolves absolute desktop icon paths with encoded se
     REQUIRE(encoded.contains('%'));
     const QPixmap decoded = provider.requestPixmap(QString::fromLatin1(encoded), nullptr, QSize(32, 32));
     requireColorAtCenter(decoded, artwork);
+}
+
+TEST_CASE("TaskIconProvider refuses synchronous QIcon rendering outside the GUI thread", "[taskiconprovider][threading]")
+{
+    Q_UNUSED(guiApplication());
+
+    kdockw::TaskIconProvider provider(false);
+    REQUIRE(provider.imageType() == QQmlImageProviderBase::Image);
+    QPixmap offThread;
+    std::thread worker([&] {
+        offThread = provider.requestPixmap(QStringLiteral("utilities-terminal"), nullptr, QSize(32, 32));
+    });
+    worker.join();
+    CHECK(offThread.isNull());
+}
+
+TEST_CASE("TaskIconProvider resolves raw icons through the GUI-thread queue", "[taskiconprovider][threading]")
+{
+    Q_UNUSED(guiApplication());
+
+    kdockw::TaskIconProvider provider(false);
+    const QString key = QStringLiteral("raw:threaded-gui-rendering-4a21");
+    const QColor artwork(36, 142, 211);
+    kdockw::TaskIconProvider::registerRawIcon(key, coloredIcon(artwork, QRect(0, 0, 48, 48), 48));
+
+    QSize workerSize;
+    QImage workerResult;
+    std::thread worker([&] {
+        workerResult = provider.requestImage(key + QStringLiteral("?v=0"), &workerSize, QSize(48, 48));
+    });
+    worker.join();
+
+    REQUIRE(workerSize == QSize(48, 48));
+    REQUIRE(workerResult.size() == QSize(48, 48));
+    const QImage placeholder = workerResult.convertToFormat(QImage::Format_ARGB32_Premultiplied);
+    CHECK(qAlpha(placeholder.pixel(24, 24)) == 0);
+
+    QSignalSpy ready(&provider, &kdockw::TaskIconProvider::iconReady);
+    QElapsedTimer timer;
+    timer.start();
+    while (ready.isEmpty() && timer.elapsed() < 5000) {
+        QCoreApplication::processEvents(QEventLoop::AllEvents, 20);
+        QThread::msleep(1);
+    }
+    REQUIRE_FALSE(ready.isEmpty());
+
+    const QImage cached = provider.requestImage(key, nullptr, QSize(48, 48));
+    REQUIRE(cached.size() == QSize(48, 48));
+    const QColor actual = cached.pixelColor(24, 24);
+    CHECK(actual.alpha() > 200);
+    CHECK(actual.red() == artwork.red());
+    CHECK(actual.green() == artwork.green());
+    CHECK(actual.blue() == artwork.blue());
+
+    QImage secondWorkerResult;
+    std::thread secondWorker([&] {
+        secondWorkerResult = provider.requestImage(key + QStringLiteral("?v=7"), nullptr, QSize(48, 48));
+    });
+    secondWorker.join();
+    const QColor secondActual = secondWorkerResult.pixelColor(24, 24);
+    CHECK(secondActual.alpha() > 200);
+    CHECK(secondActual.rgb() == artwork.rgb());
+}
+
+TEST_CASE("TaskIconProvider serializes concurrent image requests", "[taskiconprovider][threading]")
+{
+    Q_UNUSED(guiApplication());
+
+    kdockw::TaskIconProvider provider(false);
+    const QString key = QStringLiteral("raw:threaded-concurrent-77bd");
+    const QColor artwork(188, 72, 31);
+    kdockw::TaskIconProvider::registerRawIcon(key, coloredIcon(artwork, QRect(0, 0, 48, 48), 48));
+
+    QSignalSpy ready(&provider, &kdockw::TaskIconProvider::iconReady);
+    std::vector<std::thread> workers;
+    std::vector<QImage> results(8);
+    for (int i = 0; i < 8; ++i) {
+        workers.emplace_back([&, i] {
+            const QSize size = (i % 2 == 0) ? QSize(32, 32) : QSize(48, 48);
+            results[static_cast<size_t>(i)] = provider.requestImage(key, nullptr, size);
+        });
+    }
+    for (auto &worker : workers) {
+        worker.join();
+    }
+
+    QElapsedTimer timer;
+    timer.start();
+    while (ready.count() < 2 && timer.elapsed() < 5000) {
+        QCoreApplication::processEvents(QEventLoop::AllEvents, 20);
+        QThread::msleep(1);
+    }
+    CHECK(ready.count() >= 2);
+
+    for (const QSize &size : {QSize(32, 32), QSize(48, 48)}) {
+        const QImage image = provider.requestImage(key, nullptr, size);
+        REQUIRE(image.size() == size);
+        const QColor color = image.pixelColor(size.width() / 2, size.height() / 2);
+        CHECK(color.alpha() > 200);
+        CHECK(color.rgb() == artwork.rgb());
+    }
+}
+
+TEST_CASE("TaskIconProvider drops queued renders when destroyed", "[taskiconprovider][threading][shutdown]")
+{
+    Q_UNUSED(guiApplication());
+
+    const QString key = QStringLiteral("raw:threaded-shutdown-92c4");
+    auto provider = std::make_unique<kdockw::TaskIconProvider>(false);
+    kdockw::TaskIconProvider::registerRawIcon(key, coloredIcon(QColor(90, 120, 150), QRect(0, 0, 32, 32)));
+    std::thread worker([&] {
+        provider->requestImage(key, nullptr, QSize(32, 32));
+    });
+    worker.join();
+    provider.reset();
+    QCoreApplication::processEvents(QEventLoop::AllEvents, 20);
+    SUCCEED("pending GUI render was cancelled with its provider");
+}
+
+TEST_CASE("TaskIconProvider handles concurrent SVG theme requests at several sizes", "[taskiconprovider][threading][svg]")
+{
+    Q_UNUSED(guiApplication());
+
+    QTemporaryDir themeDirectory;
+    REQUIRE(themeDirectory.isValid());
+    const QString themeName = QStringLiteral("kdockw-svg-stress-theme");
+    const QString iconName = QStringLiteral("kdockw-svg-stress-icon");
+    const QString iconDirectory = themeDirectory.path() + QLatin1Char('/') + themeName + QStringLiteral("/48x48");
+    REQUIRE(QDir().mkpath(iconDirectory));
+    const QString indexPath = themeDirectory.path() + QLatin1Char('/') + themeName + QStringLiteral("/index.theme");
+    QFile indexFile(indexPath);
+    REQUIRE(indexFile.open(QIODevice::WriteOnly | QIODevice::Truncate));
+    indexFile.write("[Icon Theme]\n"
+                    "Name=KDockW SVG Stress Fixture\n"
+                    "Directories=48x48\n"
+                    "\n"
+                    "[48x48]\n"
+                    "Size=48\n"
+                    "Type=Scalable\n"
+                    "MinSize=16\n"
+                    "MaxSize=256\n");
+    indexFile.close();
+    const QString artworkPath = iconDirectory + QLatin1Char('/') + iconName + QStringLiteral(".svg");
+    QFile artworkFile(artworkPath);
+    REQUIRE(artworkFile.open(QIODevice::WriteOnly | QIODevice::Truncate));
+    artworkFile.write("<svg xmlns='http://www.w3.org/2000/svg' width='48' height='48'>"
+                      "<rect width='48' height='48' fill='#2a9d8f'/></svg>\n");
+    artworkFile.close();
+
+    const QStringList previousSearchPaths = QIcon::themeSearchPaths();
+    const QString previousThemeName = QIcon::themeName();
+    const auto restoreTheme = qScopeGuard([&] {
+        QIcon::setThemeSearchPaths(previousSearchPaths);
+        QIcon::setThemeName(previousThemeName);
+    });
+    QIcon::setThemeSearchPaths(QStringList{themeDirectory.path()});
+    QIcon::setThemeName(themeName);
+    if (QIcon::fromTheme(iconName).isNull()) {
+        SKIP("Qt SVG icon engine is unavailable in this test environment");
+    }
+
+    kdockw::TaskIconProvider provider(false);
+    QSignalSpy ready(&provider, &kdockw::TaskIconProvider::iconReady);
+    const QColor expected(42, 157, 143);
+    const QList<QSize> sizes{QSize(32, 32), QSize(48, 48), QSize(96, 96)};
+    std::vector<std::thread> workers;
+    for (int i = 0; i < 12; ++i) {
+        workers.emplace_back([&, i] {
+            provider.requestImage(iconName + QStringLiteral("?v=0"), nullptr, sizes.at(i % sizes.size()));
+        });
+    }
+    for (auto &worker : workers) {
+        worker.join();
+    }
+
+    QElapsedTimer timer;
+    timer.start();
+    while (ready.count() < sizes.size() && timer.elapsed() < 5000) {
+        QCoreApplication::processEvents(QEventLoop::AllEvents, 20);
+        QThread::msleep(1);
+    }
+    CHECK(ready.count() >= sizes.size());
+    for (const QSize &size : sizes) {
+        const QImage image = provider.requestImage(iconName, nullptr, size);
+        REQUIRE(image.size() == size);
+        const QColor actual = image.pixelColor(size.width() / 2, size.height() / 2);
+        CHECK(actual.alpha() > 200);
+        CHECK(actual.rgb() == expected.rgb());
+    }
 }

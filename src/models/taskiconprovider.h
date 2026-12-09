@@ -6,13 +6,12 @@
 #include <QCache>
 #include <QHash>
 #include <QIcon>
+#include <QImage>
 #include <QMutex>
 #include <QPixmap>
 #include <QQuickImageProvider>
 #include <QRect>
-#ifdef KDOCKW_DIAGNOSTIC_BUILD
 #include <QSet>
-#endif
 
 namespace kdockw { class IconDiagnostics; }
 
@@ -34,19 +33,28 @@ struct IconNormalizationInfo {
 /**
  * QML image provider for application icons.
  *
- * Resolves icon names via QIcon::fromTheme() and returns pixmaps
- * at the requested size. Optionally normalizes icon sizes by detecting
- * transparent padding and cropping/rescaling to fill the canvas.
+ * QIcon/QIconLoader are GUI-thread API. QML image providers are requested
+ * from QQuickPixmapReader worker threads, so this provider never resolves or
+ * rasterizes an icon in requestImage(). The worker only reads a bounded,
+ * mutex-protected QImage cache; a queued GUI-thread render fills it and emits
+ * iconReady() so QML can refresh its source. requestPixmap() remains as a
+ * synchronous GUI-thread helper for tests and non-QML callers.
  *
  * Used in QML as:
  *   Image { source: "image://icon/" + iconName + "?v=" + cacheVersion }
  */
 class TaskIconProvider : public QQuickImageProvider
 {
+    Q_OBJECT
 public:
     explicit TaskIconProvider(bool normalizationEnabled = true, IconDiagnostics *diagnostics = nullptr);
 
+    /// Synchronous render helper. Must be called on the GUI thread.
     QPixmap requestPixmap(const QString &id, QSize *size, const QSize &requestedSize) override;
+
+    /// Worker-safe image request: returns a cached QImage or a placeholder and
+    /// queues the GUI-thread render.
+    QImage requestImage(const QString &id, QSize *size, const QSize &requestedSize) override;
 
     void setNormalizationEnabled(bool enabled);
     void setIconScale(qreal scale);
@@ -64,7 +72,22 @@ public:
     /// Release retained QIcons while QApplication is still alive.
     static void clearRawIcons();
 
+Q_SIGNALS:
+    /// Emitted on the GUI thread after a queued icon render enters the cache.
+    void iconReady();
+
 private:
+    /// GUI-thread-only icon resolution and rasterization.
+    QPixmap renderPixmapOnGui(const QString &id, QSize *size, const QSize &requestedSize);
+    QImage renderImageOnGui(const QString &id, QSize *size, const QSize &requestedSize);
+    QImage placeholderImage(const QSize &requestedSize, qreal dpr) const;
+    void publishRenderedImage(const QString &cacheKey, const QString &id,
+                              const QSize &requestedSize, quint64 generation);
+    QString imageCacheKey(const QString &id, const QSize &requestedSize,
+                          qreal dpr, quint64 generation) const;
+    void insertImage(const QString &cacheKey, const QImage &image);
+    static QString cacheIdentity(const QString &id);
+
     /// Find the bounding rect of non-transparent content in an image.
     static QRect findContentBounds(const QImage &image, int threshold = 25);
 
@@ -85,6 +108,13 @@ private:
     bool m_normalizationEnabled = true;
     qreal m_iconScale = 1.0;
     IconDiagnostics *m_diagnostics = nullptr;
+
+    // Worker threads only touch this cache; QIcon and QIconLoader never leave
+    // the GUI thread.
+    QMutex m_imageCacheMutex;
+    QCache<QString, QImage> m_imageCache;
+    QSet<QString> m_pendingImageKeys;
+    static constexpr int kImageCacheMaxCost = 16 * 1024 * 1024;
 #ifdef KDOCKW_DIAGNOSTIC_BUILD
     bool m_performanceDiagnosticsEnabled = false;
     QMutex m_performanceMutex;

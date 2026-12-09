@@ -4,14 +4,17 @@
 #include "taskiconprovider.h"
 #include "icondiag.h"
 
+#include <QCoreApplication>
 #include <QDir>
 #include <QImage>
+#include <limits>
 #include <QLoggingCategory>
 #include <QMutexLocker>
 #include <QPainter>
 #include <QUrl>
 #include <QUrlQuery>
 #include <QStringList>
+#include <QThread>
 #ifdef KDOCKW_DIAGNOSTIC_BUILD
 #include <QElapsedTimer>
 #endif
@@ -27,9 +30,10 @@ QMutex TaskIconProvider::s_rawIconsMutex;
 QCache<QString, QIcon> TaskIconProvider::s_rawIcons{TaskIconProvider::kRawIconCacheCapacity};
 
 TaskIconProvider::TaskIconProvider(bool normalizationEnabled, IconDiagnostics *diagnostics)
-    : QQuickImageProvider(QQuickImageProvider::Pixmap)
+    : QQuickImageProvider(QQuickImageProvider::Image)
     , m_normalizationEnabled(normalizationEnabled)
     , m_diagnostics(diagnostics)
+    , m_imageCache(kImageCacheMaxCost)
 {
 #ifdef KDOCKW_DIAGNOSTIC_BUILD
     m_performanceDiagnosticsEnabled = qEnvironmentVariable("KDOCKW_PERF_DIAGNOSTICS") == QLatin1String("1");
@@ -44,7 +48,14 @@ void TaskIconProvider::registerRawIcon(const QString &key, const QIcon &icon)
     // QCache owns the copy and deletes the replaced value. This gives raw
     // artwork explicit replacement and bounded lifetime semantics while
     // allowing every DockView provider to resolve the same opaque source.
+    // The revision only changes when the artwork actually changes; QML calls
+    // iconName() frequently for live decorations.
     const QMutexLocker locker(&s_rawIconsMutex);
+    if (const QIcon *existing = s_rawIcons.object(key)) {
+        if (existing->cacheKey() == icon.cacheKey()) {
+            return;
+        }
+    }
     s_rawIcons.insert(key, new QIcon(icon));
 }
 
@@ -56,6 +67,163 @@ void TaskIconProvider::clearRawIcons()
 
 QPixmap TaskIconProvider::requestPixmap(const QString &id, QSize *size, const QSize &requestedSize)
 {
+    if (QThread::currentThread() != QCoreApplication::instance()->thread()) {
+        qWarning(lcTaskIcon) << "requestPixmap is GUI-thread only; use requestImage";
+        return {};
+    }
+    return renderPixmapOnGui(id, size, requestedSize);
+}
+
+QString TaskIconProvider::cacheIdentity(const QString &id)
+{
+    // QML appends ?v=<cache version> to force a reload. The version itself
+    // must not become part of the raster cache: a cache-ready icon would
+    // otherwise be re-rendered after every refresh. Keep the icon name and
+    // the decoration revision, which changes when pixels are replaced.
+    const int query = id.indexOf(QLatin1Char('?'));
+    const QString name = query >= 0 ? id.left(query) : id;
+    if (query < 0) {
+        return name;
+    }
+    QStringList kept;
+    const QStringList parts = id.mid(query + 1).split(QLatin1Char('&'), Qt::SkipEmptyParts);
+    for (const QString &part : parts) {
+        if (!part.startsWith(QLatin1String("v=")) && !part.startsWith(QLatin1String("diag-"))) {
+            kept.append(part);
+        }
+    }
+    return name + QLatin1Char('\x1f') + kept.join(QLatin1Char('&'));
+}
+
+QString TaskIconProvider::imageCacheKey(const QString &id, const QSize &requestedSize,
+                                       qreal dpr, quint64 generation) const
+{
+    return cacheIdentity(id)
+        + QLatin1Char('\x1f') + QString::number(requestedSize.width())
+        + QLatin1Char('x') + QString::number(requestedSize.height())
+        + QLatin1Char('@') + QString::number(dpr, 'f', 4)
+        + QLatin1Char('#') + QString::number(generation);
+}
+
+QImage TaskIconProvider::placeholderImage(const QSize &requestedSize, qreal dpr) const
+{
+    const int targetSize = std::max(requestedSize.width() > 0 ? requestedSize.width() : 48,
+                                    requestedSize.height() > 0 ? requestedSize.height() : 48);
+    const int targetPixels = static_cast<int>(std::ceil(targetSize * dpr));
+    QImage image(targetPixels, targetPixels, QImage::Format_ARGB32_Premultiplied);
+    image.fill(Qt::transparent);
+    image.setDevicePixelRatio(dpr);
+    return image;
+}
+
+void TaskIconProvider::insertImage(const QString &cacheKey, const QImage &image)
+{
+    if (image.isNull()) {
+        return;
+    }
+    const qsizetype bytes = image.sizeInBytes();
+    if (bytes <= 0 || bytes > std::numeric_limits<int>::max()) {
+        return;
+    }
+    const QMutexLocker locker(&m_imageCacheMutex);
+    m_imageCache.insert(cacheKey, new QImage(image), static_cast<int>(bytes));
+}
+
+void TaskIconProvider::publishRenderedImage(const QString &cacheKey, const QString &id,
+                                            const QSize &requestedSize, quint64 generation)
+{
+    if (QThread::currentThread() != QCoreApplication::instance()->thread()) {
+        return;
+    }
+    quint64 currentGeneration = 0;
+    {
+        const QMutexLocker locker(&m_mutex);
+        currentGeneration = m_cacheGeneration;
+    }
+    QImage image;
+    if (currentGeneration == generation) {
+        image = renderImageOnGui(id, nullptr, requestedSize);
+    }
+    {
+        const QMutexLocker locker(&m_imageCacheMutex);
+        m_pendingImageKeys.remove(cacheKey);
+        if (currentGeneration == generation && !image.isNull()) {
+            const qsizetype bytes = image.sizeInBytes();
+            if (bytes > 0 && bytes <= std::numeric_limits<int>::max()) {
+                m_imageCache.insert(cacheKey, new QImage(image), static_cast<int>(bytes));
+            }
+        }
+    }
+    if (currentGeneration == generation && !image.isNull()) {
+        Q_EMIT iconReady();
+    }
+}
+
+QImage TaskIconProvider::renderImageOnGui(const QString &id, QSize *size, const QSize &requestedSize)
+{
+    const QPixmap pixmap = renderPixmapOnGui(id, size, requestedSize);
+    QImage image = pixmap.toImage();
+    if (!image.isNull()) {
+        image.setDevicePixelRatio(pixmap.devicePixelRatio());
+    }
+    return image;
+}
+
+QImage TaskIconProvider::requestImage(const QString &id, QSize *size, const QSize &requestedSize)
+{
+    const int width = requestedSize.width() > 0 ? requestedSize.width() : 48;
+    const int height = requestedSize.height() > 0 ? requestedSize.height() : 48;
+    const int targetSize = std::max(width, height);
+    const qreal dpr = m_diagnostics && m_diagnostics->testHiDpiEnabled()
+        ? std::max<qreal>(1.0, m_diagnostics->windowDevicePixelRatio())
+        : 1.0;
+    if (size) {
+        *size = QSize(targetSize, targetSize);
+    }
+    quint64 generation = 0;
+    {
+        const QMutexLocker locker(&m_mutex);
+        generation = m_cacheGeneration;
+    }
+    const QSize requested(targetSize, targetSize);
+    const QString cacheKey = imageCacheKey(id, requested, dpr, generation);
+    {
+        const QMutexLocker locker(&m_imageCacheMutex);
+        if (const QImage *cached = m_imageCache.object(cacheKey)) {
+            return *cached;
+        }
+    }
+    if (QThread::currentThread() == QCoreApplication::instance()->thread()) {
+        QImage image = renderImageOnGui(id, nullptr, requested);
+        if (image.isNull()) {
+            image = placeholderImage(requested, dpr);
+        } else {
+            insertImage(cacheKey, image);
+        }
+        return image;
+    }
+    bool queued = false;
+    {
+        const QMutexLocker locker(&m_imageCacheMutex);
+        if (!m_pendingImageKeys.contains(cacheKey)) {
+            m_pendingImageKeys.insert(cacheKey);
+            queued = true;
+        }
+    }
+    if (queued) {
+        QMetaObject::invokeMethod(this, [this, id, requested, generation, cacheKey] {
+            publishRenderedImage(cacheKey, id, requested, generation);
+        }, Qt::QueuedConnection);
+    }
+    return placeholderImage(requested, dpr);
+}
+
+QPixmap TaskIconProvider::renderPixmapOnGui(const QString &id, QSize *size, const QSize &requestedSize)
+{
+    if (QThread::currentThread() != QCoreApplication::instance()->thread()) {
+        qWarning(lcTaskIcon) << "refusing QIcon access outside the GUI thread";
+        return {};
+    }
 #ifdef KDOCKW_DIAGNOSTIC_BUILD
     QElapsedTimer requestTimer;
     if (m_performanceDiagnosticsEnabled) {
@@ -271,9 +439,14 @@ void TaskIconProvider::setIconScale(qreal scale)
 
 void TaskIconProvider::clearCache()
 {
-    const QMutexLocker locker(&m_mutex);
-    m_cache.clear();
-    ++m_cacheGeneration;
+    {
+        const QMutexLocker locker(&m_mutex);
+        m_cache.clear();
+        ++m_cacheGeneration;
+    }
+    const QMutexLocker locker(&m_imageCacheMutex);
+    m_imageCache.clear();
+    m_pendingImageKeys.clear();
 }
 
 QRect TaskIconProvider::findContentBounds(const QImage &image, int threshold)

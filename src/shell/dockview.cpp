@@ -313,6 +313,20 @@ void DockView::initialize(TaskManager::TasksModel *tasksModel,
     m_iconProvider->setIconScale(m_settings->iconScale());
     engine()->addImageProvider(QStringLiteral("icon"), m_iconProvider);
     engine()->addImageProvider(QStringLiteral("downloadsthumb"), new DownloadsThumbnailProvider);
+    // QML image providers run off the GUI thread. When the provider has
+    // rendered a queued icon on the GUI thread, refresh QML once per batch so
+    // the Image can pick up the ready QImage. This is not an icon-theme
+    // invalidation: the provider's raster cache remains valid.
+    connect(m_iconProvider, &TaskIconProvider::iconReady, this, [this] {
+        if (m_iconCacheRefreshScheduled) {
+            return;
+        }
+        m_iconCacheRefreshScheduled = true;
+        QTimer::singleShot(0, this, [this] {
+            m_iconCacheRefreshScheduled = false;
+            bumpIconCacheVersion();
+        });
+    });
 
     // Invalidate icon normalization cache when icon theme changes
     connect(KIconLoader::global(), &KIconLoader::iconChanged, this, [this]() {

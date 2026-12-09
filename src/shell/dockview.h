@@ -338,6 +338,7 @@ private:
     TaskIconProvider *m_iconProvider = nullptr;
     IconDiagnostics *m_iconDiagnostics = nullptr;
     int m_iconCacheVersion = 0;
+    bool m_iconCacheRefreshScheduled = false;
     int m_tooltipReserve = 0;
     bool m_geometryTraceEnabled = false;
     QString m_geometryTraceAfterFrame;
