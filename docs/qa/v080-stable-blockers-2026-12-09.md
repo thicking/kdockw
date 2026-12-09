@@ -145,13 +145,12 @@ a core-note fallback, and non-ELF input.
 ## Candidate
 
 - Production: `build/v080-production-release/bin/kdockw`,
-  `0.8.0-beta.4`, Build ID `de23eb948fda2aecc489e71aa24b07e9a92957d6`,
-  SHA-256 `6d6c46ecba5e6f9f616c541aa963d791b2887814d049808b4dd141801be728a1`.
+  `0.8.0-beta.4`, Build ID `a559e92e01ca72de1f61c177881a5409b214236f`,
+  SHA-256 `e4fd0b5cf9576cc483be40679cf683997222d251cedfc851f6ea759f18f09d10`.
 - Diagnostic stage: `build/v080-diagnostic-release/stage/bin/kdockw`,
-  `0.8.0-dev`, Build ID `b532bb891eafe8a6388018ff38eea1c5f9e9d5b2`,
-  SHA-256 `46f58db7f66a449baf7ecf694161ff580629cdf4696025e014d4e0cf38925cea`.
-  The source binary `build/v080-diagnostic-release/bin/kdockw` has the same
-  Build ID (SHA-256 `bbea7b37...`).
+  `0.8.0-dev`, Build ID `751dd2a1604b3eed9ee1dd133c613ce223fa13f6`,
+  SHA-256 `ee02611d9979b7d4f4a9898eefd3326b44b32b5e59f403b3abf736051f1d798f`.
+  The source binary has the same Build ID.
 - Diagnostic profile: `diagnostics/v080-dev/profiles/ci-blockers-review`,
   copied from the current production config (6877 bytes, SHA-256
   `f911bead81e21e7e539090afa147e28f97ed48587d21f5f4bf09d72cab046fa4`).
@@ -163,6 +162,9 @@ a core-note fallback, and non-ELF input.
 - `3f8e064` — align the Acrylic E2E setup with AP-03
 - `537ba3e` — resolve core dumps from thread-named processes
 - `7cf0e89` — QA record
+- `8a4c9a8` — QA links
+- `44900e8` — staged candidate hash
+- `26f0ea7` — normalize raster cache identity
 
 ## Pending
 
