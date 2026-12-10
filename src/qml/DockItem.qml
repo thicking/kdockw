@@ -948,6 +948,12 @@ Item {
         Accessible.ignored: true
     }
 
+    // The drag ghost must request the exact raster the dock item already
+    // loaded. A different sourceSize is a different provider cache entry and
+    // would show the transparent placeholder while the icon renders.
+    readonly property string resolvedIconSource: iconImage.source
+    readonly property size resolvedIconSourceSize: iconImage.sourceSize
+
     // Application icon
     Image {
         id: iconImage

@@ -1455,6 +1455,35 @@ Item {
 
         }
 
+        // The drag ghost must request the raster the dock item already loaded.
+        // A different source or sourceSize is a different provider key, so the
+        // asynchronous icon provider would return its transparent placeholder
+        // and the dragged icon would disappear under the pointer.
+        function test_dragGhostReusesTheLoadedIconRaster() {
+            addMixedPinnedRows()
+            DockModel.tasksModel.setTaskData(0, "IconName", "opencode")
+            let dock = makeDock(4)
+            let item = items(dock)[0]
+            let icon = findChild(item, "dockItemIconImage")
+            let ghost = findChild(dock, "dockDragGhost")
+            verify(icon, "dock item icon image not found")
+            verify(ghost, "drag ghost not found")
+            tryVerify(() => String(icon.source).length > 0, 2000, "icon source stayed empty")
+
+            const start = item.mapToItem(stage, item.width / 2, item.height / 2)
+            mousePress(stage, start.x, start.y, Qt.LeftButton)
+            tryVerify(() => dock._dragPending, 1500)
+            wait(350)
+            mouseMove(stage, start.x + 12, start.y, -1, Qt.LeftButton)
+            tryVerify(() => dock._dragActive)
+            tryVerify(() => ghost.visible)
+            compare(String(ghost.source), String(icon.source),
+                    "the ghost must reuse the loaded icon URL")
+            compare(ghost.sourceSize.width, icon.sourceSize.width)
+            compare(ghost.sourceSize.height, icon.sourceSize.height)
+            mouseRelease(stage, start.x, start.y, Qt.LeftButton)
+        }
+
         function test_iconSizeAndSpacingDriveLayout_data() {
             return [
                 { tag: "defaults", size: 40, spacing: 13 },

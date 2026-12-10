@@ -3231,6 +3231,7 @@ Item {
     // Floating drag ghost icon (follows cursor during internal reorder drag)
     Image {
         id: dragGhost
+        objectName: "dockDragGhost"
         Accessible.ignored: true
         visible: root._dragActive && root._dragSourceIndex >= 0
         width: DockView.effectiveIconSize
@@ -3241,11 +3242,17 @@ Item {
             if (!sourceItem) return ""
             if (sourceItem.isFolderStack && sourceItem.model.iconUrl)
                 return sourceItem.model.iconUrl
-            const name = sourceItem.iconName || ""
-            if (!name.length) return ""
-            return "image://icon/" + name + "?v=" + DockView.iconCacheVersion
+            // Reuse the item's own URL and raster size so the provider serves
+            // the already-cached image instead of a transparent placeholder.
+            return sourceItem.resolvedIconSource || ""
         }
-        sourceSize: Qt.size(DockView.effectiveIconSize, DockView.effectiveIconSize)
+        sourceSize: {
+            const sourceItem = dockRepeater.itemAt(root._dragSourceIndex)
+            return sourceItem && sourceItem.resolvedIconSourceSize
+                && sourceItem.resolvedIconSourceSize.width > 0
+                ? sourceItem.resolvedIconSourceSize
+                : Qt.size(DockView.effectiveIconSize, DockView.effectiveIconSize)
+        }
         x: root._dragCurrentX - width / 2
         y: root._dragCurrentY - height / 2
         opacity: 0.8
