@@ -647,13 +647,6 @@ def test_set003_auto_hide_applies_immediately_and_persists(kdockw: KDockW, apps:
     "BackgroundOpacity": 0.9,
     "UseSystemColor": False,
     "TintColor": "#4b4144",
-    # AP-03 gives Acrylic its own color source: accent, its own custom color,
-    # or the Plasma Header color.  This test compares Acrylic with the flat
-    # panel/tinted surface, so opt into the same custom tint explicitly instead
-    # of relying on the unrelated Tinted key or on a Header color that changes
-    # with the Plasma color scheme.
-    "AcrylicUseCustomColor": True,
-    "AcrylicTintColor": "#4b4144",
 })
 def test_set004_acrylic_background_applies_live(kdockw: KDockW, apps: TestWindows) -> None:
     requires_capture()
@@ -676,7 +669,16 @@ def test_set004_acrylic_background_applies_live(kdockw: KDockW, apps: TestWindow
 
     def inherited_panel():
         px = panel_band(kdockw, "style-panel-inherit")
-        return px if len(set(px)) <= 3 else None
+        if len(set(px)) > 3:
+            return None
+        # Panel Inherit is painted from the Plasma panel artwork and repaints
+        # asynchronously.  A flat band alone can still be the previous Tinted
+        # background, so wait until the colour actually moved away from it;
+        # otherwise the comparison below pairs a stale Tinted sample with the
+        # new Acrylic one.
+        if max(abs(a - b) for a, b in zip(mean(px), expected_tint)) < 8:
+            return None
+        return px
 
     inherited = wait_until(inherited_panel, timeout=20, message="flat Panel Inherit color before enabling Acrylic")
     pick(kdockw, "Style", "Acrylic")
