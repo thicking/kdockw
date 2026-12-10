@@ -145,11 +145,11 @@ a core-note fallback, and non-ELF input.
 ## Candidate
 
 - Production: `build/v080-production-release/bin/kdockw`,
-  `0.8.0-beta.4`, Build ID `a559e92e01ca72de1f61c177881a5409b214236f`,
-  SHA-256 `e4fd0b5cf9576cc483be40679cf683997222d251cedfc851f6ea759f18f09d10`.
+  `0.8.0-beta.4`, Build ID `0777c47da8f6cd65d5fcc69b0aca4d523b2ff09f`,
+  SHA-256 `4ab5deecc0ff2a7855a793c1b776f14fb2bc41b0b4f618c97a71f8c4d44b1f62`.
 - Diagnostic stage: `build/v080-diagnostic-release/stage/bin/kdockw`,
-  `0.8.0-dev`, Build ID `751dd2a1604b3eed9ee1dd133c613ce223fa13f6`,
-  SHA-256 `ee02611d9979b7d4f4a9898eefd3326b44b32b5e59f403b3abf736051f1d798f`.
+  `0.8.0-dev`, Build ID `0ad95618415281e9b5f43088bd2408db77b4ff63`,
+  SHA-256 `26a12efde19817fae2edb4d497c25772c68efb5fbebe3535fd13c3abed564cb8`.
   The source binary has the same Build ID.
 - Diagnostic profile: `diagnostics/v080-dev/profiles/ci-blockers-review`,
   copied from the current production config (6877 bytes, SHA-256
@@ -165,6 +165,7 @@ a core-note fallback, and non-ELF input.
 - `8a4c9a8` — QA links
 - `44900e8` — staged candidate hash
 - `26f0ea7` — normalize raster cache identity
+- `a345208` — bound queued image-provider requests
 
 ## Pending
 
