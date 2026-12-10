@@ -27,6 +27,8 @@ QtObject {
     }
     property int floatingPadding: 3
     property int iconCacheVersion: 0
+    property bool iconRefreshHold: false
+    function setIconRefreshHold(hold) { iconRefreshHold = hold }
     property int tooltipReserve: 0
     property rect screenGeometry: Qt.rect(0, 0, 800, 240)
     property rect availableGeometry: Qt.rect(0, 0, 0, 0)

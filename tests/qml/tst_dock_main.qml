@@ -1373,6 +1373,46 @@ Item {
             }
         }
 
+        // A widget drag may reorder widgets inside their own zone, but it must
+        // never rewrite the persisted placement slot. The entries model makes a
+        // moved widget adopt the target's slot, so a drop near the task
+        // boundary used to move Trash and the Downloads Stack into the task
+        // zone.
+        function test_widgetDragCannotLeaveItsPlacementZone() {
+            addMixedPinnedRows()
+            const trashId = "widget:trash:placement-zone"
+            const mediaId = "widget:media-player:placement-zone"
+            DockModel.tasksModel.addTask({
+                display: "Trash", entryId: trashId, entryType: "builtInWidget",
+                widgetKind: "trash", placementSlot: "end", isPinned: true,
+                IconName: "user-trash", IsWindow: false,
+            })
+            DockModel.tasksModel.addTask({
+                display: "Media", entryId: mediaId, entryType: "builtInWidget",
+                widgetKind: "mediaPlayer", placementSlot: "end", isPinned: true,
+                IsWindow: false,
+            })
+            let dock = makeDock(6)
+            const trashIndex = DockModel.dockPresentationModel.dockIndexForEntryId(trashId)
+            const mediaIndex = DockModel.dockPresentationModel.dockIndexForEntryId(mediaId)
+            verify(trashIndex >= 0 && mediaIndex >= 0)
+
+            const taskId = DockModel.dockPresentationModel.entryIdForDockIndex(0)
+            verify(taskId && taskId !== trashId)
+            compare(dock.reorderDockEntries(trashId, taskId), false,
+                    "a widget must not be dragged into the task zone")
+            compare(DockModel.dockPresentationModel.dockIndexForEntryId(trashId), trashIndex,
+                    "the refused drag must not move the widget")
+            compare(DockModel.dockPresentationModel.placementSlotForDockIndex(trashIndex), "end",
+                    "the refused drag must not change the widget zone")
+
+            verify(dock.reorderDockEntries(trashId, mediaId),
+                   "reordering two end-slot widgets must still work")
+            compare(DockModel.dockPresentationModel.placementSlotForDockIndex(
+                        DockModel.dockPresentationModel.dockIndexForEntryId(trashId)), "end",
+                    "a same-zone widget move keeps the end slot")
+        }
+
         function test_combinedTaskZonesAllowCrossZoneTaskReorder() {
             addMixedPinnedRows()
             DockSettings.separateLaunchers = false

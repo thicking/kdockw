@@ -289,6 +289,12 @@ TEST_CASE("Dock presentation model places built-in widgets in slots without task
     CHECK(model.taskIndexForDockIndex(4) == -1);
     CHECK(model.isPinnedDockIndex(0));
     CHECK_FALSE(model.isPinnedDockIndex(3));
+    CHECK(model.placementSlotForDockIndex(0) == QStringLiteral("start"));
+    CHECK(model.placementSlotForDockIndex(1) == QStringLiteral("center"));
+    CHECK(model.placementSlotForDockIndex(2) == QStringLiteral("center"));
+    CHECK(model.placementSlotForDockIndex(4) == QStringLiteral("end"));
+    CHECK(model.placementSlotForDockIndex(-1).isEmpty());
+    CHECK(model.placementSlotForDockIndex(model.rowCount()).isEmpty());
     CHECK(entries.moveEntryById(start.id, center.id));
 }
 

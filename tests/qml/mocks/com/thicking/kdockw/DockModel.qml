@@ -199,7 +199,7 @@ QtObject {
             if (hasTrash) return ""
             const id = "widget:trash:mock-" + (++_nextWidgetId)
             append({ entryId: id, entryType: "builtInWidget", widgetKind: "trash",
-                     placementSlot: slot || "end", widgetSize: 0, widgetVisible: true })
+                     placementSlot: slot || "end", widgetSize: 0, widgetVisible: true, isPinned: true })
             return id
         }
         function entryIdAt(row) { return row >= 0 && row < count ? get(row).entryId : "" }
@@ -207,13 +207,13 @@ QtObject {
         function appendSeparator(slot) {
             const id = "widget:separator:mock-" + (++_nextWidgetId)
             append({ entryId: id, entryType: "builtInWidget", widgetKind: "separator",
-                     placementSlot: slot || "center", widgetSize: 0, widgetVisible: true })
+                     placementSlot: slot || "center", widgetSize: 0, widgetVisible: true, isPinned: true })
             return id
         }
         function appendSpacer(size, slot) {
             const id = "widget:spacer:mock-" + (++_nextWidgetId)
             append({ entryId: id, entryType: "builtInWidget", widgetKind: "spacer",
-                     placementSlot: slot || "center", widgetSize: size, widgetVisible: true })
+                     placementSlot: slot || "center", widgetSize: size, widgetVisible: true, isPinned: true })
             return id
         }
         function appendApplicationLauncher(slot) {
@@ -221,21 +221,21 @@ QtObject {
             const id = "widget:application-launcher:mock-" + (++_nextWidgetId)
             append({ entryId: id, entryType: "builtInWidget", widgetKind: "applicationLauncher",
                      iconName: "start-here-kde", iconIsCustom: false,
-                     placementSlot: slot || "center", widgetSize: 0, widgetVisible: true })
+                     placementSlot: slot || "center", widgetSize: 0, widgetVisible: true, isPinned: true })
             return id
         }
         function appendMediaPlayer(slot) {
             if (hasMediaPlayer) return ""
             const id = "widget:media-player:mock-" + (++_nextWidgetId)
             append({ entryId: id, entryType: "builtInWidget", widgetKind: "mediaPlayer",
-                     placementSlot: slot || "end", widgetSize: 0, widgetVisible: true })
+                     placementSlot: slot || "end", widgetSize: 0, widgetVisible: true, isPinned: true })
             return id
         }
         function appendDownloadsStack(slot) {
             if (hasDownloadsStack) return ""
             const id = "widget:downloads-stack:mock-" + (++_nextWidgetId)
             append({ entryId: id, entryType: "builtInWidget", widgetKind: "downloadsStack",
-                     placementSlot: slot || "end", widgetSize: 0, widgetVisible: true })
+                     placementSlot: slot || "end", widgetSize: 0, widgetVisible: true, isPinned: true })
             return id
         }
         function setBuiltInWidgetIcon(entryId, iconName) {

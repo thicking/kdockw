@@ -699,6 +699,17 @@ Item {
         const targetPinned = isPinnedDockIndex(toDockIndex)
         const sourceWidget = entryTypeAtDockIndex(fromDockIndex) === "builtInWidget"
         const targetWidget = entryTypeAtDockIndex(toDockIndex) === "builtInWidget"
+        if (sourceWidget) {
+            // Widgets keep the zone the user chose in Settings. A dock drag may
+            // reorder widgets inside one zone, but it must never move Trash or
+            // the Downloads Stack into the task zone: the entries model makes a
+            // moved widget adopt the target's slot, which silently rewrote the
+            // persisted placement after a drag near the task boundary.
+            const sourceSlot = DockModel.dockPresentationModel.placementSlotForDockIndex(fromDockIndex)
+            const targetSlot = DockModel.dockPresentationModel.placementSlotForDockIndex(toDockIndex)
+            if (sourceSlot !== targetSlot)
+                return false
+        }
         if ((sourceWidget || targetWidget) && sourcePinned && targetPinned) {
             return DockModel.moveDockEntry(sourceEntryId, targetEntryId)
         }
@@ -1016,6 +1027,11 @@ Item {
     property bool _dragPending: false      // press-hold started but not yet moved enough
     property bool _dragWasActive: false     // was drag active during this press cycle (suppress click)
     readonly property real _dragThreshold: 10
+
+    // Keep icon sources stable while the pointer can start or finish a reorder:
+    // a global icon refresh in that window reloads every icon under the hand.
+    on_DragPendingChanged: DockView.setIconRefreshHold(_dragPending || _dragActive)
+    on_DragActiveChanged: DockView.setIconRefreshHold(_dragPending || _dragActive)
 
     Timer {
         id: dragHoldTimer

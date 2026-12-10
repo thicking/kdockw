@@ -74,6 +74,10 @@ public:
     Q_INVOKABLE int dockIndexForTaskIndex(int taskIndex) const;
     Q_INVOKABLE int dockIndexForEntryId(const QString &entryId) const;
     Q_INVOKABLE QString entryIdForDockIndex(int dockIndex) const;
+
+    /// Authored placement slot ("start", "center", "end") of a presentation
+    /// row. Task rows and center widgets report "center".
+    Q_INVOKABLE QString placementSlotForDockIndex(int dockIndex) const;
     Q_INVOKABLE bool isPinnedDockIndex(int dockIndex) const;
     Q_INVOKABLE QVariantList zoomLayoutSpecs(qreal iconSize) const;
     [[nodiscard]] QVariantList allZoomLayoutSpecs(qreal iconSize) const;

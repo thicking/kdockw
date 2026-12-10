@@ -318,6 +318,10 @@ void DockView::initialize(TaskManager::TasksModel *tasksModel,
     // the Image can pick up the ready QImage. This is not an icon-theme
     // invalidation: the provider's raster cache remains valid.
     connect(m_iconProvider, &TaskIconProvider::iconReady, this, [this] {
+        if (m_iconRefreshHold) {
+            m_iconRefreshPending = true;
+            return;
+        }
         if (m_iconCacheRefreshScheduled) {
             return;
         }
@@ -974,6 +978,23 @@ TaskIconProvider *DockView::iconProvider() const
 QScreen *DockView::dockScreen() const
 {
     return m_dockScreen ? m_dockScreen.data() : screen();
+}
+
+void DockView::setIconRefreshHold(bool hold)
+{
+    if (m_iconRefreshHold == hold) {
+        return;
+    }
+    m_iconRefreshHold = hold;
+    if (hold || !m_iconRefreshPending || m_iconCacheRefreshScheduled) {
+        return;
+    }
+    m_iconRefreshPending = false;
+    m_iconCacheRefreshScheduled = true;
+    QTimer::singleShot(0, this, [this] {
+        m_iconCacheRefreshScheduled = false;
+        bumpIconCacheVersion();
+    });
 }
 
 void DockView::bumpIconCacheVersion()

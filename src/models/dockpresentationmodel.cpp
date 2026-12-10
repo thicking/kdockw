@@ -362,6 +362,14 @@ QString DockPresentationModel::entryIdForDockIndex(int dockIndex) const
     return m_rows.at(dockIndex).entryId;
 }
 
+QString DockPresentationModel::placementSlotForDockIndex(int dockIndex) const
+{
+    if (dockIndex < 0 || dockIndex >= visibleRowCount() || dockIndex >= m_rows.size()) {
+        return {};
+    }
+    return m_rows.at(dockIndex).placementSlot;
+}
+
 bool DockPresentationModel::isPinnedDockIndex(int dockIndex) const
 {
     return dockIndex >= 0 && dockIndex < visibleRowCount() && dockIndex < m_rows.size()

@@ -263,6 +263,22 @@ QString MockTasksModel::entryIdForDockIndex(int dockIndex) const
     return idx.data(MockAbstractTasksModel::AppId).toString();
 }
 
+QString MockTasksModel::placementSlotForDockIndex(int dockIndex) const
+{
+    if (dockIndex < 0 || dockIndex >= rowCount()) {
+        return {};
+    }
+    const QModelIndex idx = index(dockIndex, 0);
+    const auto names = roleNames();
+    for (auto it = names.cbegin(); it != names.cend(); ++it) {
+        if (it.value() == QByteArrayLiteral("placementSlot")) {
+            const QString slot = idx.data(it.key()).toString();
+            return slot.isEmpty() ? QStringLiteral("center") : slot;
+        }
+    }
+    return QStringLiteral("center");
+}
+
 bool MockTasksModel::isPinnedDockIndex(int dockIndex) const
 {
     if (dockIndex < 0 || dockIndex >= rowCount()) {

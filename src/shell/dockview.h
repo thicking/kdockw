@@ -135,6 +135,11 @@ public:
     /// Update the dock edge and recalculate surface size.
     void setEdge(DockPlatform::Edge edge);
 
+    /// Hold icon-source refreshes while the user reorders dock items. A queued
+    /// iconReady otherwise changes every icon URL mid-drag and makes the row
+    /// reload and repaint under the pointer.
+    Q_INVOKABLE void setIconRefreshHold(bool hold);
+
     /// Height of the visible panel bar + floating padding (excludes zoom overflow).
     /// Used for preview surface margin to ensure seamless input region adjacency.
     [[nodiscard]] int panelBarHeight() const;
@@ -339,6 +344,8 @@ private:
     IconDiagnostics *m_iconDiagnostics = nullptr;
     int m_iconCacheVersion = 0;
     bool m_iconCacheRefreshScheduled = false;
+    bool m_iconRefreshHold = false;
+    bool m_iconRefreshPending = false;
     int m_tooltipReserve = 0;
     bool m_geometryTraceEnabled = false;
     QString m_geometryTraceAfterFrame;
