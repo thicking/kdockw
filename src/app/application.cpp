@@ -246,6 +246,7 @@ void Application::connectSettingsAutoSave(KDockWSettings *settings, QObject *con
     connect(settings, &KDockWSettings::ReserveScreenSpaceChanged, context, saveSettings);
     connect(settings, &KDockWSettings::ReservationStrategyChanged, context, saveSettings);
     connect(settings, &KDockWSettings::SeparateLaunchersChanged, context, saveSettings);
+    connect(settings, &KDockWSettings::TaskZoneSeparatorVisibleChanged, context, saveSettings);
     connect(settings, &KDockWSettings::ApplicationLauncherStyleChanged, context, saveSettings);
     connect(settings, &KDockWSettings::ApplicationLauncherCompactCloseButtonChanged, context, saveSettings);
     connect(settings, &KDockWSettings::ApplicationLauncherShowPageCounterChanged, context, saveSettings);
@@ -558,7 +559,7 @@ int Application::run(const KAboutData &aboutData)
     });
     connect(s, &KDockWSettings::MediaPlayerEnabledChanged, this, [this]() {
         if (m_settings->mediaPlayerEnabled() && !m_dockModel->dockEntriesModel()->hasMediaPlayer()) {
-            m_dockModel->dockEntriesModel()->appendMediaPlayer(QStringLiteral("end"));
+            m_dockModel->dockEntriesModel()->appendMediaPlayer(QStringLiteral("center"));
         }
         m_dockModel->setMediaPlayerEnabled(m_settings->mediaPlayerEnabled());
     });

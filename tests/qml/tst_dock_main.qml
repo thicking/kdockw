@@ -574,6 +574,30 @@ Item {
             mouseRelease(stage, point.x, point.y, Qt.LeftButton)
         }
 
+        function test_taskZoneSeparatorCanBeHiddenWithoutChangingZones() {
+            addSeparatedTasks()
+            let dock = makeDock(4)
+            let separator = separatorOf(dock)
+            verify(separator && separator.visible, "the divider must start visible")
+            const boundary = dock.taskZoneBoundary
+            compare(boundary, 2)
+
+            DockSettings.taskZoneSeparatorVisible = false
+            tryVerify(() => !separator.visible, 2000,
+                      "hiding the divider must remove the line")
+            compare(dock.taskZoneBoundary, boundary,
+                    "hiding the divider must not move the logical zone boundary")
+            const pinnedId = DockModel.dockPresentationModel.entryIdForDockIndex(0)
+            const runningId = DockModel.dockPresentationModel.entryIdForDockIndex(3)
+            verify(pinnedId && runningId)
+            compare(dock.reorderDockEntries(pinnedId, runningId), false,
+                    "the pinned/running zone boundary must survive a hidden divider")
+
+            DockSettings.taskZoneSeparatorVisible = true
+            tryVerify(() => separator.visible, 2000,
+                      "the divider must come back when the setting is re-enabled")
+        }
+
         function test_builtinSeparatorMatchesTaskManagerInDockCoordinates_data() {
             const rows = []
             for (const edge of [0, 1, 2, 3]) {
@@ -5036,6 +5060,35 @@ Item {
             tryVerify(() => !addTrash.enabled)
             compare(addTrash.text, "Trash already added")
             compare(DockModel.dockEntriesModel.appendTrash("end"), "")
+            manager.close()
+        }
+
+        // New widgets belong to the app zone (center), so the presentation puts
+        // them after the pinned apps and before the running-task rows. The
+        // entries already on the dock keep their order.
+        function test_widgetManagerAddsWidgetsToTheAppZone() {
+            const dock = makeDock(0)
+            const manager = dock.builtInWidgetManager
+            manager.open()
+            tryVerify(() => manager.opened)
+            const before = []
+            for (let i = 0; i < DockModel.dockEntriesModel.count; ++i)
+                before.push(DockModel.dockEntriesModel.get(i).entryId)
+
+            for (const name of ["addTrashWidgetButton", "addDownloadsStackButton",
+                                "addMediaPlayerWidgetButton"]) {
+                const button = findChild(manager, name)
+                verify(button, name + " missing")
+                verify(button.enabled, name + " disabled")
+                button.clicked()
+            }
+            tryVerify(() => DockModel.dockEntriesModel.count === before.length + 3)
+            for (let i = before.length; i < DockModel.dockEntriesModel.count; ++i)
+                compare(DockModel.dockEntriesModel.get(i).placementSlot, "center",
+                        "a new widget must join the app zone")
+            for (let i = 0; i < before.length; ++i)
+                compare(DockModel.dockEntriesModel.get(i).entryId, before[i],
+                        "adding widgets must not reorder existing entries")
             manager.close()
         }
 

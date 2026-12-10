@@ -8,6 +8,14 @@ carried forward from the Krema-based development period.
 
 ## [Unreleased]
 
+### Added
+
+- Added an option to hide the divider between pinned apps and running windows without changing the two dock areas.
+
+### Improved
+
+- New widgets now start in the app area, after the pinned apps and before running windows, instead of at the far end of the dock.
+
 ### Fixed
 
 - Fixed a dock crash when application icons were loaded while windows appeared quickly, by resolving and rasterizing theme icons on the GUI thread instead of in a QML image-provider worker.

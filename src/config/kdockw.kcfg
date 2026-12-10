@@ -662,6 +662,11 @@
       <label>Separate pinned and running applications</label>
       <default>true</default>
     </entry>
+
+    <entry name="TaskZoneSeparatorVisible" type="Bool">
+      <label>Show the separator between pinned and running applications</label>
+      <default>true</default>
+    </entry>
   </group>
   <group name="ApplicationLauncher">
     <entry name="ApplicationLauncherStyle" type="String">

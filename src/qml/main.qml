@@ -3007,6 +3007,7 @@ Item {
             readonly property real thickness: root.taskZoneSeparatorThickness
             readonly property real length: Math.min(DockView.effectiveIconSize, Kirigami.Units.gridUnit * 2)
             visible: hasBoundary && pinnedItem !== null && runningItem !== null
+                     && DockSettings.taskZoneSeparatorVisible
             verticalDock: DockView.isVertical
             lineLength: length
             lineThickness: thickness
@@ -3820,7 +3821,7 @@ Item {
                         Accessible.description: widgetManager.hasDownloadsStack
                             ? i18n("The dock already has a Downloads Stack widget.")
                             : i18n("Add the XDG Downloads folder as an interactive stack.")
-                        onClicked: DockModel.dockEntriesModel.appendDownloadsStack("end")
+                        onClicked: DockModel.dockEntriesModel.appendDownloadsStack("center")
                     }
                     QQC2.Button {
                         text: i18n("Add separator")
@@ -3836,7 +3837,7 @@ Item {
                         Accessible.description: widgetManager.hasMediaPlayer
                             ? i18n("The dock already has a media player widget.")
                             : i18n("Add the single media player widget for all MPRIS sources.")
-                        onClicked: DockModel.dockEntriesModel.appendMediaPlayer("end")
+                        onClicked: DockModel.dockEntriesModel.appendMediaPlayer("center")
                     }
                     QQC2.Button {
                         text: i18n("Add spacer")
@@ -3862,7 +3863,7 @@ Item {
                         Accessible.description: widgetManager.hasTrash
                             ? i18n("The dock already has a Trash widget.")
                             : i18n("Add a Trash widget that shows when the trash is full and takes dropped files.")
-                        onClicked: DockModel.dockEntriesModel.appendTrash("end")
+                        onClicked: DockModel.dockEntriesModel.appendTrash("center")
                     }
                 }
 

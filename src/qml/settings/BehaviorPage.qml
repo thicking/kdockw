@@ -698,6 +698,18 @@ SettingsPage {
 
         FormCard.FormDelegateSeparator {}
 
+        FormCard.FormSwitchDelegate {
+            visible: DockSettings.separateLaunchers
+            text: i18n("Show the divider")
+            description: i18n("The divider separates pinned apps from running windows. Hiding it keeps both areas separate for drag and drop.")
+            checked: DockSettings.taskZoneSeparatorVisible
+            onToggled: DockSettings.taskZoneSeparatorVisible = checked
+        }
+
+        FormCard.FormDelegateSeparator {
+            visible: DockSettings.separateLaunchers
+        }
+
         FormCard.FormComboBoxDelegate {
             text: i18n("Single window click action")
             displayMode: FormCard.FormComboBoxDelegate.Dialog
