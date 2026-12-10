@@ -97,6 +97,39 @@ void requireColorAtCenter(const QPixmap &pixmap, const QColor &expected)
     REQUIRE(actual.blue() == expected.blue());
 }
 
+/// Process GUI events until at least `count` signals arrived or the timeout expires.
+bool waitForSignalCount(const QSignalSpy &spy, int count, int timeoutMs = 5000)
+{
+    QElapsedTimer timer;
+    timer.start();
+    while (spy.count() < count && timer.elapsed() < timeoutMs) {
+        QCoreApplication::processEvents(QEventLoop::AllEvents, 20);
+        QThread::msleep(1);
+    }
+    return spy.count() >= count;
+}
+
+/// Keep processing GUI events until no signal arrived for `idleMs`.
+int drainUntilIdle(const QSignalSpy &spy, int idleMs = 500, int timeoutMs = 20000)
+{
+    QElapsedTimer total;
+    total.start();
+    QElapsedTimer idle;
+    idle.start();
+    int last = spy.count();
+    while (total.elapsed() < timeoutMs) {
+        QCoreApplication::processEvents(QEventLoop::AllEvents, 20);
+        QThread::msleep(1);
+        if (spy.count() != last) {
+            last = spy.count();
+            idle.restart();
+        } else if (idle.elapsed() >= idleMs) {
+            break;
+        }
+    }
+    return spy.count();
+}
+
 } // namespace
 
 TEST_CASE("TaskIconProvider renders registered raw artwork", "[taskiconprovider][raw]")
@@ -490,4 +523,120 @@ TEST_CASE("TaskIconProvider handles concurrent SVG theme requests at several siz
         CHECK(actual.alpha() > 200);
         CHECK(actual.rgb() == expected.rgb());
     }
+}
+
+TEST_CASE("TaskIconProvider bounds and retries a burst of queued image requests", "[taskiconprovider][threading][queue]")
+{
+    Q_UNUSED(guiApplication());
+
+    kdockw::TaskIconProvider provider(false);
+    // The static raw-icon cache holds 256 entries, so stay below that limit and
+    // multiply the request count with distinct requested sizes instead.
+    constexpr int kIcons = 200;
+    const QList<QSize> sizes{QSize(32, 32), QSize(48, 48), QSize(56, 56)};
+    const int totalRequests = kIcons * static_cast<int>(sizes.size());
+
+    QStringList keys;
+    keys.reserve(kIcons);
+    for (int i = 0; i < kIcons; ++i) {
+        const QString key = QStringLiteral("raw:queue-bound-%1").arg(i);
+        keys.append(key);
+        kdockw::TaskIconProvider::registerRawIcon(
+            key, coloredIcon(QColor(40 + i % 180, 100, 150), QRect(0, 0, 32, 32)));
+    }
+
+    QSignalSpy ready(&provider, &kdockw::TaskIconProvider::iconReady);
+    std::thread burst([&] {
+        for (const QString &key : keys) {
+            for (const QSize &size : sizes) {
+                provider.requestImage(key, nullptr, size);
+            }
+        }
+    });
+    burst.join();
+
+    // A burst of 600 unique sources must not enqueue 600 GUI renders. The
+    // provider caps its pending renders at 256 and answers the rest with a
+    // placeholder that a later QML refresh replaces.
+    const int firstBatch = drainUntilIdle(ready);
+    CHECK(firstBatch == 256);
+    CHECK(firstBatch < totalRequests);
+
+    // Each iconReady() makes QML re-request every source. Cached rasters are
+    // served without a render, and each pass queues at most the fixed capacity
+    // until every icon is delivered. This must converge, not loop forever.
+    int passes = 1;
+    while (ready.count() < totalRequests && passes < 10) {
+        const int beforePass = ready.count();
+        std::thread refresh([&] {
+            for (const QString &key : keys) {
+                for (const QSize &size : sizes) {
+                    provider.requestImage(key, nullptr, size);
+                }
+            }
+        });
+        refresh.join();
+        const int delivered = drainUntilIdle(ready) - beforePass;
+        CHECK(delivered <= 256);
+        CHECK(delivered > 0);
+        ++passes;
+    }
+    CHECK(ready.count() == totalRequests);
+    CHECK(passes == 3);
+
+    // With every source cached the provider quiesces: no further render and no
+    // further iconReady churn, so QML cannot enter a refresh loop.
+    const int settled = ready.count();
+    QElapsedTimer idleWindow;
+    idleWindow.start();
+    while (idleWindow.elapsed() < 400) {
+        QCoreApplication::processEvents(QEventLoop::AllEvents, 20);
+        QThread::msleep(1);
+    }
+    CHECK(ready.count() == settled);
+}
+
+TEST_CASE("TaskIconProvider discards worker rasters across a cache generation", "[taskiconprovider][theme][invalidation]")
+{
+    Q_UNUSED(guiApplication());
+
+    kdockw::TaskIconProvider provider(false);
+    const QString key = QStringLiteral("raw:theme-generation-5e17");
+    const QColor before(70, 130, 60);
+    const QColor after(60, 70, 190);
+    const QSize size(32, 32);
+
+    kdockw::TaskIconProvider::registerRawIcon(key, coloredIcon(before, QRect(0, 0, 32, 32)));
+
+    QSignalSpy ready(&provider, &kdockw::TaskIconProvider::iconReady);
+    QImage workerImage;
+    std::thread first([&] {
+        workerImage = provider.requestImage(key, nullptr, size);
+    });
+    first.join();
+    CHECK(workerImage.size() == size);
+    CHECK(workerImage.pixelColor(16, 16).alpha() == 0);
+    REQUIRE(waitForSignalCount(ready, 1));
+
+    // The worker-side cache now serves the rendered raster.
+    CHECK(provider.requestImage(key, nullptr, size).pixelColor(16, 16).rgb() == before.rgb());
+
+    // This is the theme-change path DockView uses on KIconLoader::iconChanged:
+    // clearCache() advances the generation, so a worker request cannot return
+    // the stale raster even though the QML source key is unchanged.
+    provider.clearCache();
+    kdockw::TaskIconProvider::registerRawIcon(key, coloredIcon(after, QRect(0, 0, 32, 32)));
+
+    QImage staleCandidate;
+    std::thread second([&] {
+        staleCandidate = provider.requestImage(key, nullptr, size);
+    });
+    second.join();
+    CHECK(staleCandidate.size() == size);
+    CHECK(staleCandidate.pixelColor(16, 16).alpha() == 0);
+
+    REQUIRE(waitForSignalCount(ready, 2));
+    const QColor refreshed = provider.requestImage(key, nullptr, size).pixelColor(16, 16);
+    CHECK(refreshed.alpha() > 200);
+    CHECK(refreshed.rgb() == after.rgb());
 }

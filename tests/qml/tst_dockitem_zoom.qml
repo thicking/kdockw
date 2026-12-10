@@ -123,6 +123,28 @@ Item {
             verify(z[0] > 1.0, "second neighbours still attenuated-zoomed, got " + z[0])
         }
 
+        // Magnification must transform the already-rasterized icon. If the
+        // source or its sourceSize changed with the zoom, every hover frame
+        // would re-request and re-rasterize the icon instead of scaling a
+        // cached texture.
+        function test_iconSourceIsStableWhileZooming() {
+            let row = makeRow(5)
+            let item = row.itemAt(2)
+            let image = findChild(item, "dockItemIconImage")
+            verify(image, "icon image not found")
+            let restSource = image.source
+            let restWidth = image.sourceSize.width
+            let restHeight = image.sourceSize.height
+            verify(restWidth > 0 && restHeight > 0, "icon has no source size")
+
+            hover(row, item.itemCenterX)
+            verify(item.zoomScale > 1.5, "item did not zoom, got " + item.zoomScale)
+
+            compare(image.sourceSize.width, restWidth)
+            compare(image.sourceSize.height, restHeight)
+            compare(String(image.source), String(restSource))
+        }
+
         function test_pointerBetweenItemsZoomsBothEqually() {
             let row = makeRow(4)
             let mid = (row.itemAt(1).itemCenterX + row.itemAt(2).itemCenterX) / 2
