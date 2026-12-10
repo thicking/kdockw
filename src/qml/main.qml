@@ -2,6 +2,7 @@
 // SPDX-FileCopyrightText: 2026 Krema Contributors
 
 import QtQuick
+import QtQuick.Window
 import QtQuick.Controls as QQC2
 import QtQuick.Effects
 import QtQuick.Layouts
@@ -54,6 +55,7 @@ Item {
         return -1
     }
     readonly property real taskZoneSeparatorThickness: 1
+    readonly property real taskZoneSeparatorLength: Math.min(DockView.effectiveIconSize, Kirigami.Units.gridUnit * 2)
     readonly property var taskZoneSeparatorItems: {
         const revision = dockRepeater.layoutRevision
         const boundary = taskZoneBoundary
@@ -3005,7 +3007,7 @@ Item {
             }
             readonly property real secondaryCenter: root.taskZoneSeparatorSecondaryCenter
             readonly property real thickness: root.taskZoneSeparatorThickness
-            readonly property real length: Math.min(DockView.effectiveIconSize, Kirigami.Units.gridUnit * 2)
+            readonly property real length: root.taskZoneSeparatorLength
             visible: hasBoundary && pinnedItem !== null && runningItem !== null
                      && DockSettings.taskZoneSeparatorVisible
             verticalDock: DockView.isVertical

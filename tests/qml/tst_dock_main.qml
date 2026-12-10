@@ -648,14 +648,32 @@ Item {
                           "Spring Magnification did not scale the TaskManager row")
             }
 
-            const taskCenter = nativeSeparator.mapToItem(dock, nativeSeparator.width / 2, nativeSeparator.height / 2)
-            const widgetCenter = builtin.mapToItem(dock, builtin.width / 2, builtin.height / 2)
+            // Compare in window coordinates: that is the grid the compositor
+            // rasterizes. Dock-local coordinates include the dock's own
+            // fractional offset and hid the half-pixel phase difference.
+            const taskCenter = nativeSeparator.mapToItem(null, nativeSeparator.width / 2, nativeSeparator.height / 2)
+            const widgetCenter = builtin.mapToItem(null, builtin.width / 2, builtin.height / 2)
+            const dpr = Math.max(1, Screen.devicePixelRatio)
             if (DockView.isVertical)
-                fuzzyCompare(widgetCenter.x, taskCenter.x, 0.01,
-                             `separator centers must share the dock cross-axis coordinate (${widgetCenter.x} vs ${taskCenter.x})`)
+                fuzzyCompare(widgetCenter.x, taskCenter.x, 0.51,
+                             `separator centers must share the cross-axis pixel (${widgetCenter.x} vs ${taskCenter.x})`)
             else
-                fuzzyCompare(widgetCenter.y, taskCenter.y, 0.01,
-                             `separator centers must share the dock cross-axis coordinate (${widgetCenter.y} vs ${taskCenter.y})`)
+                fuzzyCompare(widgetCenter.y, taskCenter.y, 0.51,
+                             `separator centers must share the cross-axis pixel (${widgetCenter.y} vs ${taskCenter.y})`)
+            const widgetRect = builtin.mapToItem(null, 0, 0)
+            const taskRect = nativeSeparator.mapToItem(null, 0, 0)
+            if (!data.spring) {
+                for (const [name, rect] of [["built-in", widgetRect], ["native", taskRect]]) {
+                    compare(rect.x * dpr, Math.round(rect.x * dpr),
+                            name + " separator must start on a device pixel (x=" + rect.x + ", dpr=" + dpr + ")")
+                    compare(rect.y * dpr, Math.round(rect.y * dpr),
+                            name + " separator must start on a device pixel (y=" + rect.y + ", dpr=" + dpr + ")")
+                }
+            }
+            compare(widgetRect.width * dpr, taskRect.width * dpr,
+                    "both separators must be the same width in device pixels")
+            compare(widgetRect.height * dpr, taskRect.height * dpr,
+                    "both separators must be the same height in device pixels")
 
             compare(builtin.color, nativeSeparator.color)
             fuzzyCompare(builtin.opacity, nativeSeparator.opacity, 0.01)

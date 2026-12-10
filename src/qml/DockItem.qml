@@ -1032,7 +1032,9 @@ Item {
 
         // The single icon-opacity setting applies identically to every task.
         // Drag feedback and attention blinking remain transient visual effects.
-        opacity: (dockItem.isDragSource ? 0.3 : 1.0) * DockSettings.iconOpacity * dockItem._blinkOpacity
+        opacity: dockItem.isBuiltInWidget && dockItem.model.widgetKind === "separator"
+            ? 1.0
+            : (dockItem.isDragSource ? 0.3 : 1.0) * DockSettings.iconOpacity * dockItem._blinkOpacity
 
         Behavior on opacity {
             // Disable during blink animation — rapid _blinkOpacity changes cause
@@ -1206,7 +1208,9 @@ Item {
         objectName: "builtInSeparator"
         visible: dockItem.isBuiltInWidget && dockItem.model.widgetKind === "separator"
         verticalDock: DockView.isVertical
-        lineLength: Math.min(dockItem.iconSize, Kirigami.Units.gridUnit * 2)
+        lineLength: dockItem.dockRoot
+            ? dockItem.dockRoot.taskZoneSeparatorLength
+            : Math.min(dockItem.iconSize, Kirigami.Units.gridUnit * 2)
         lineThickness: dockItem.dockRoot ? dockItem.dockRoot.taskZoneSeparatorThickness : 1
         primaryPosition: DockView.isVertical ? dockItem.height / 2 : dockItem.width / 2
         crossAxisPosition: dockItem.dockRoot

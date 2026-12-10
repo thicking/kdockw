@@ -21,6 +21,7 @@ carried forward from the Krema-based development period.
 - Fixed a dock crash when application icons were loaded while windows appeared quickly, by resolving and rasterizing theme icons on the GUI thread instead of in a QML image-provider worker.
 - Fixed Trash and the Downloads Stack moving into the task area after a drag near the running windows. Widget placement now changes only in Settings.
 - Fixed dock icons reloading under the pointer during drag-and-drop, which could make the row jump while reordering.
+- Fixed the two dock separators rendering with different sharpness and apparent thickness. Both now use the same length and land on the same pixel grid, including while neighbouring icons are magnified.
 
 ## [0.8.0-beta.4] - 2026-12-09
 
