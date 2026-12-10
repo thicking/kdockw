@@ -13,6 +13,8 @@
 #include <KAboutData>
 
 #include <QDir>
+#include <QElapsedTimer>
+#include <QEventLoop>
 #include <QFile>
 #include <QQmlComponent>
 #include <QQmlContext>
@@ -601,7 +603,14 @@ TEST_CASE("The settings window language selector shows real options and retransl
     CHECK(updateStatusText->property("elide").toInt() == static_cast<int>(Qt::ElideNone));
     updateStatusDetail->setProperty("text", QStringLiteral("GitHub temporarily limits update checks. Try again after tomorrow at 18:30. This sentence exists to force more than one line in the settings card."));
     updateStatusDetail->setProperty("visible", true);
-    QCoreApplication::processEvents();
+    // The wrapped height lands after a deferred QML layout pass. A single
+    // processEvents() is enough on an idle machine but not on a loaded CI
+    // runner, where the label can still report its one-line height.
+    QElapsedTimer layoutTimer;
+    layoutTimer.start();
+    while (updateStatusDetail->property("height").toReal() <= 40.0 && layoutTimer.elapsed() < 2000) {
+        QCoreApplication::processEvents(QEventLoop::AllEvents, 20);
+    }
     CHECK(updateStatusDetail->property("height").toReal() > 40.0);
 #ifdef KDOCKW_DIAGNOSTIC_BUILD
     CHECK(QFile::exists(QStringLiteral(":/qml/settings/DiagnosticUpdateNotificationControls.qml")));
