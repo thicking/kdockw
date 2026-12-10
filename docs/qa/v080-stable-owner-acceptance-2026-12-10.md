@@ -3,10 +3,14 @@
 Date: 2026-12-10
 Branch: `fix/v080-stable-blockers`
 Verified product code before this follow-up: `a9e5c18`
-Follow-up commits: `e0fb09f` and `d4e79d2` (local only, not pushed)
+Follow-up commits: `e0fb09f`, `d4e79d2`, `d04da3c` (local only, not pushed)
 Candidate: `build/v080-diagnostic-release/stage/bin/kdockw`, `0.8.0-dev`,
-Build ID `a5bee7c489259250ef6bed1db17218630ba657cf`,
-SHA-256 `83f7103b569bbc4a078bd1aa1df875166c3cce9e510e5587d154b82780e583e1`.
+Build ID `4d1e618fd5f6b4117464ee3741100a8bd338d4fe`,
+SHA-256 `dffb588cff66fd334b4a8033c828e17700f34100414f540e6c486f5f6b01e18a`.
+
+**Follow-up manual acceptance: 7/7 PASS. DND-REG-01 and DND-REG-02 are
+ACCEPTED / Done.** The accepted DnD paths are frozen; later work must not
+change them without a new defect report.
 
 ## Owner acceptance result
 
@@ -170,13 +174,49 @@ Restore:
 tools/kdockw-v080-dev-stop-and-restore
 ```
 
+## Widget placement and divider follow-up (`d04da3c`)
+
+Four owner requests were checked before implementation.
+
+1. **New widgets default to the app zone.** Implemented. The manager's Add
+   buttons and the live Media Player enable path now append with slot
+   `center`; the presentation places center entries after the pinned apps and
+   before running windows. One-time migration of pre-widget-model
+   configurations keeps its historical `end` placement so existing users are
+   not reordered.
+2. **App/widget separators and the task-manager divider look identical.**
+   Already implemented. Both use `DockSeparator`; the existing
+   `test_builtinSeparatorMatchesTaskManagerInDockCoordinates` covers four
+   edges, icon sizes 32/48/64, Spring on/off and both running-indicator
+   positions, comparing colour, opacity, thickness, length and cross-axis
+   centre. No change was needed.
+3. **The task-manager divider can be hidden without touching zone logic.**
+   Implemented. New persisted setting `TaskZoneSeparatorVisible` (default
+   true) with a switch in Settings -> Behavior -> Tasks; only the drawn line is
+   gated. `taskZoneBoundary`, the pinned/running membership used by drag and
+   drop, and `taskZoneGap` are unchanged.
+4. **Existing user order is preserved.** Implemented by construction: widgets
+   are only appended, no schema migration or reorder runs. The same test that
+   checks the new slot also asserts that all pre-existing entry IDs keep their
+   positions.
+
+New regression tests:
+
+- `test_widgetManagerAddsWidgetsToTheAppZone` — Trash, Downloads Stack and
+  Media Player join the center slot and existing entries do not move.
+- `test_taskZoneSeparatorCanBeHiddenWithoutChangingZones` — the line
+  disappears and returns, `taskZoneBoundary` stays at 2, and a pinned/running
+  cross-zone reorder stays refused.
+- The settings autosave matrix now covers `TaskZoneSeparatorVisible`.
+
 ## Status
 
 - No push, merge, tag, version bump or release. Local commits `e0fb09f`,
-  `d4e79d2` and the QA record are not pushed.
+  `d4e79d2`, `d04da3c` and the QA records are not pushed.
 - QIconLoader race fix and all beta.4 behaviour retained.
 - DND-REG-01: root cause proven, fixed, regression-tested.
 - DND-REG-02: widget zone change proven and fixed; the drag ghost's transparent
   placeholder and the resulting global icon reload are proven and fixed; any
   remaining ordering case needs the trace from the next run.
-- Owner visual acceptance: still required.
+- Owner visual acceptance of DND-REG-01/02: **7/7 PASS, accepted**.
+- Owner acceptance of the four widget/divider requests: still required.
