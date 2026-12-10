@@ -115,6 +115,7 @@ private:
     QCache<QString, QImage> m_imageCache;
     QSet<QString> m_pendingImageKeys;
     static constexpr int kImageCacheMaxCost = 16 * 1024 * 1024;
+    static constexpr int kMaxPendingImageRequests = 256;
 #ifdef KDOCKW_DIAGNOSTIC_BUILD
     bool m_performanceDiagnosticsEnabled = false;
     QMutex m_performanceMutex;

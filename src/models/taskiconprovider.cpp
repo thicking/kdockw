@@ -208,7 +208,12 @@ QImage TaskIconProvider::requestImage(const QString &id, QSize *size, const QSiz
     bool queued = false;
     {
         const QMutexLocker locker(&m_imageCacheMutex);
-        if (!m_pendingImageKeys.contains(cacheKey)) {
+        // Bound the GUI render queue independently of the pixel cache. A burst
+        // of unique windows can otherwise enqueue an unbounded number of
+        // callbacks. Dropped requests receive a placeholder and are retried
+        // after the next iconReady refresh; no request loop is created here.
+        if (!m_pendingImageKeys.contains(cacheKey)
+            && m_pendingImageKeys.size() < kMaxPendingImageRequests) {
             m_pendingImageKeys.insert(cacheKey);
             queued = true;
         }
