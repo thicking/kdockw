@@ -3,10 +3,10 @@
 Date: 2026-12-10
 Branch: `fix/v080-stable-blockers`
 Verified product code before this follow-up: `a9e5c18`
-Follow-up commit: `e0fb09f` (local only, not pushed)
+Follow-up commits: `e0fb09f` and `d4e79d2` (local only, not pushed)
 Candidate: `build/v080-diagnostic-release/stage/bin/kdockw`, `0.8.0-dev`,
-Build ID `4b61cec8d2cb1b60823e050692d536b4f8bcb4eb`,
-SHA-256 `9425e3b7e8348514f2eae4d18e11f309bba4ae5c6ecfdb6edaf27a1b823007d2`.
+Build ID `a5bee7c489259250ef6bed1db17218630ba657cf`,
+SHA-256 `83f7103b569bbc4a078bd1aa1df875166c3cce9e510e5587d154b82780e583e1`.
 
 ## Owner acceptance result
 
@@ -101,10 +101,18 @@ Regression test: `tst_dock_main.qml::test_widgetDragCannotLeaveItsPlacementZone`
 - No index or identity defect was reproduced in code or tests. The widget
   cross-zone move from DND-REG-01 is the only proven persistent order change
   besides the intended pinned swap.
-- A second, real candidate for the *visual* "order and position" complaint:
-  every queued `iconReady()` bumped `DockView.iconCacheVersion`, which is part
-  of every dock icon's source URL. All icons reloaded under the pointer during
-  a drag. `DockView::setIconRefreshHold()` now holds those refreshes while a
+- Proven candidate-specific drag defect (`d4e79d2`): the floating drag ghost
+  built its own `image://icon/<name>?v=<version>` URL and requested
+  `sourceSize` = the resting icon size, while the dock item requests
+  `iconSize * maxZoomFactor * devicePixelRatio`. That is a different provider
+  cache key, so the asynchronous provider returned its transparent placeholder
+  for the ghost. The queued render then emitted `iconReady()`, which bumped the
+  global `iconCacheVersion` and reloaded every dock icon under the pointer
+  during the drag. The ghost now reuses the source item's own
+  `resolvedIconSource`/`resolvedIconSourceSize`, so it shows the already-loaded
+  raster. Regression test:
+  `tst_dock_main.qml::test_dragGhostReusesTheLoadedIconRaster`.
+- `DockView::setIconRefreshHold()` holds any remaining icon refreshes while a
   drag is pending or active and applies one refresh after the drag ends.
 - The exact drag sequence was not captured in the failed acceptance because
   `KDOCKW_TASK_DIAGNOSTICS` was not enabled. The next run can enable
@@ -127,8 +135,8 @@ magnification work was started.
 
 - Production CTest: **350/350 PASS**.
 - Diagnostic CTest: **357/357 PASS**.
-- `qml_tst_dock_main`: **314 passed, 0 failed** (includes the new widget-zone
-  regression test).
+- `qml_tst_dock_main`: **315 passed, 0 failed** (includes the widget-zone and
+  drag-ghost regression tests).
 - `Dock presentation model places built-in widgets in slots without task
   identity`: PASS with the new slot accessor assertions.
 
@@ -164,9 +172,11 @@ tools/kdockw-v080-dev-stop-and-restore
 
 ## Status
 
-- No push, merge, tag, version bump or release.
+- No push, merge, tag, version bump or release. Local commits `e0fb09f`,
+  `d4e79d2` and the QA record are not pushed.
 - QIconLoader race fix and all beta.4 behaviour retained.
 - DND-REG-01: root cause proven, fixed, regression-tested.
-- DND-REG-02: widget zone change proven and fixed; icon refresh churn during
-  drags removed; any remaining ordering case needs the trace from the next run.
+- DND-REG-02: widget zone change proven and fixed; the drag ghost's transparent
+  placeholder and the resulting global icon reload are proven and fixed; any
+  remaining ordering case needs the trace from the next run.
 - Owner visual acceptance: still required.
