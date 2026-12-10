@@ -69,8 +69,9 @@ from QQuickPixmapReader while the GUI thread also used the icon loader. In Qt
 
 ### Verification
 
-- Production CTest: **348/348 PASS**.
-- Diagnostic CTest: **355 tests, 0 failed, 1 opt-in skip**.
+- Production CTest: **350/350 PASS**.
+- Diagnostic CTest: **357/357 PASS** (plus the opt-in skips of the diagnostic
+  build).
 - Python release suite: **164 passed, 1 opt-in skip**.
 - QML suites: passed as part of the full CTest runs.
 - TaskIconProvider stress: **100 repeats of all 13 provider tests = 1300
@@ -81,16 +82,28 @@ from QQuickPixmapReader while the GUI thread also used the icon loader. In Qt
   - concurrent requests for the same icon at multiple sizes;
   - concurrent SVG theme requests at 32/48/96 px;
   - off-GUI `requestPixmap()` is refused;
-  - provider destruction with a pending request is safe.
-- `raster cache` is bounded to 16 MiB. The worker path performs cache lookups
-  only; no per-frame QIcon loading was introduced.
+  - provider destruction with a pending request is safe;
+  - a burst of 600 distinct sources queues at most 256 GUI renders per pass,
+    converges in three passes and then quiesces (no refresh loop);
+  - a cache-generation change (the `KIconLoader::iconChanged` path) discards
+    worker-cached rasters instead of serving stale pixels;
+  - QML `DockItemZoom::test_iconSourceIsStableWhileZooming` shows that zoom
+    transforms the raster and never changes `source` or `sourceSize`.
+- `raster cache` is bounded to 16 MiB and the pending-render queue to 256
+  entries. The worker path performs cache lookups only; no per-frame QIcon
+  loading was introduced.
+- Measured GUI-thread cost of the worst supported burst (600 unique
+  icon/size renders, normalization off): 2.01 s wall time including 1.4 s of
+  deliberate idle waits; test-process maximum RSS 103 MiB. That is roughly
+  1 ms per icon on the GUI thread, spread over event-loop turns by the queue
+  bound.
 
 ### Evidence
 
 `.agent-work/sessions/ci-crash-01-2026-12-09/` contains the raw core, exact
 binary, Qt debuginfo, GDB backtraces, artifacts and reports.
 
-## CI-ACRYLIC-01 — attempt 2 Debian failure
+## CI-ACRYLIC-01 — Acrylic E2E expectation
 
 The rerun of the failed Debian job (`148452697227`) did not reproduce
 CI-CRASH-01: PREV-011 passed. It failed a different test:
@@ -104,29 +117,33 @@ acrylic tint should stay close to the panel colour:
 
 ### Root cause
 
-The test fixture set only `TintColor=#4b4144`; it did not set
-`AcrylicUseCustomColor` or `AcrylicTintColor`. AP-03 intentionally gives
-Acrylic its own source with priority accent → Acrylic custom colour → Plasma
-Header colour. With `AcrylicUseCustomColor=false`, the light Header colour
-(200/201/203) is the expected product result. The test expectation still
-assumed the old pre-AP-03 behavior where Acrylic followed Tinted.
+The comparison itself is correct: Acrylic must stay visually close to the
+Panel Inherit surface. The capture was wrong. `inherited_panel()` treated any
+flat band as proof that Panel Inherit had painted, but the previous Tinted
+background is flat as well, so it could return the stale `#4b4144` sample
+immediately after the style switch. The test then compared that stale Tinted
+colour with the new Acrylic colour (the Plasma Header colour on the CI Light
+scheme).
 
-This is a test setup/expectation defect, not an Acrylic rendering regression
-and not an AP-01/AP-03 regression. The accepted Acrylic rendering code was not
-changed.
+An intermediate attempt forced `AcrylicUseCustomColor=True` with
+`AcrylicTintColor=#4b4144`. The full matrix disproved it: on all three
+targets the CI panel is Light (`183,183,183`) while the forced Acrylic tint is
+`#4b4144` (`67,59,61`), so the two surfaces genuinely differ and the
+assertion correctly failed.
 
 ### Fix
 
-The E2E fixture now explicitly opts into the custom Acrylic color with the same
-`#4b4144` used by Tinted:
+- Reverted the fixture override; Acrylic keeps its documented AP-03 colour
+  source (accent → custom Acrylic colour → Plasma Header colour).
+- `inherited_panel()` now waits until the flat band has actually moved away
+  from the Tinted colour (≥ 8 per channel) before it is used as the Panel
+  Inherit sample. The tolerance and timeouts were not changed.
 
-```python
-"AcrylicUseCustomColor": True,
-"AcrylicTintColor": "#4b4144",
-```
+### Verification
 
-The tolerance and timeouts were not changed. The test still verifies live style
-switching, Acrylic grain, and the open Settings window.
+Targeted Debian 13 run `48468954142` on `fac33f5`:
+`test_06_settings.py::test_set004_acrylic_background_applies_live` —
+**1 passed**.
 
 ## Crash diagnostics
 
@@ -141,6 +158,64 @@ process-name/PID fields. `%e` is the crashing thread's comm, so
 the executable path from the matching manifest/core notes is passed to GDB.
 `tests/unit/test_core_metadata.py` covers a thread-named core with a manifest,
 a core-note fallback, and non-ELF input.
+
+## Remote exact-SHA verification
+
+The remote gates ran on `fd53b4de93ec04fa7385228c685b7a349140a0bc` first.
+`fac33f5922250e434d9e0ee95b212e54e8a70731` adds only the corrected Acrylic E2E
+test; no product source changed after `a345208`. Every run below used
+`expected_sha` equal to its branch commit on `fix/v080-stable-blockers`.
+
+### PREV-011 stress
+
+- Targeted Debian 13 run `48454491260`: **success**, `3 passed`.
+- 19 further sequential Debian 13 runs (`48455047864`, `48455517397`,
+  `48455539295`, `48456604747`, `48457153373`, `48457711554`, `48458245829`,
+  `48458717624`, `48459276276`, `48459802708`, `48460341682`, `48460852097`,
+  `48461383396`, `48461829872`, `48462355927`, `48462882533`, `48463433621`,
+  `48463966036`, `48464483268`): **20/20 success**, each `3 passed`.
+- The selector covers `[left]`, `[right]` and `[horizontal]`; every one of the
+  20 artifacts contains exactly one `[right]` test case with zero
+  `<failure>`/`<error>` elements, and none of the runs produced a core-dump
+  artifact. This satisfies 20 completed `PREV-011[right]` repetitions.
+- Reconciled table: `.agent-work/sessions/v080-stable-blockers-2026-12-09/ci/prev011-final.tsv`.
+
+### Build & tests
+
+- `fac33f5` (tests only, Acrylic fix): run `48469311029` failed on the same
+  pre-existing language-selector layout assertion; fixed in `a9e5c18`.
+- `a9e5c18`: run `48470356825`, **success**.
+- Run `48455214287`, attempt 1: **failure**, 349/350. The only failure was
+  `tests/unit/test_language_setting.cpp:605`
+  (`updateStatusDetail height 24.0 > 40.0`). This test is untouched by the
+  branch and passed on `main` (`e0f4c6e5`, run `48384660936`) in the same CI
+  image. It asserts a wrapped-text height after a single
+  `QCoreApplication::processEvents()`, which is timing sensitive.
+- Attempt 2 on the same SHA: **success**. Both attempts are recorded in
+  `.agent-work/sessions/v080-stable-blockers-2026-12-09/ci/build-tests-fd53b4d/`.
+
+### Distro E2E matrix
+
+- Run `48465320601` on `fd53b4d` (`targets=all`): **failure on all three
+  targets**, always the same `test_set004_acrylic_background_applies_live`
+  assertion. This exposed the incorrect CI-ACRYLIC-01 diagnosis; see that
+  section.
+- After the corrected E2E fix (`fac33f5`), the matrix was rerun as
+  `48469298751` on `fac33f5922250e434d9e0ee95b212e54e8a70731`: **success on
+  Debian 13, Ubuntu 26.04 LTS and Fedora 45**.
+  - Debian 13: 222 passed, 21 skipped, 0 failed.
+  - Ubuntu 26.04: 230 passed, 13 skipped; two-output suite 12 passed;
+    three-output subset 1 passed.
+  - Fedora 45: 230 passed, 13 skipped; two-output suite 12 passed;
+    three-output subset 1 passed.
+  These are the same pass/skip counts as the published beta.4 matrix, so the
+  change added no failures and no new skips.
+- `fac33f5` changes only `tests/appium/test_06_settings.py` over `fd53b4d`.
+- The matrix was dispatched once more on the final head
+  `a9e5c182da8ee06cd4321bd783055719d1992605` (run `48473129936`):
+  **success on all three targets**, with the same counts as `fac33f5`
+  (Debian 13 222/21, Ubuntu 26.04 230/13 + 12 + 1, Fedora 45 230/13 + 12 + 1,
+  zero failures). No run produced a core-dump artifact.
 
 ## Candidate
 
@@ -166,13 +241,46 @@ a core-note fallback, and non-ELF input.
 - `44900e8` — staged candidate hash
 - `26f0ea7` — normalize raster cache identity
 - `a345208` — bound queued image-provider requests
+- `a8a5b17` — QA record for the bounded queue
+- `fd53b4d` — queue, generation and zoom regression tests (product code
+  unchanged since `a345208`)
+- `fac33f5` — correct the Acrylic E2E capture (tests only; product code
+  unchanged since `a345208`)
+- `a9e5c18` — wait for the deferred wrapped height in the settings test
+  (tests only)
+
+## Status — 2026-12-10
+
+Verified code SHA: `a9e5c182da8ee06cd4321bd783055719d1992605`.
+
+- **PASS** — Production CTest 350/350, Diagnostic CTest 357/357.
+- **PASS** — PREV-011: 20/20 completed `[right]` repetitions, no SIGSEGV, no
+  core-dump artifacts.
+- **PASS** — Build & tests `48470356825` on `a9e5c18`.
+- **PASS** — Exact-SHA Distro E2E `48473129936` on Debian 13, Ubuntu 26.04
+  and Fedora 45 (release-target counts unchanged from beta.4).
+- **PASS** — Acrylic E2E (`48468954142`) after the corrected Panel Inherit
+  capture.
+- **NOT VERIFIED** — live-session startup/CPU/RSS comparison against beta.4.
+- **PENDING OWNER** — visual acceptance in a real Plasma Wayland session of
+  `build/v080-diagnostic-release/stage/bin/kdockw`
+  (`ci-blockers-review` profile).
+- **SKIPPED (by design)** — the opt-in/diagnostic-only tests listed by CTest;
+  MPRIS session tests in the distro suites.
+
+No merge, tag, version bump or release was performed. Stable v0.8.0 is
+**NO-GO** until the owner records visual acceptance; the automated gates are
+green.
 
 ## Pending
 
-- Exact-SHA targeted Debian E2E with at least 20 PREV-011[right] repeats
-  (remote CI requires separate owner permission).
-- Exact-SHA Distro E2E on Debian 13, Ubuntu 26.04 and Fedora 45.
 - Owner visual acceptance of the diagnostic candidate.
+- Live-session startup/CPU/RSS comparison against beta.4: **NOT VERIFIED**;
+  it needs the diagnostic runtime in the owner's Plasma session and is part
+  of the same live acceptance.
 - `clang-format`: NOT VERIFIED (not installed).
-- CI-ACRYLIC-01 E2E rerun is not claimed fixed until the changed test passes
-  remotely.
+- `tests/unit/test_language_setting.cpp:605` (pre-existing) failed on two of
+  three remote Build & tests attempts and never locally: it asserted the
+  wrapped height after a single `processEvents()`, before the deferred QML
+  layout pass. `a9e5c18` now waits up to 2 s for the wrapped height; the test
+  passed 20/20 local repetitions afterwards.
