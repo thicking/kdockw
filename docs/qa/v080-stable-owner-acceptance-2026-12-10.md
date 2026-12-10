@@ -5,8 +5,8 @@ Branch: `fix/v080-stable-blockers`
 Verified product code before this follow-up: `a9e5c18`
 Follow-up commits: `e0fb09f`, `d4e79d2`, `d04da3c` (local only, not pushed)
 Candidate: `build/v080-diagnostic-release/stage/bin/kdockw`, `0.8.0-dev`,
-Build ID `4d1e618fd5f6b4117464ee3741100a8bd338d4fe`,
-SHA-256 `dffb588cff66fd334b4a8033c828e17700f34100414f540e6c486f5f6b01e18a`.
+Build ID `412fdc5d14bd7022f0dcca10321b115a521c9cbe`,
+SHA-256 `652f7921ace71916ea55d8fb99a4d6b11c1774ff015c5a7b4b886f2bfb792774`.
 
 **Follow-up manual acceptance: 7/7 PASS. DND-REG-01 and DND-REG-02 are
 ACCEPTED / Done.** The accepted DnD paths are frozen; later work must not
@@ -209,6 +209,56 @@ New regression tests:
   cross-zone reorder stays refused.
 - The settings autosave matrix now covers `TaskZoneSeparatorVisible`.
 
+## Separator rendering follow-up (`1df4912`)
+
+Owner acceptance of Widget Zone & Separators: **4/5 PASS**. The only rejected
+item was visual equality of the two separators: different sharpness and
+apparent thickness.
+
+### Root cause
+
+Both lines are 1 logical px thick and take the same length, but they are
+rasterized at different sub-pixel phases. The dock panel and the centred icon
+row can sit on a half pixel (odd content width); the built-in separator then
+starts at `item.x + width/2 - 0.5`, while the task-zone divider starts at the
+midpoint between the transformed neighbour edges. A 1 px line whose window
+coordinate is a half pixel is drawn as **two dimmer pixels**, so it reads as
+thicker/blurrier than a line that happens to land on an integer pixel. That is
+a rasterization difference, not a component-size difference.
+
+### Why the existing test passed
+
+`test_builtinSeparatorMatchesTaskManagerInDockCoordinates` compared the
+`DockSeparator` item sizes (`Math.max(width, height)`) and the cross-axis centre
+in **dock-local** coordinates with a 0.01 tolerance. A line at x=378.5 and one
+at x=379.0 have identical width, height and centre within that tolerance, so
+the half-pixel phase — the actual visible defect — was invisible to the test.
+It never mapped the lines to window coordinates, never checked the
+device-pixel grid, and never checked the rendered weight.
+
+### Fix
+
+- `DockSeparator` snaps its **window-scene** position and length to the
+  device-pixel grid. The binding tracks the parent and ancestor positions and
+  the DockItem translate/scale so the snap is re-evaluated when the row settles
+  or neighbours magnify.
+- Both separators take their length from one dock property
+  (`taskZoneSeparatorLength`), removing the `iconSize`/`effectiveIconSize`
+  divergence risk.
+- Separators are chrome, not icons: they keep full opacity when the icon
+  opacity setting is below 1.
+- No layout, DnD, widget-placement or separator-visibility change. The panel
+  and row geometry are untouched.
+
+### Tests
+
+- `test_builtinSeparatorMatchesTaskManagerInDockCoordinates` now maps both
+  lines to window coordinates and asserts, for every edge/size at rest, that
+  both start on a device pixel and have identical device-pixel width and
+  height; the magnified cases keep the length and cross-axis equality checks.
+- Production CTest **350/350**, Diagnostic CTest **357/357**,
+  `qml_tst_dock_main` **317/317**.
+
 ## Status
 
 - No push, merge, tag, version bump or release. Local commits `e0fb09f`,
@@ -219,4 +269,5 @@ New regression tests:
   placeholder and the resulting global icon reload are proven and fixed; any
   remaining ordering case needs the trace from the next run.
 - Owner visual acceptance of DND-REG-01/02: **7/7 PASS, accepted**.
-- Owner acceptance of the four widget/divider requests: still required.
+- Owner acceptance of the four widget/divider requests: 4/5; the separator
+  rendering fix `1df4912` needs the visual check.
