@@ -12,6 +12,10 @@ SHA-256 `652f7921ace71916ea55d8fb99a4d6b11c1774ff015c5a7b4b886f2bfb792774`.
 ACCEPTED / Done.** The accepted DnD paths are frozen; later work must not
 change them without a new defect report.
 
+**Widget Zone & Separators: 5/5 PASS.** The owner accepted the separator
+rendering fix; all manual-acceptance remarks are closed. **Owner acceptance:
+PASS.**
+
 ## Owner acceptance result
 
 Manual acceptance of `a9e5c18` **failed**. The owner returned to the installed
@@ -259,6 +263,47 @@ device-pixel grid, and never checked the rendered weight.
 - Production CTest **350/350**, Diagnostic CTest **357/357**,
   `qml_tst_dock_main` **317/317**.
 
+## Final stabilization gate — exact SHA `fe98bd8`
+
+Verified product SHA: `fe98bd8d89732e51e41bce00362a39c73423b0f1` (branch
+`fix/v080-stable-blockers`, pushed). No product code changed after it.
+
+| Gate | Result | Evidence |
+|---|---|---|
+| Local Production CTest | **PASS** 350/350 | `fe98bd8` |
+| Local Diagnostic CTest | **PASS** 357/357 | `fe98bd8` |
+| Targeted PREV-011 (Debian 13) | **PASS** 3 passed | [48538526528](https://github.com/thicking/kdockw/actions/runs/48538526528) |
+| Build & tests | **PASS** CTest 350/350, release tooling 164 / 1 opt-in skip | [48538518627](https://github.com/thicking/kdockw/actions/runs/48538518627) |
+| Exact-SHA Distro E2E | **PASS** all three targets | [48539710601](https://github.com/thicking/kdockw/actions/runs/48539710601) |
+
+Matrix counts:
+
+- Debian 13: **222 passed, 21 skipped, 0 failed**.
+- Ubuntu 26.04: **230 passed, 13 skipped, 0 failed**; two-output suite
+  **12 passed**; three-output subset **1 passed**.
+- Fedora 45: **230 passed, 13 skipped, 0 failed**; two-output suite
+  **12 passed**; three-output subset **1 passed**.
+
+These are the same release-target counts as the published beta.4, so the fixes
+added no failures and no new skips. No run produced a core-dump artifact.
+
+### QIconLoader invariants on the final SHA
+
+`git diff e0fb09f..HEAD -- src/models/taskiconprovider.* src/shell/dockview.*`
+is empty. The final QML delta since `1df4912` is limited to `DockItem.qml`,
+`DockSeparator.qml` and `main.qml` separator rendering. No `QIcon` call was
+moved back off the GUI thread, the bounded raster cache and 256-entry render
+queue are unchanged, and the TaskIconProvider regression tests are part of the
+350/350 and remote CTest runs.
+
+### Preserved history
+
+Previous failures remain recorded, not erased: the `fd53b4d` matrix failed on
+all three targets at `test_set004_acrylic_background_applies_live`; Build &
+tests attempts on `fd53b4d` and `fac33f5` failed on the pre-existing
+language-selector layout assertion and passed on rerun/after the fix. Skipped
+tests are the documented opt-in/diagnostic and MPRIS-session skips.
+
 ## Status
 
 - No push, merge, tag, version bump or release. Local commits `e0fb09f`,
@@ -269,5 +314,6 @@ device-pixel grid, and never checked the rendered weight.
   placeholder and the resulting global icon reload are proven and fixed; any
   remaining ordering case needs the trace from the next run.
 - Owner visual acceptance of DND-REG-01/02: **7/7 PASS, accepted**.
-- Owner acceptance of the four widget/divider requests: 4/5; the separator
-  rendering fix `1df4912` needs the visual check.
+- Owner acceptance: **PASS**, Widget Zone & Separators 5/5.
+- All manual-acceptance remarks closed; stable v0.8.0 is technically green and
+  awaits the owner's release decision. No merge, tag, version bump or release.
