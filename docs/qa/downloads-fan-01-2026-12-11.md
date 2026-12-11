@@ -116,6 +116,41 @@ the full suites below.
 These were covered by the owner's manual acceptance (6/6 PASS), not by
 automation.
 
+## Final exact-SHA gate
+
+Verified SHA: `badfbb5f7f29476dbf41a37321223a9007099c30` (branch
+`fix/v080-stable-blockers`, pushed).
+
+| Gate | Result | Evidence |
+|---|---|---|
+| Build & tests | **PASS** CTest 350/350, release tooling 164 / 1 opt-in skip | [48767599861](https://github.com/thicking/kdockw/actions/runs/48767599861) |
+| Exact-SHA Distro E2E | **PASS** all three targets | [48767605629](https://github.com/thicking/kdockw/actions/runs/48767605629) |
+
+Matrix counts: Debian 13 **222 passed / 21 skipped**; Ubuntu 26.04
+**230 / 13** plus two-output **12** and three-output **1**; Fedora 45
+**230 / 13** plus **12** and **1**; 0 failed, no core-dump artifacts.
+
+### Production DEB for Ubuntu 26.04
+
+Downloaded from the green matrix artifact `kdockw-package-ubuntu-26.04`:
+
+- Manifest: commit `badfbb5f7f29476dbf41a37321223a9007099c30`, target
+  `ubuntu-26.04`, version `0.8.0-beta.4`, filename
+  `kdockw_0.8.0~beta.4-1_amd64.deb`.
+- SHA-256: `76077372a9b1efa6699ad3ae37849354045c0c671adfd2799e8ef222db3a458c`
+  (matches the manifest and the copied file byte-for-byte).
+- Package binary Build ID:
+  `835c7fa329de8e4fa2e949e4f8101b201f28445e` (stripped); `--version` prints
+  `kdockw 0.8.0-beta.4`.
+- TUXEDO OS 24.04 (noble) check: all `Depends` satisfied (Qt 6.10.2, KF 6.24,
+  Plasma 6.6.6, glibc 2.39); ELF requires at most `GLIBC_2.34` and
+  `GLIBCXX_3.4.29`; host provides 2.39 / 3.4.33.
+- Delivered as
+  `/home/stout/Downloads/kdockw-0.8.0-stable-candidate-badfbb5-ubuntu-amd64.deb`
+  (1,183,248 bytes). The previous `fe98bd8` package is kept for rollback.
+- The Debian package version string is still `0.8.0~beta.4-1` (no version bump),
+  so installing is a same-version reinstall, not an upgrade.
+
 ## Candidate
 
 `build/v080-diagnostic-release/stage/bin/kdockw`, `0.8.0-dev`,
