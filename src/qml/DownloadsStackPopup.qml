@@ -22,8 +22,14 @@ QQC2.Popup {
     property QtObject popupGlass: PopupGlass {
         objectName: "popupGlass"
         targetWindow: downloadsPopup.contentItem ? downloadsPopup.contentItem.Window.window : null
-        blurEnabled: DockView.popupBlurEnabled
-        contrastEnabled: DockView.popupContrastEnabled
+        // Fan and Curved are free-floating arcs of individually styled cards.
+        // Their background rectangle is already grid-only, so enabling the
+        // window-wide blur/contrast would paint the whole rectangular popup
+        // AABB behind them. Grid keeps the existing glass.
+        readonly property bool arcMode: downloadsPopup.currentMode === "fan"
+            || downloadsPopup.currentMode === "curved"
+        blurEnabled: DockView.popupBlurEnabled && !arcMode
+        contrastEnabled: DockView.popupContrastEnabled && !arcMode
     }
     parent: dockRoot
     popupType: QQC2.Popup.Window
@@ -858,11 +864,24 @@ QQC2.Popup {
             anchors.fill: parent
             visible: downloadsPopup.currentMode === "fan"
 
+            // The popup window is a rectangle sized for the transformed arc.
+            // Empty space inside it is not part of the widget: consume the
+            // press and close exactly like a click outside. Card MouseAreas
+            // sit above this backdrop and keep their normal activation.
+            MouseArea {
+                objectName: "downloadsStackFanBackdrop"
+                anchors.fill: parent
+                z: 0
+                acceptedButtons: Qt.AllButtons
+                onPressed: downloadsPopup.closeWithAnimation()
+            }
+
             Repeater {
                 model: downloadsPopup.fanSlots
 
                 delegate: Item {
                     id: fanCard
+                    objectName: "downloadsStackFanCard"
                     required property var modelData
                     required property int index
 
@@ -1055,6 +1074,14 @@ QQC2.Popup {
             objectName: "downloadsStackCurvedLayer"
             anchors.fill: parent
             visible: downloadsPopup.currentMode === "curved"
+
+            MouseArea {
+                objectName: "downloadsStackCurvedBackdrop"
+                anchors.fill: parent
+                z: 0
+                acceptedButtons: Qt.AllButtons
+                onPressed: downloadsPopup.closeWithAnimation()
+            }
 
             Repeater {
                 model: downloadsPopup.curvedSlots

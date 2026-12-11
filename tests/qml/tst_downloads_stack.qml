@@ -668,6 +668,171 @@ Item {
             anchor.destroy()
         }
 
+        function makeDownloadsPopup(anchor, edge) {
+            const component = Qt.createComponent("../../src/qml/DownloadsStackPopup.qml")
+            compare(component.status, Component.Ready, component.errorString())
+            return createTemporaryObject(component, stage, {
+                dockRoot: stage,
+                anchorItem: anchor,
+                verticalDock: false,
+                dockEdge: edge
+            })
+        }
+
+        function test_popupArcModesDisableTheWindowGlass() {
+            addItems(4, "glass")
+            const anchor = makeAnchor(1)
+            const popup = makeDownloadsPopup(anchor, 1)
+            verify(popup)
+            DockView.popupBlurEnabled = true
+            DockView.popupContrastEnabled = true
+            DockSettings.downloadsStackMode = 1
+            popup.openFor(anchor)
+            tryCompare(popup, "visible", true)
+            compare(popup.currentMode, "fan")
+            verify(popup.popupGlass)
+            compare(popup.popupGlass.blurEnabled, false,
+                    "Fan must not blur the whole rectangular popup surface")
+            compare(popup.popupGlass.contrastEnabled, false,
+                    "Fan must not apply background contrast to the whole popup")
+            tryVerify(() => DockView.popupGlassCalls.length > 0)
+            let last = DockView.popupGlassCalls[DockView.popupGlassCalls.length - 1]
+            compare(last.blur, false)
+            compare(last.contrast, false)
+
+            // Switching to grid restores the existing glass and background.
+            DockSettings.downloadsStackMode = 2
+            popup.modeOverride = ""
+            popup.refreshLayout()
+            compare(popup.currentMode, "grid")
+            compare(popup.popupGlass.blurEnabled, true)
+            compare(popup.popupGlass.contrastEnabled, true)
+            tryVerify(() => {
+                const call = DockView.popupGlassCalls[DockView.popupGlassCalls.length - 1]
+                return call && call.blur === true && call.contrast === true
+            })
+            const background = popup.background
+            verify(background)
+            verify(background.children[0].visible, "grid keeps its background rectangle")
+
+            // Back to Fan: the glass must be removed again.
+            DockSettings.downloadsStackMode = 1
+            popup.modeOverride = ""
+            popup.refreshLayout()
+            compare(popup.currentMode, "fan")
+            compare(popup.popupGlass.blurEnabled, false)
+            compare(popup.popupGlass.contrastEnabled, false)
+            tryVerify(() => {
+                const call = DockView.popupGlassCalls[DockView.popupGlassCalls.length - 1]
+                return call && call.blur === false && call.contrast === false
+            })
+            verify(!background.children[0].visible, "Fan has no rectangular background")
+
+            // Curved is the same free-floating arc family.
+            DockSettings.downloadsStackMode = 3
+            popup.modeOverride = ""
+            popup.refreshLayout()
+            compare(popup.currentMode, "curved")
+            compare(popup.popupGlass.blurEnabled, false)
+            compare(popup.popupGlass.contrastEnabled, false)
+            popup.close()
+            tryCompare(popup, "visible", false)
+            anchor.destroy()
+        }
+
+        function test_popupArcModeEmptyFolderFallsBackToGrid() {
+            // No items: the fan layout is invalid, so the popup keeps the grid
+            // and its existing background/glass. Only arc modes drop them.
+            const anchor = makeAnchor(1)
+            const popup = makeDownloadsPopup(anchor, 1)
+            verify(popup)
+            DockView.popupBlurEnabled = true
+            DockView.popupContrastEnabled = true
+            DockSettings.downloadsStackMode = 1
+            popup.openFor(anchor)
+            tryCompare(popup, "visible", true)
+            compare(popup.currentMode, "grid")
+            compare(popup.popupGlass.blurEnabled, true)
+            compare(popup.popupGlass.contrastEnabled, true)
+            verify(popup.background.children[0].visible)
+            popup.close()
+            tryCompare(popup, "visible", false)
+            anchor.destroy()
+        }
+
+        function test_popupFanEmptyAreaClosesWithoutActivation_data() {
+            return [{ tag: "top", edge: 0 }, { tag: "bottom", edge: 1 },
+                    { tag: "left", edge: 2 }, { tag: "right", edge: 3 }]
+        }
+
+        function test_popupFanEmptyAreaClosesWithoutActivation(data) {
+            addItems(4, "empty" + data.edge)
+            DockView.edge = data.edge
+            const anchor = makeAnchor(data.edge)
+            const popup = makeDownloadsPopup(anchor, data.edge)
+            verify(popup)
+            DockSettings.downloadsStackMode = 1
+            popup.openFor(anchor)
+            tryCompare(popup, "visible", true)
+            compare(popup.currentMode, "fan")
+            const backdrop = T.findFirst(popup.contentItem,
+                o => o.objectName === "downloadsStackFanBackdrop")
+            verify(backdrop, "Fan must expose the empty-space backdrop")
+            const cards = T.findAll(popup.contentItem, o => o.objectName === "downloadsStackFanCard")
+            verify(cards.length > 0)
+            // The layout keeps an inset margin around the card bounding box;
+            // the near corner is outside every card.
+            verify(cards.every(card => !card.contains(
+                card.mapFromItem(backdrop, 2, 2))))
+            const before = DownloadsStack.calls.filter(c => c.name === "openItem").length
+            mouseClick(backdrop, 2, 2, Qt.LeftButton)
+            tryCompare(popup, "visible", false)
+            compare(DownloadsStack.calls.filter(c => c.name === "openItem").length, before,
+                    "an empty-area click must not activate a download")
+            anchor.destroy()
+        }
+
+        function test_popupFanCardClickStillActivates() {
+            addItems(4, "card")
+            const anchor = makeAnchor(1)
+            const popup = makeDownloadsPopup(anchor, 1)
+            verify(popup)
+            DockSettings.downloadsStackMode = 1
+            popup.openFor(anchor)
+            tryCompare(popup, "visible", true)
+            const cards = T.findAll(popup.contentItem, o => o.objectName === "downloadsStackFanCard")
+            verify(cards.length > 0)
+            // The last delegate is painted last and is the topmost card at its
+            // own centre even where the arc packs neighbours tightly.
+            const target = cards[cards.length - 1]
+            const expectedRow = target.modelData.row
+            mouseClick(target, target.width / 2, target.height / 2, Qt.LeftButton)
+            tryCompare(popup, "visible", false)
+            verify(DownloadsStack.calls.some(c => c.name === "openItem" && c.row === expectedRow),
+                   "the card click must keep its activation path")
+            anchor.destroy()
+        }
+
+        function test_popupFanEmptyHoverDoesNotHoverCards() {
+            addItems(4, "hover")
+            const anchor = makeAnchor(1)
+            const popup = makeDownloadsPopup(anchor, 1)
+            verify(popup)
+            DockSettings.downloadsStackMode = 1
+            popup.openFor(anchor)
+            tryCompare(popup, "visible", true)
+            const backdrop = T.findFirst(popup.contentItem,
+                o => o.objectName === "downloadsStackFanBackdrop")
+            const cards = T.findAll(popup.contentItem, o => o.objectName === "downloadsStackFanCard")
+            verify(backdrop && cards.length > 0)
+            mouseMove(backdrop, 2, 2)
+            compare(cards.every(card => !card.hovered), true,
+                    "empty space must not hover a download card")
+            popup.close()
+            tryCompare(popup, "visible", false)
+            anchor.destroy()
+        }
+
         function test_popupSurfacePreservesDockAlpha() {
             const previousColor = DockView.backgroundColor
             const previousOpacity = DockSettings.backgroundOpacity
