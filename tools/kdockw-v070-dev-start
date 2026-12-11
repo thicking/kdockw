@@ -838,6 +838,7 @@ fi
 candidate_command+=("${qml_profiler_args[@]}")
 systemd-run --user --no-block --collect --unit="$service" \
     --property=Type=exec \
+    --property=LimitCORE=infinity \
     --property="WorkingDirectory=${repo_root}" \
     --property="StandardOutput=append:${log_file}" \
     --property="StandardError=append:${log_file}" \

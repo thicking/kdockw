@@ -131,6 +131,13 @@ QQC2.Popup {
         return i18np("1 item", "%1 items", folderBrowser.count)
     }
 
+    function dndTrace(event, details) {
+        if (typeof DockModel === "undefined" || !DockModel.taskDiagnosticsEnabled)
+            return
+        console.info("[KDOCKW_DND_DOWNLOADS] " + event
+            + (details !== undefined ? " " + JSON.stringify(details) : ""))
+    }
+
     readonly property string footerText: {
         if (browsingFolder)
             return ""
@@ -548,6 +555,7 @@ QQC2.Popup {
     }
 
     function closeWithAnimation() {
+        dndTrace("close-requested", { mode: currentMode, fan: fanSlots.length, curved: curvedSlots.length })
         close()
     }
 
@@ -769,6 +777,7 @@ QQC2.Popup {
     }
 
     onOpened: {
+        dndTrace("popup-opened", { mode: currentMode, fan: fanSlots.length, curved: curvedSlots.length })
         sawActivePopupWindow = false
         if (currentMode === "grid" && gridLoader.item && gridLoader.item.gridView) {
             gridLoader.item.gridView.forceLayout()
@@ -777,6 +786,7 @@ QQC2.Popup {
     }
 
     onClosed: {
+        dndTrace("popup-closed", { mode: currentMode, fan: fanSlots.length, curved: curvedSlots.length })
         pendingOpen = false
         modeOverride = ""
         browsingFolder = false
@@ -887,6 +897,8 @@ QQC2.Popup {
 
                     readonly property bool moreSlot: !!modelData.more
                     readonly property bool hovered: fanMouse.containsMouse
+                    Component.onDestruction: downloadsPopup.dndTrace("fan-card-destroyed",
+                        { row: modelData.row, index: index })
                     readonly property point targetPosition:
                         downloadsPopup.fanResult && downloadsPopup.fanResult.positions[index]
                             ? downloadsPopup.fanResult.positions[index] : Qt.point(0, 0)
@@ -954,6 +966,16 @@ QQC2.Popup {
                                 || ("image://icon/" + encodeURIComponent(fanCard.modelData.iconName
                                     || "application-octet-stream")))
                         Drag.hotSpot: Qt.point(32, 32)
+                        Drag.onDragStarted: downloadsPopup.dndTrace("fan-drag-started", {
+                            row: fanCard.modelData.row, index: fanCard.index,
+                            more: fanCard.moreSlot, mime: fanCard.modelData.mimeType,
+                            icon: fanCard.modelData.iconName,
+                            thumbnail: !!fanCard.modelData.thumbnailUrl,
+                            imageSource: String(Drag.imageSource)
+                        })
+                        Drag.onDragFinished: downloadsPopup.dndTrace("fan-drag-finished", {
+                            row: fanCard.modelData.row, index: fanCard.index
+                        })
                     }
 
                     Kirigami.ShadowedRectangle {
@@ -1054,6 +1076,8 @@ QQC2.Popup {
                         acceptedButtons: Qt.LeftButton | Qt.RightButton
                         drag.target: fanDragProxy
                         drag.threshold: 8
+                        onPressed: downloadsPopup.dndTrace("fan-press",
+                            { row: fanCard.modelData.row, more: fanCard.moreSlot })
                         onClicked: function(mouse) {
                             if (mouse.button === Qt.RightButton && !fanCard.moreSlot)
                                 downloadsPopup.openContextMenuForRow(fanCard.modelData.row)
@@ -1093,6 +1117,8 @@ QQC2.Popup {
 
                     readonly property bool moreSlot: !!modelData.more
                     readonly property bool classic: downloadsPopup.curvedStyle === "classic"
+                    Component.onDestruction: downloadsPopup.dndTrace("curved-card-destroyed",
+                        { row: modelData.row, index: index })
                     readonly property bool hovered: curvedMouse.containsMouse
                     readonly property bool labelLeft: downloadsPopup.curvedResult
                         ? downloadsPopup.curvedResult.labelSide === "left" : false
@@ -1179,6 +1205,16 @@ QQC2.Popup {
                         Drag.hotSpot: Qt.point(
                             curvedRow.classic ? downloadsPopup.classicIconSize / 2 : 32,
                             curvedRow.height / 2)
+                        Drag.onDragStarted: downloadsPopup.dndTrace("curved-drag-started", {
+                            row: curvedRow.modelData.row, index: curvedRow.index,
+                            more: curvedRow.moreSlot, mime: curvedRow.modelData.mimeType,
+                            icon: curvedRow.modelData.iconName,
+                            thumbnail: !!curvedRow.modelData.thumbnailUrl,
+                            imageSource: String(Drag.imageSource)
+                        })
+                        Drag.onDragFinished: downloadsPopup.dndTrace("curved-drag-finished", {
+                            row: curvedRow.modelData.row, index: curvedRow.index
+                        })
                     }
 
                     // Cards: the accepted compact card with icon and name.
@@ -1372,6 +1408,8 @@ QQC2.Popup {
 
                     MouseArea {
                         id: curvedMouse
+                        onPressed: downloadsPopup.dndTrace("curved-press",
+                            { row: curvedRow.modelData.row, more: curvedRow.moreSlot })
                         anchors.fill: parent
                         hoverEnabled: true
                         acceptedButtons: Qt.LeftButton | Qt.RightButton
@@ -1654,6 +1692,8 @@ QQC2.Popup {
                             readonly property bool hovered: grid.hoveredIndex === index
                             readonly property bool keyboardSelected:
                                 !hovered && grid.keyboardSelectionActive && grid.currentIndex === index
+                            Component.onDestruction: downloadsPopup.dndTrace("grid-tile-destroyed",
+                                { row: index })
 
                             width: grid.cellWidth
                             height: grid.cellHeight
@@ -1678,6 +1718,14 @@ QQC2.Popup {
                                     || ("image://icon/" + encodeURIComponent(iconName
                                         || "application-octet-stream"))
                                 Drag.hotSpot: Qt.point(32, 32)
+                                Drag.onDragStarted: downloadsPopup.dndTrace("grid-drag-started", {
+                                    row: gridTile.index, mime: gridTile.mimeType,
+                                    icon: gridTile.iconName,
+                                    thumbnail: !!gridTile.thumbnailUrl,
+                                    imageSource: String(Drag.imageSource)
+                                })
+                                Drag.onDragFinished: downloadsPopup.dndTrace("grid-drag-finished",
+                                    { row: gridTile.index })
                             }
 
                             Kirigami.ShadowedRectangle {
@@ -1751,6 +1799,8 @@ QQC2.Popup {
 
                             MouseArea {
                                 id: gridMouse
+                                onPressed: downloadsPopup.dndTrace("grid-press",
+                                    { row: gridTile.index })
                                 objectName: "downloadsStackGridCell"
                                 anchors.fill: parent
                                 hoverEnabled: true
