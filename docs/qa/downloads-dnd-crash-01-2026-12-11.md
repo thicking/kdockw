@@ -46,6 +46,32 @@ drag scenarios were checked; only the DEB-to-terminal case reproduced.
 or loaded, so the FAN-01 backdrop cannot be a prerequisite for the crash.**
 The 16:34 crash ran the pre-FAN drag QML as well.
 
+## Diagnostic trace — proven premature destruction
+
+The owner reproduced with the diagnostic candidate and captured:
+
+```text
+106579.250  curved-drag-started
+106579.518  popup-closed
+106579.523  curved-card-destroyed (row 0 and the other cards)
+            curved-drag-finished: absent
+MIME: application/vnd.debian.binary-package
+Icon: package-x-generic; thumbnail: false
+ImageSource: image://icon/package-x-generic
+```
+
+The popup closed **268 ms after the native drag started**, its `onClosed`
+cleared `curvedSlots`/`fanSlots`, and the card that owns the `Drag` proxy was
+destroyed while the native `QDrag` was still active. No `dragFinished` was
+ever delivered. This is the proven premature destruction of the drag source;
+the exact faulting instruction of the original SIGSEGV is still not
+backtraced, and the diagnostic process itself stayed alive.
+
+`close-requested` was not logged, so our `closeWithAnimation()` was not the
+closer. The popup window was closed by Qt/the compositor (window deactivation
+or popup dismissal); the new `popup-window-active`/`popup-focus` logs and the
+`NoAutoClose` policy during a drag will show the remaining trigger.
+
 ## Investigation
 
 Checked so far:
@@ -68,7 +94,34 @@ Checked so far:
 No root cause is claimed until a symbolized backtrace or lifecycle trace shows
 it.
 
-## Diagnostic candidate
+## Fix
+
+After the trace, `src/qml/DownloadsStackPopup.qml` now:
+
+- counts native drags (`activeArcDrags`); each Fan/Curved/Grid proxy increments
+  on `dragStarted`, decrements on `dragFinished`, and also on
+  `Drag.active` becoming false (cancelled drag) with a per-card guard;
+- defers the `fanSlots`/`curvedSlots`/`fanResult`/`curvedResult` clear in
+  `onClosed` while a drag is active (`pendingArcClear`); the clear runs when the
+  last drag finishes or is cancelled;
+- sets `closePolicy: NoAutoClose` while a native drag is active and restores
+  Escape/Outside afterwards;
+- accounts for a card destroyed during a drag so the counter cannot leak;
+- adds `popup-window-active`/`popup-focus` diagnostics for the close trigger.
+
+The card, its `Drag` proxy, the delegate and the slot model now survive until
+the native operation reports completion or cancellation. The fix is not
+DEB-specific; it applies to every file and folder in Fan, Curved and Grid.
+
+Regression tests in `tests/qml/tst_downloads_stack.qml`:
+
+- `test_popupDefersArcClearWhileNativeDragIsActive` (Fan and Curved): a close
+  during an active drag keeps the slots/cards; `arcDragFinished` then runs the
+  deferred clear.
+- `test_popupClearsArcStateImmediatelyWithoutDrag`: normal close still clears
+  immediately.
+
+## Previous diagnostic candidate
 
 Commit `8ae5702f5a1d785875f9f5782555562d3dce859f` (local, not pushed):
 
@@ -82,14 +135,16 @@ Commit `8ae5702f5a1d785875f9f5782555562d3dce859f` (local, not pushed):
   service `WorkingDirectory` is the repository root, so a core is written
   there (or `core.<pid>` if the kernel setting adds it).
 
-Candidate binary: `build/v080-diagnostic-release/stage/bin/kdockw`,
-`0.8.0-dev`, Build ID
-`1781d47c5564b4ba71762263ca2dc3b3a346c07a`,
-SHA-256
-`ef692ef2907d4d931a1cf60718d781a830f4bd65fb469c87570e98ad3023a242`.
+### Fix candidate
 
-Tests on the diagnostic change: Production CTest **350/350**, Diagnostic
-CTest **357/357**.
+`build/v080-diagnostic-release/stage/bin/kdockw`, `0.8.0-dev`,
+Build ID `28f3f796088ec0393fa78b0035e66543d99622f7`,
+SHA-256 `751591fa45c4d4c57f08c6476334b5801141fc8add221e2ea8e42d652ff5f289`.
+The previous diagnostic binary was
+`1781d47c5564b4ba71762263ca2dc3b3a346c07a` / `ef692ef2…`.
+
+Tests on the fix candidate: Production CTest **350/350**, Diagnostic CTest
+**357/357**; `qml_tst_downloads_stack` includes the two new lifecycle tests.
 
 ## Reproduction and data collection
 
@@ -157,6 +212,8 @@ outside every accepting window.
 
 ## Status
 
-**Review.** No product behavior was changed; the diagnostic candidate adds
-logging and per-service core dumps only. Push, merge, version bump, tag and
-release were not performed.
+**Review.** The premature destruction is proven and fixed; the owner must
+confirm that the DEB-to-terminal drag no longer crashes and that the drop still
+reaches the terminal. The absence of a crash in the diagnostic run alone is not
+accepted as proof. Push, merge, version bump, tag and release were not
+performed.

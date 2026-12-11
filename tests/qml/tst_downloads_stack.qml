@@ -740,6 +740,57 @@ Item {
             anchor.destroy()
         }
 
+        function test_popupDefersArcClearWhileNativeDragIsActive_data() {
+            return [{ tag: "fan", mode: 1 }, { tag: "curved", mode: 3 }]
+        }
+
+        function test_popupDefersArcClearWhileNativeDragIsActive(data) {
+            addItems(4, "defer" + data.mode)
+            const anchor = makeAnchor(1)
+            const popup = makeDownloadsPopup(anchor, 1)
+            verify(popup)
+            DockSettings.downloadsStackMode = data.mode
+            popup.openFor(anchor)
+            tryCompare(popup, "visible", true)
+            const slotsProperty = data.mode === 1 ? "fanSlots" : "curvedSlots"
+            const before = popup[slotsProperty].length
+            verify(before > 0, "expected arc slots before the drag")
+
+            // The native drag has started; the popup closes (compositor/window
+            // dismissal). Its cards and drag source must survive until the
+            // native operation reports completion or cancellation.
+            popup.arcDragStarted()
+            compare(popup.activeArcDrags, 1)
+            popup.close()
+            tryCompare(popup, "visible", false)
+            compare(popup[slotsProperty].length, before,
+                    "closing during a native drag must not destroy the drag source")
+            compare(popup.pendingArcClear, true)
+
+            popup.arcDragFinished()
+            compare(popup.activeArcDrags, 0)
+            compare(popup.pendingArcClear, false)
+            compare(popup[slotsProperty].length, 0,
+                    "the deferred clear must run after drag completion")
+            anchor.destroy()
+        }
+
+        function test_popupClearsArcStateImmediatelyWithoutDrag() {
+            addItems(4, "immediate")
+            const anchor = makeAnchor(1)
+            const popup = makeDownloadsPopup(anchor, 1)
+            verify(popup)
+            DockSettings.downloadsStackMode = 1
+            popup.openFor(anchor)
+            tryCompare(popup, "visible", true)
+            verify(popup.fanSlots.length > 0)
+            popup.close()
+            tryCompare(popup, "visible", false)
+            compare(popup.fanSlots.length, 0)
+            compare(popup.pendingArcClear, false)
+            anchor.destroy()
+        }
+
         function test_popupArcModeEmptyFolderFallsBackToGrid() {
             // No items: the fan layout is invalid, so the popup keeps the grid
             // and its existing background/glass. Only arc modes drop them.

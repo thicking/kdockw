@@ -35,7 +35,11 @@ QQC2.Popup {
     popupType: QQC2.Popup.Window
     modal: false
     focus: true
-    closePolicy: QQC2.Popup.CloseOnEscape | QQC2.Popup.CloseOnPressOutside
+    closePolicy: activeArcDrags > 0
+        ? QQC2.Popup.NoAutoClose
+        : (QQC2.Popup.CloseOnEscape | QQC2.Popup.CloseOnPressOutside)
+    onActiveFocusChanged: dndTrace("popup-focus",
+        { activeFocus: activeFocus, activeDrags: activeArcDrags })
 
     property Item dockRoot
     property Item anchorItem
@@ -136,6 +140,33 @@ QQC2.Popup {
             return
         console.info("[KDOCKW_DND_DOWNLOADS] " + event
             + (details !== undefined ? " " + JSON.stringify(details) : ""))
+    }
+
+    // A native drag runs a nested event loop and keeps using its source item
+    // and window. Closing the popup must not clear the slot models (and destroy
+    // the cards) until the drag has actually finished or been cancelled.
+    property int activeArcDrags: 0
+    property bool pendingArcClear: false
+
+    function arcDragStarted() {
+        activeArcDrags += 1
+        dndTrace("active-drags", { active: activeArcDrags })
+    }
+
+    function arcDragFinished() {
+        activeArcDrags = Math.max(0, activeArcDrags - 1)
+        dndTrace("active-drags", { active: activeArcDrags })
+        if (activeArcDrags === 0 && pendingArcClear) {
+            pendingArcClear = false
+            clearArcState()
+        }
+    }
+
+    function clearArcState() {
+        fanResult = null
+        fanSlots = []
+        curvedResult = null
+        curvedSlots = []
     }
 
     readonly property string footerText: {
@@ -777,6 +808,7 @@ QQC2.Popup {
     }
 
     onOpened: {
+        pendingArcClear = false
         dndTrace("popup-opened", { mode: currentMode, fan: fanSlots.length, curved: curvedSlots.length })
         sawActivePopupWindow = false
         if (currentMode === "grid" && gridLoader.item && gridLoader.item.gridView) {
@@ -786,20 +818,40 @@ QQC2.Popup {
     }
 
     onClosed: {
-        dndTrace("popup-closed", { mode: currentMode, fan: fanSlots.length, curved: curvedSlots.length })
+        dndTrace("popup-closed", {
+            mode: currentMode, fan: fanSlots.length, curved: curvedSlots.length,
+            activeDrags: activeArcDrags, policy: closePolicy
+        })
         pendingOpen = false
         modeOverride = ""
         browsingFolder = false
         folderBrowser.close()
-        fanResult = null
-        fanSlots = []
-        curvedResult = null
-        curvedSlots = []
+        if (activeArcDrags > 0) {
+            pendingArcClear = true
+            dndTrace("arc-clear-deferred",
+                { activeDrags: activeArcDrags, fan: fanSlots.length, curved: curvedSlots.length })
+        } else {
+            clearArcState()
+        }
         contextRow = -1
         contextBrowser = false
         sawActivePopupWindow = false
         if (dockRoot && typeof dockRoot.downloadsStackPopupClosed === "function")
             dockRoot.downloadsStackPopupClosed()
+    }
+
+    // Diagnostic only: record window activation around a native drag. A popup
+    // window that is deactivated by the compositor can close while the drag
+    // source still needs to live.
+    Connections {
+        target: downloadsPopup.contentItem ? downloadsPopup.contentItem.Window.window : null
+        function onActiveChanged() {
+            downloadsPopup.dndTrace("popup-window-active", {
+                active: target.active,
+                mode: downloadsPopup.currentMode,
+                activeDrags: downloadsPopup.activeArcDrags
+            })
+        }
     }
 
     enter: Transition {
@@ -897,8 +949,15 @@ QQC2.Popup {
 
                     readonly property bool moreSlot: !!modelData.more
                     readonly property bool hovered: fanMouse.containsMouse
-                    Component.onDestruction: downloadsPopup.dndTrace("fan-card-destroyed",
-                        { row: modelData.row, index: index })
+                    property bool nativeDragActive: false
+                    Component.onDestruction: {
+                        downloadsPopup.dndTrace("fan-card-destroyed",
+                            { row: modelData.row, index: index, dragging: nativeDragActive })
+                        if (nativeDragActive) {
+                            nativeDragActive = false
+                            downloadsPopup.arcDragFinished()
+                        }
+                    }
                     readonly property point targetPosition:
                         downloadsPopup.fanResult && downloadsPopup.fanResult.positions[index]
                             ? downloadsPopup.fanResult.positions[index] : Qt.point(0, 0)
@@ -966,16 +1025,35 @@ QQC2.Popup {
                                 || ("image://icon/" + encodeURIComponent(fanCard.modelData.iconName
                                     || "application-octet-stream")))
                         Drag.hotSpot: Qt.point(32, 32)
-                        Drag.onDragStarted: downloadsPopup.dndTrace("fan-drag-started", {
-                            row: fanCard.modelData.row, index: fanCard.index,
-                            more: fanCard.moreSlot, mime: fanCard.modelData.mimeType,
-                            icon: fanCard.modelData.iconName,
-                            thumbnail: !!fanCard.modelData.thumbnailUrl,
-                            imageSource: String(Drag.imageSource)
-                        })
-                        Drag.onDragFinished: downloadsPopup.dndTrace("fan-drag-finished", {
-                            row: fanCard.modelData.row, index: fanCard.index
-                        })
+                        Drag.onDragStarted: {
+                            fanCard.nativeDragActive = true
+                            downloadsPopup.arcDragStarted()
+                            downloadsPopup.dndTrace("fan-drag-started", {
+                                row: fanCard.modelData.row, index: fanCard.index,
+                                more: fanCard.moreSlot, mime: fanCard.modelData.mimeType,
+                                icon: fanCard.modelData.iconName,
+                                thumbnail: !!fanCard.modelData.thumbnailUrl,
+                                imageSource: String(Drag.imageSource)
+                            })
+                        }
+                        Drag.onDragFinished: {
+                            if (fanCard.nativeDragActive) {
+                                fanCard.nativeDragActive = false
+                                downloadsPopup.arcDragFinished()
+                            }
+                            downloadsPopup.dndTrace("fan-drag-finished", {
+                                row: fanCard.modelData.row, index: fanCard.index
+                            })
+                        }
+                        Drag.onActiveChanged: {
+                            if (!Drag.active && fanCard.nativeDragActive) {
+                                fanCard.nativeDragActive = false
+                                downloadsPopup.arcDragFinished()
+                                downloadsPopup.dndTrace("fan-drag-cancelled", {
+                                    row: fanCard.modelData.row, index: fanCard.index
+                                })
+                            }
+                        }
                     }
 
                     Kirigami.ShadowedRectangle {
@@ -1117,8 +1195,15 @@ QQC2.Popup {
 
                     readonly property bool moreSlot: !!modelData.more
                     readonly property bool classic: downloadsPopup.curvedStyle === "classic"
-                    Component.onDestruction: downloadsPopup.dndTrace("curved-card-destroyed",
-                        { row: modelData.row, index: index })
+                    property bool nativeDragActive: false
+                    Component.onDestruction: {
+                        downloadsPopup.dndTrace("curved-card-destroyed",
+                            { row: modelData.row, index: index, dragging: nativeDragActive })
+                        if (nativeDragActive) {
+                            nativeDragActive = false
+                            downloadsPopup.arcDragFinished()
+                        }
+                    }
                     readonly property bool hovered: curvedMouse.containsMouse
                     readonly property bool labelLeft: downloadsPopup.curvedResult
                         ? downloadsPopup.curvedResult.labelSide === "left" : false
@@ -1205,16 +1290,35 @@ QQC2.Popup {
                         Drag.hotSpot: Qt.point(
                             curvedRow.classic ? downloadsPopup.classicIconSize / 2 : 32,
                             curvedRow.height / 2)
-                        Drag.onDragStarted: downloadsPopup.dndTrace("curved-drag-started", {
-                            row: curvedRow.modelData.row, index: curvedRow.index,
-                            more: curvedRow.moreSlot, mime: curvedRow.modelData.mimeType,
-                            icon: curvedRow.modelData.iconName,
-                            thumbnail: !!curvedRow.modelData.thumbnailUrl,
-                            imageSource: String(Drag.imageSource)
-                        })
-                        Drag.onDragFinished: downloadsPopup.dndTrace("curved-drag-finished", {
-                            row: curvedRow.modelData.row, index: curvedRow.index
-                        })
+                        Drag.onDragStarted: {
+                            curvedRow.nativeDragActive = true
+                            downloadsPopup.arcDragStarted()
+                            downloadsPopup.dndTrace("curved-drag-started", {
+                                row: curvedRow.modelData.row, index: curvedRow.index,
+                                more: curvedRow.moreSlot, mime: curvedRow.modelData.mimeType,
+                                icon: curvedRow.modelData.iconName,
+                                thumbnail: !!curvedRow.modelData.thumbnailUrl,
+                                imageSource: String(Drag.imageSource)
+                            })
+                        }
+                        Drag.onDragFinished: {
+                            if (curvedRow.nativeDragActive) {
+                                curvedRow.nativeDragActive = false
+                                downloadsPopup.arcDragFinished()
+                            }
+                            downloadsPopup.dndTrace("curved-drag-finished", {
+                                row: curvedRow.modelData.row, index: curvedRow.index
+                            })
+                        }
+                        Drag.onActiveChanged: {
+                            if (!Drag.active && curvedRow.nativeDragActive) {
+                                curvedRow.nativeDragActive = false
+                                downloadsPopup.arcDragFinished()
+                                downloadsPopup.dndTrace("curved-drag-cancelled", {
+                                    row: curvedRow.modelData.row, index: curvedRow.index
+                                })
+                            }
+                        }
                     }
 
                     // Cards: the accepted compact card with icon and name.
@@ -1692,8 +1796,15 @@ QQC2.Popup {
                             readonly property bool hovered: grid.hoveredIndex === index
                             readonly property bool keyboardSelected:
                                 !hovered && grid.keyboardSelectionActive && grid.currentIndex === index
-                            Component.onDestruction: downloadsPopup.dndTrace("grid-tile-destroyed",
-                                { row: index })
+                            property bool nativeDragActive: false
+                            Component.onDestruction: {
+                                downloadsPopup.dndTrace("grid-tile-destroyed",
+                                    { row: index, dragging: nativeDragActive })
+                                if (nativeDragActive) {
+                                    nativeDragActive = false
+                                    downloadsPopup.arcDragFinished()
+                                }
+                            }
 
                             width: grid.cellWidth
                             height: grid.cellHeight
@@ -1718,14 +1829,32 @@ QQC2.Popup {
                                     || ("image://icon/" + encodeURIComponent(iconName
                                         || "application-octet-stream"))
                                 Drag.hotSpot: Qt.point(32, 32)
-                                Drag.onDragStarted: downloadsPopup.dndTrace("grid-drag-started", {
-                                    row: gridTile.index, mime: gridTile.mimeType,
-                                    icon: gridTile.iconName,
-                                    thumbnail: !!gridTile.thumbnailUrl,
-                                    imageSource: String(Drag.imageSource)
-                                })
-                                Drag.onDragFinished: downloadsPopup.dndTrace("grid-drag-finished",
-                                    { row: gridTile.index })
+                                Drag.onDragStarted: {
+                                    gridTile.nativeDragActive = true
+                                    downloadsPopup.arcDragStarted()
+                                    downloadsPopup.dndTrace("grid-drag-started", {
+                                        row: gridTile.index, mime: gridTile.mimeType,
+                                        icon: gridTile.iconName,
+                                        thumbnail: !!gridTile.thumbnailUrl,
+                                        imageSource: String(Drag.imageSource)
+                                    })
+                                }
+                                Drag.onDragFinished: {
+                                    if (gridTile.nativeDragActive) {
+                                        gridTile.nativeDragActive = false
+                                        downloadsPopup.arcDragFinished()
+                                    }
+                                    downloadsPopup.dndTrace("grid-drag-finished",
+                                        { row: gridTile.index })
+                                }
+                                Drag.onActiveChanged: {
+                                    if (!Drag.active && gridTile.nativeDragActive) {
+                                        gridTile.nativeDragActive = false
+                                        downloadsPopup.arcDragFinished()
+                                        downloadsPopup.dndTrace("grid-drag-cancelled",
+                                            { row: gridTile.index })
+                                    }
+                                }
                             }
 
                             Kirigami.ShadowedRectangle {
