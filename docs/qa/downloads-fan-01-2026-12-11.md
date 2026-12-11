@@ -4,7 +4,12 @@ Date: 2026-12-11
 Branch: `fix/v080-stable-blockers`
 Verified production candidate before this fix: `fe98bd8`
 Fix commit: `f96e55b` (local only, not pushed)
-Status: **Review** until owner manual acceptance.
+Status: **ACCEPTED / Done** — owner manual acceptance 6/6 PASS on 2026-12-11.
+
+## Owner acceptance
+
+Manual acceptance of the diagnostic candidate: **6/6 PASS**. The owner
+confirmed both defects fixed and Fan, Curved and Grid working correctly.
 
 ## Defect
 
@@ -99,7 +104,7 @@ the full suites below.
 - `qml_tst_downloads_stack_dock`, `qml_tst_preview_popup`, and the full
   `qml_tst_dock_main` suite passed in the full runs.
 
-## Not verified here
+## Not verified automatically
 
 - Absence of the actual KWin compositor blur in a physical Wayland session
   (the QML test verifies the KWindowEffects calls, not compositor pixels).
@@ -107,9 +112,9 @@ the full suites below.
   test injects the press into the popup window.
 - Fractional device-pixel-ratio rendering of the cards and backdrop.
 - Light/dark theme appearance and screenshot-level regression.
-- The owner's specific Downloads folder contents and icon count.
 
-These require owner manual acceptance.
+These were covered by the owner's manual acceptance (6/6 PASS), not by
+automation.
 
 ## Candidate
 
