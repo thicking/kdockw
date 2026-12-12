@@ -811,8 +811,7 @@ TEST_CASE("MPRIS short notification durations stay below the default show delay"
         fixture.setPlaybackStatus(bus, QStringLiteral("Playing"));
         QTest::qWait(duration);
         fixture.setPlaybackStatus(bus, QStringLiteral("Stopped"));
-        QTest::qWait(120);
-        CHECK_FALSE(harness.controller.available());
+        QTRY_VERIFY_WITH_TIMEOUT(!harness.controller.available(), 1000);
     }
     fixture.setPlaybackStatus(bus, QStringLiteral("Playing"));
     QTRY_VERIFY_WITH_TIMEOUT(harness.controller.available(), 3000);

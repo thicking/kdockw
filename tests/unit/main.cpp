@@ -17,14 +17,20 @@
 #include <QApplication>
 #include <QByteArray>
 #include <QCoreApplication>
+#include <QDBusConnection>
 #include <QDir>
 #include <QQmlComponent>
 #include <QQmlEngine>
 #include <QProcess>
+#include <QFileInfo>
 #include <QString>
 #include <QTemporaryDir>
 #include <QUrl>
 #include <memory>
+#include <cstdio>
+#include <cstdlib>
+#include <vector>
+#include <unistd.h>
 
 namespace
 {
@@ -50,8 +56,56 @@ private:
 
 } // namespace
 
+namespace
+{
+
+bool isMprisTestInvocation(int argc, char *argv[])
+{
+    for (int i = 1; i < argc; ++i) {
+        const QString argument = QString::fromLocal8Bit(argv[i]);
+        if (argument.contains(QStringLiteral("MPRIS"), Qt::CaseInsensitive)
+                || argument.contains(QStringLiteral("[mpris-integration]"))) {
+            return true;
+        }
+    }
+    return false;
+}
+
+void reexecUnderPrivateDbus(int argc, char *argv[])
+{
+    if (qEnvironmentVariableIsSet("KDOCKW_TEST_PRIVATE_DBUS")) {
+        return;
+    }
+    const QString executable = QFileInfo(QStringLiteral("/proc/self/exe")).canonicalFilePath();
+    if (executable.isEmpty()) {
+        return;
+    }
+    qputenv("KDOCKW_TEST_PRIVATE_DBUS", QByteArrayLiteral("1"));
+    std::vector<QByteArray> arguments;
+    arguments.emplace_back(QByteArrayLiteral("dbus-run-session"));
+    arguments.emplace_back(QByteArrayLiteral("--"));
+    arguments.emplace_back(executable.toLocal8Bit());
+    for (int i = 1; i < argc; ++i) {
+        arguments.emplace_back(QByteArray(argv[i]));
+    }
+    std::vector<char *> raw;
+    raw.reserve(arguments.size() + 1);
+    for (QByteArray &argument : arguments) {
+        raw.push_back(argument.data());
+    }
+    raw.push_back(nullptr);
+    execvp(raw.front(), raw.data());
+    std::perror("kdockw unit tests: cannot start dbus-run-session");
+    std::_Exit(127);
+}
+
+} // namespace
+
 int main(int argc, char *argv[])
 {
+    if (isMprisTestInvocation(argc, argv)) {
+        reexecUnderPrivateDbus(argc, argv);
+    }
     if (argc == 2 && QString::fromLocal8Bit(argv[1]) == QLatin1String("--verify-icon-diagnostic-environment")) {
         QCoreApplication app(argc, argv);
         kdockw::IconDiagnostics::prepareProcessEnvironment();
@@ -203,5 +257,18 @@ int main(int argc, char *argv[])
     if (QDir(QStringLiteral(KDOCKW_TEST_LOCALE_DIR)).exists()) {
         KLocalizedString::addDomainLocaleDir(QByteArrayLiteral("kdockw"), QStringLiteral(KDOCKW_TEST_LOCALE_DIR));
     }
-    return Catch::Session().run(argc, argv);
+    const int result = Catch::Session().run(argc, argv);
+    if (qEnvironmentVariableIsSet("KDOCKW_TEST_PRIVATE_DBUS")) {
+        // A failed MPRIS test leaves async property calls and the shared
+        // session-bus connection alive while Catch2 returns. Close that
+        // connection before QApplication/QtDBus teardown; otherwise Qt's
+        // DBus worker can race the application destructor (observed as a
+        // SIGSEGV after a failed REQUIRE). The private bus itself is owned by
+        // dbus-run-session and is removed when this process exits.
+        QCoreApplication::sendPostedEvents(nullptr, QEvent::DeferredDelete);
+        QCoreApplication::processEvents(QEventLoop::AllEvents, 50);
+        QDBusConnection::disconnectFromBus(QStringLiteral("qt_default_session_bus"));
+        QCoreApplication::processEvents(QEventLoop::AllEvents, 50);
+    }
+    return result;
 }
