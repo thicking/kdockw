@@ -934,7 +934,13 @@ def test_set008_monitor_mode_all_monitors_from_open_settings(kdockw: KDockW, app
     assert current_page(kdockw) == "Monitors & Desktops", "raising the dialog must keep the shown page"
 
     # Back to primary only, close the dialog: the dock auto-hides again.
-    pick(kdockw, "Monitor mode", "Primary monitor only")
+    # This transition destroys the second dock shell while the picker's
+    # accessibility tree is rebuilt; Ubuntu's AT-SPI bridge can answer the
+    # checked-state queries with WebDriverException throughout that window even
+    # though the click and the setting change land. Verify the product effect
+    # instead of the transient accessibility state.
+    click_el(kdockw, scroll_into_view(kdockw, card_xpath("Monitor mode", "Primary monitor only")))
+    wait_until(lambda: config_value(kdockw, "MonitorMode") != "1", message="kdockwrc MonitorMode back to primary")
     wait_until(lambda: len(dock_surfaces(kdockw)) == 1 and dock_surfaces(kdockw)[0].client_x == 0, timeout=5, message="one dock left")
     close_settings(kdockw)
     pointer_to_center()

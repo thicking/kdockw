@@ -313,7 +313,20 @@ reopen/close works; DOWNLOADS-FAN-01 is preserved; no repeated crashes.
   SEGFAULT in the parallel run. The same test passed 20/20 isolated runs; the
   MPRIS path is unrelated to the zoom change and the CI run is the recorded
   full-suite result.
-- The final full matrix on this fix SHA is recorded in the final
+- Full matrix `48967742310` on `2b4f63d`: Fedora 45 passed completely (main
+  115/7 skip, two-output 12/12, three-output 1/1), so the zoom assertion fix
+  is verified on the affected distro. Debian 13 and the Ubuntu 26.04 main and
+  three-output suites passed. Ubuntu's two-output suite failed only
+  `test_set008_monitor_mode_all_monitors_from_open_settings` when returning
+  from two docks to primary: `pick(..., "Primary monitor only")` timed out on
+  its AT-SPI checked-state query with `WebDriverException`. The product did
+  switch: kdockw logged `Monitor mode changed: 1 -> 0`, the saved config no
+  longer contained `MonitorMode`, and the failure screenshot shows the
+  primary card selected. The relayed accessibility tree was unavailable
+  while the second dock shell was destroyed. The test now clicks the card and
+  verifies the applied setting plus the single remaining dock instead of the
+  transient checked state; product code was unchanged.
+- The final full matrix on the test-fix SHA is recorded in the final
   stabilization report.
 
 ## Status
