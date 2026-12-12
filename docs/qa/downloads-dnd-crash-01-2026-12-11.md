@@ -94,6 +94,53 @@ Checked so far:
 No root cause is claimed until a symbolized backtrace or lifecycle trace shows
 it.
 
+## Journal analysis on the fix candidate (run 167)
+
+Nine drag operations were captured: curved/DEB 4, Fan/DEB 1, Grid/DEB 3,
+curved/CSV 1. `active-drags` returned to 0 in all 9; `arc-clear-deferred`
+fired 5 times.
+
+| # | Mode/type | Start | Finish/cancel | Close/deferred | Counter |
+|---|---|---|---|---|---|
+| 1 | curved/DEB | 110450.332 | 110451.559 | close after finish (active 0) | 1→0 |
+| 2 | curved/DEB | 110470.106 | handler (no log line) | close .286 active 1, deferred | 1→0 at .486 |
+| 3 | curved/DEB | 110473.015 | handler (no log line) | close .267 active 1, deferred | 1→0 at .441 |
+| 4 | curved/DEB | 110475.405 | handler (no log line) | close .661 active 1, deferred | 1→0 at .811 |
+| 5 | grid/DEB | 110480.053 | 110480.432 | none | 1→0 |
+| 6 | grid/DEB | 110481.784 | 110482.121 | none | 1→0 |
+| 7 | grid/DEB | 110519.095 | 110519.803 | close .625 active 1, deferred | 1→0 |
+| 8 | fan/DEB | 110500.265 | handler (no log line) | close .412 active 1, deferred | 1→0 at .623 |
+| 9 | curved/CSV | 110557.881 | 110558.302 | close after finish (active 0) | 1→0 |
+
+The four operations without an explicit `drag-finished`/`drag-cancelled` line
+(2, 3, 4, 8) are a **logging-order artifact of the deferred clear**, not a
+premature source destruction:
+
+- `active-drags 0` is logged **before** the card-destruction events, and the
+  destruction events carry `dragging: false`; the card-destruction handler is
+  therefore not what decremented the counter.
+- The only remaining decrement paths are the `Drag.onDragFinished` and
+  `Drag.onActiveChanged` handlers, i.e. the native operation had already
+  signalled completion/cancellation.
+- Inside `arcDragFinished()`, `pendingArcClear` triggered `clearArcState()`
+  synchronously; for Fan/Curved that destroys the delegates (and the card whose
+  handler is still executing) before the handler's subsequent trace line, so
+  the `drag-finished`/`drag-cancelled` line is never written.
+- Operation 7 proves the mechanism: the deferred clear ran for the Grid case,
+  but `clearArcState()` does not clear the Grid model, so the `grid-drag-finished`
+  line survived.
+
+No counters went negative or remained non-zero, no deferred clear stayed
+pending (each closed operation destroyed its cards after the finish), and
+`closePolicy` was 0 (NoAutoClose) during active drags and 17
+(Escape|Outside) on every drag-free close. No `dragging: true` card destruction
+appeared in the nine operations. The source lived until the native completion
+or cancellation signal; the visible drop, Escape cancel, reopen and file-type
+cases all passed.
+
+The original SIGSEGV could not be symbolicated: no core, `coredumpctl` empty,
+and DrKonqi could not resolve modules. This remains recorded.
+
 ## Fix
 
 After the trace, `src/qml/DownloadsStackPopup.qml` now:
@@ -210,10 +257,44 @@ outside every accepting window.
 - The exact trigger (drag start vs drop vs card destruction) is unknown.
 - The DEB icon path through the async provider is a hypothesis, not proof.
 
+## Owner acceptance
+
+**8/8 PASS.** The owner confirmed: DEB drags correctly to Konsole; Fan, Curved
+and Grid work; other file types drag correctly; DnD cancellation works; popup
+reopen/close works; DOWNLOADS-FAN-01 is preserved; no repeated crashes.
+
+**DOWNLOADS-DND-CRASH-01 — ACCEPTED / Done.**
+**DOWNLOADS-FAN-01 — ACCEPTED / Done.**
+**Owner acceptance — PASS.**
+
+## Final gate history
+
+- Full matrix `48951298534` on `b3c6ea5`: Debian 13 and Ubuntu 26.04 passed
+  (222/21 and 230/13 + 12 + 1); Fedora 45 failed at startup with
+  `/usr/bin/kdockw: symbol lookup error: /lib64/libKF6KIOWidgets.so.6:
+  undefined symbol: _ZNK7KFormat14formatByteSize...`. The package built and
+  installed; the failure is a KF6 KIO/KCoreAddons mismatch in the Fedora
+  runtime image, not KDockW code.
+- `ci-images.yml` force rebuild `48957570738` republished the Fedora
+  runtime/builder images successfully.
+- Fedora rerun `48958485203`: the library mismatch was gone. The main shard
+  failed `SetFocus action missing from check box 'Use system color'`
+  (`test_06_settings.py:807`); the two-output suite passed 12/12 and the
+  three-output subset 1/1.
+- Fedora rerun `48961010210`: the same `SetFocus` failure, now deterministic
+  on the updated Fedora 45 image (Qt 6.11 no longer lists `SetFocus` in that
+  check box's AT-SPI action names). The control still supports the standard
+  AT-SPI Component interface.
+- Test-only fallback: `invoke_atspi_action` now falls back to
+  `node.queryComponent().grabFocus()` when the named action is absent; the
+  following Space key, state and config assertions are unchanged. No product
+  code was changed.
+- The final full matrix on the test-fix SHA is recorded in the final
+  stabilization report.
+
 ## Status
 
-**Review.** The premature destruction is proven and fixed; the owner must
-confirm that the DEB-to-terminal drag no longer crashes and that the drop still
-reaches the terminal. The absence of a crash in the diagnostic run alone is not
-accepted as proof. Push, merge, version bump, tag and release were not
-performed.
+Accepted. The final exact-SHA CI and the production DEB are recorded in the
+final stabilization report. No push, merge, version bump, tag or release was
+performed as part of the defect work; the final CI push is the authorized
+stabilization gate.

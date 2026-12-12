@@ -446,8 +446,21 @@ def invoke_atspi_action(kdockw: KDockW, role: str, name: str, action_name: str) 
     assert node is not None, f"{role} {name!r} not in kdockw's AT-SPI tree"
     action = node.queryAction()
     index = next((i for i in range(action.nActions) if action.getName(i) == action_name), None)
+    if index is not None:
+        assert action.doAction(index), f"{action_name!r} action failed for {role} {name!r}"
+        return
+    # Qt 6.11 on Fedora 45 no longer lists SetFocus among the check box
+    # action names, but the standard AT-SPI Component interface still focuses
+    # the real control. Use it instead of treating the toolkit difference as a
+    # product failure; the Space key and persistence path below stay identical.
+    if action_name == "SetFocus":
+        try:
+            component = node.queryComponent()
+        except (NotImplementedError, AttributeError):
+            component = None
+        if component is not None and component.grabFocus():
+            return
     assert index is not None, f"{action_name!r} action missing from {role} {name!r}"
-    assert action.doAction(index), f"{action_name!r} action failed for {role} {name!r}"
 
 
 def panel_band(kdockw: KDockW, tag: str) -> list[tuple[int, int, int]]:
