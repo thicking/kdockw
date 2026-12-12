@@ -326,12 +326,33 @@ reopen/close works; DOWNLOADS-FAN-01 is preserved; no repeated crashes.
   while the second dock shell was destroyed. The test now clicks the card and
   verifies the applied setting plus the single remaining dock instead of the
   transient checked state; product code was unchanged.
-- The final full matrix on the test-fix SHA is recorded in the final
-  stabilization report.
+- Test-fix validation on `2e061b7`: the targeted Ubuntu two-output scenario
+  `test_set008_monitor_mode_all_monitors_from_open_settings` passed
+  (`48970737314`), then Build & tests (`48970740965`) passed with CTest
+  351/351 and release tooling 164 / 1 opt-in skip.
+- Final full matrix `48971069396` on `2e061b7` — **SUCCESS** on all required
+  targets: Debian 13 111 + 111 passed (10 + 11 skipped), Ubuntu 26.04
+  115 + 115 passed (6 + 7 skipped) plus two-output 12/12 and three-output
+  1/1, Fedora 45 115 + 115 passed (6 + 7 skipped) plus two-output 12/12 and
+  three-output 1/1. Zero failed, zero errors, no core files, no SIGSEGV or
+  SIGABRT. This includes the Fedora 45 run that previously aborted in
+  `computeDockZoomItems`.
+- Final Ubuntu 26.04 DEB from artifact `kdockw-package-ubuntu-26.04`:
+  manifest commit `2e061b72c9f8d019da3073e79e79516cf2a8875b`, SHA-256
+  `f75e966a284860382a6079d1199a350089dd365a64d376f6a7d0f3c6774e63c9`,
+  Build ID `cf99f0a3be20e2cc7c0bda48bde06d36ba9f02a9`, version
+  `0.8.0~beta.4-1`, 1,184,614 bytes. All runtime dependencies are satisfied
+  on TUXEDO OS 24.04; the binary needs at most `GLIBC_2.34` and
+  `GLIBCXX_3.4.29` (host: `GLIBC_2.39`, `GLIBCXX_3.4.33`), and
+  `kdockw --version` runs offscreen.
+  Delivered as
+  `/home/stout/Downloads/kdockw-0.8.0-stable-candidate-2e061b7-ubuntu-amd64.deb`;
+  the `badfbb5` and `fe98bd8` packages are kept.
 
 ## Status
 
-Accepted. The final exact-SHA CI and the production DEB are recorded in the
-final stabilization report. No push, merge, version bump, tag or release was
-performed as part of the defect work; the final CI push is the authorized
-stabilization gate.
+Accepted. Final exact-SHA CI on `2e061b7` is green (Build & tests
+`48970740965`, full Distro E2E `48971069396`) and the verified Ubuntu 26.04
+DEB from that matrix is delivered to `~/Downloads`. No merge, version bump,
+tag or release was performed as part of the defect work; the CI pushes are
+the authorized stabilization gate.
