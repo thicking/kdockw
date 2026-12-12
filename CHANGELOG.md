@@ -25,6 +25,7 @@ carried forward from the Krema-based development period.
 - Fixed the Downloads Stack Fan and Curved popups painting a blurred rectangular background behind the free-floating arc.
 - Fixed clicks in the empty space around Downloads Stack Fan and Curved items not closing the popup.
 - Fixed a crash when dragging a file out of the Downloads Stack while its popup closed. The drag source now stays alive until the drag finishes or is cancelled.
+- Fixed a crash in the Settings magnification preview when the zoomed dock filled all the space between the dock and the screen edge.
 
 ## [0.8.0-beta.4] - 2026-12-09
 

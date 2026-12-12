@@ -161,7 +161,14 @@ struct DockZoomLayout {
     const double roomL = std::max(0.0, restBackgroundStart - minEdge);
     const double roomR = std::max(0.0, maxEdge - restBackgroundEnd);
     const double fitted = std::min(growth, roomL + roomR);
-    const double leading = std::clamp(fitted * leadingShare, fitted - roomR, roomL);
+    const double leadingMin = std::max(0.0, fitted - roomR);
+    const double leadingMax = std::min(fitted, roomL);
+    // fitted == roomL + roomR is the normal fully-bounded case, but rounding
+    // can make fitted - roomR one ulp larger than roomL. std::clamp requires
+    // ordered bounds and release builds with _GLIBCXX_ASSERTIONS abort on the
+    // inverted pair (observed on Fedora), so fall back to the upper bound.
+    const double leading = leadingMin <= leadingMax ? std::clamp(fitted * leadingShare, leadingMin, leadingMax)
+                                                    : leadingMax;
     const double positionalShare = fitted / growth;
     edge = restStart - leading;
     for (std::size_t i = 0; i < n; ++i) {

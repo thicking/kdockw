@@ -289,7 +289,31 @@ reopen/close works; DOWNLOADS-FAN-01 is preserved; no repeated crashes.
   `node.queryComponent().grabFocus()` when the named action is absent; the
   following Space key, state and config assertions are unchanged. No product
   code was changed.
-- The final full matrix on the test-fix SHA is recorded in the final
+- Full matrix `48963976610` on `627b8a5`: Debian 13 and Ubuntu 26.04 passed;
+  the Fedora 45 main shard reached `test_tzone001` and kdockw aborted with
+  `SIGABRT` (exit -6). The two-output (12/12) and three-output (1/1) suites
+  passed. The core showed `std::__glibcxx_assert_fail` with
+  `std::clamp<double>: Assertion '!(__hi < __lo)' failed`, called from
+  `computeDockZoomItems`.
+- Root cause: when the zoom growth exactly filled both available rooms,
+  `fitted == roomL + roomR`, but `fitted - roomR` can round one ulp above
+  `roomL`. `std::clamp(fitted * leadingShare, fitted - roomR, roomL)` then
+  received inverted bounds. Fedora RPM builds define `_GLIBCXX_ASSERTIONS`,
+  so the precondition failure aborted the process. Debian and Ubuntu builds
+  do not define it, and the visible result there was only a one-ulp geometry
+  overshoot. The Settings MiniDock preview is the narrowest row and the
+  practical trigger.
+- Fix: compute `leadingMin`/`leadingMax` with the same `[0, fitted]` limits and
+  use the upper bound when rounding inverts them. Added a unit regression with
+  the failing room values and enabled `_GLIBCXX_ASSERTIONS` on the unit test
+  target, matching Fedora. With the old expression the regression aborts with
+  the same assertion; with the fix it passes. All zoom tests pass 24/24.
+- Local full production CTest on the fix: 349/350, one isolated
+  `MPRIS pause, track changes and player switching keep the widget stable`
+  SEGFAULT in the parallel run. The same test passed 20/20 isolated runs; the
+  MPRIS path is unrelated to the zoom change and the CI run is the recorded
+  full-suite result.
+- The final full matrix on this fix SHA is recorded in the final
   stabilization report.
 
 ## Status

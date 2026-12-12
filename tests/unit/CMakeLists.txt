@@ -42,7 +42,10 @@ add_executable(kdockw_unit_tests
     test_preview_frame_cache.cpp
 )
 
+# Fedora release packages are built with _GLIBCXX_ASSERTIONS. Keep the unit
+# tests sensitive to the same standard-library preconditions.
 target_compile_definitions(kdockw_unit_tests PRIVATE
+    _GLIBCXX_ASSERTIONS
     KDOCKW_TEST_LOCALE_DIR="${CMAKE_BINARY_DIR}/src/locale"
     KDOCKW_TEST_INSTALL_LOCALE_DIR="${KDE_INSTALL_FULL_LOCALEDIR}"
     KDOCKW_TEST_CATALOG_CONFIG_HOME="${KDOCKW_TEST_CATALOG_CONFIG_HOME}"

@@ -567,3 +567,26 @@ TEST_CASE("Variable widget extents preserve spacer geometry during Spring Magnif
     REQUIRE(uniformItems.scales == uniformLegacy.scales);
     REQUIRE(uniformItems.offsets == uniformLegacy.offsets);
 }
+
+TEST_CASE("Bounded zoom growth keeps clamp bounds ordered at the room limit", "[zoom][layout][regression]")
+{
+    // The rest background ends at 540.428, so the right-hand room is computed
+    // as (21.72 + 518.708 + 755.347) - (21.72 + 518.708) = 755.3470000000001.
+    // Adding the 21.72 room and subtracting 755.3470000000001 again lands one
+    // ulp above 21.72. When the growth exactly fills both rooms, the old
+    // std::clamp(fitted * share, fitted - roomR, roomL) received inverted
+    // bounds and aborted Fedora's _GLIBCXX_ASSERTIONS build.
+    constexpr double kRoomL = 21.72;
+    constexpr double kRoomR = 755.347;
+    constexpr double kOffset = 518.708;
+    const auto layout = kdockw::computeDockZoom(1, 0.0, 2000.0, 0.0, -1, 0.0, kRoomL, kRoomL + kOffset, 1.6,
+                                                kdockw::ZoomStyle::Parabolic, true, 0.0, 0.0,
+                                                kRoomL + kOffset + kRoomR);
+    REQUIRE(std::isfinite(layout.leadingGrowth));
+    REQUIRE(std::isfinite(layout.trailingGrowth));
+    REQUIRE_THAT(layout.leadingGrowth + layout.trailingGrowth, WithinAbs(kRoomL + kRoomR, 1e-9));
+    REQUIRE(layout.leadingGrowth >= 0.0);
+    REQUIRE(layout.leadingGrowth <= kRoomL + 1e-9);
+    REQUIRE(layout.trailingGrowth >= 0.0);
+    REQUIRE(layout.trailingGrowth <= kRoomR + 1e-9);
+}
