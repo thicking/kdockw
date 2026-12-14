@@ -7,6 +7,7 @@
 #include "models/downloadsstackmodel.h"
 #include "models/folderstackmodel.h"
 #include "models/mediaartworkitem.h"
+#include "platform/gpuseselection.h"
 #include "utils/springzoomcontroller.h"
 #include "utils/launcherresizecontroller.h"
 
@@ -34,5 +35,17 @@ inline void registerDockQmlTypes()
                 QQmlEngine::setObjectOwnership(model, QQmlEngine::CppOwnership);
             }
             return model;
+        });
+    // Application::run() creates the GraphicsSelection object before the
+    // settings window engine exists; harnesses that open the settings pages
+    // need the same read-only singleton.
+    qmlRegisterSingletonType<kdockw::GraphicsSelection>(
+        "com.thicking.kdockw", 1, 0, "DockGraphics", [](QQmlEngine *, QJSEngine *) -> QObject * {
+            static kdockw::GraphicsSelection *selection = nullptr;
+            if (!selection) {
+                selection = new kdockw::GraphicsSelection;
+                QQmlEngine::setObjectOwnership(selection, QQmlEngine::CppOwnership);
+            }
+            return selection;
         });
 }

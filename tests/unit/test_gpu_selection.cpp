@@ -393,6 +393,13 @@ TEST_CASE("The launcher guard restores the session GPU while it spawns", "[gpu][
                });
     const auto topology = kdockw::detectGraphicsTopology(dir.path(), QString());
     qputenv("DRI_PRIME", QByteArrayLiteral("1"));
+    // The session value of the NVIDIA offload variables is whatever the test
+    // environment exports; CI runs without them, the owner's session exports
+    // them. Compare against the captured state instead of assuming one.
+    const bool sessionNvOffloadSet = qEnvironmentVariableIsSet("__NV_PRIME_RENDER_OFFLOAD");
+    const QByteArray sessionNvOffload = qgetenv("__NV_PRIME_RENDER_OFFLOAD");
+    const bool sessionGlxVendorSet = qEnvironmentVariableIsSet("__GLX_VENDOR_LIBRARY_NAME");
+    const QByteArray sessionGlxVendor = qgetenv("__GLX_VENDOR_LIBRARY_NAME");
     const auto plan = kdockw::planGpuSelection(kdockw::GpuPreference::Automatic, topology);
     kdockw::applyStartupGpuSelection(plan, topology);
     CHECK(qgetenv("DRI_PRIME") == QByteArrayLiteral("pci-0000_00_02_0"));
@@ -400,7 +407,10 @@ TEST_CASE("The launcher guard restores the session GPU while it spawns", "[gpu][
     {
         kdockw::GpuEnvironmentGuard guard;
         CHECK(qgetenv("DRI_PRIME") == QByteArrayLiteral("1"));
-        CHECK(qgetenv("__NV_PRIME_RENDER_OFFLOAD") == QByteArrayLiteral("1"));
+        CHECK(qEnvironmentVariableIsSet("__NV_PRIME_RENDER_OFFLOAD") == sessionNvOffloadSet);
+        CHECK(qgetenv("__NV_PRIME_RENDER_OFFLOAD") == sessionNvOffload);
+        CHECK(qEnvironmentVariableIsSet("__GLX_VENDOR_LIBRARY_NAME") == sessionGlxVendorSet);
+        CHECK(qgetenv("__GLX_VENDOR_LIBRARY_NAME") == sessionGlxVendor);
     }
     CHECK(qgetenv("DRI_PRIME") == QByteArrayLiteral("pci-0000_00_02_0"));
 }

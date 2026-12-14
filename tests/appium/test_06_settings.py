@@ -77,6 +77,7 @@ PAGES = [
     "Layout & Position",
     "Panel Style",
     "Shadow",
+    "Graphics & Performance",
     "Animations & Badges",
     "Behavior",
     "Monitors & Desktops",
