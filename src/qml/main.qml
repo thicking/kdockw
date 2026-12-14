@@ -131,6 +131,7 @@ Item {
     property int _hoverTraceScenarioSerial: 0
     property int _hoverTraceInteractionSerial: 0
     property int _lastHoverTraceDelegateIndex: -1
+    property int _lastHoverTraceIndex: -1
     property int _lastTracedCompactAnchor: -2
     property string _lastTracedCompactAnchorEntryId: ""
     property string _hoverTraceScenarioId: "unmarked"
@@ -402,7 +403,7 @@ Item {
     }
 
     function tracePointerSample(source, entryEnvelope, force = false) {
-        if (!DockView.mediaHoverDebugEnabled) return
+        if (!DockView.mediaHoverDebugEnabled || DockView.hoverTraceCompact) return
         const now = DockView.monotonicNowMs()
         if (!force && now - _lastHoverTracePointerMs < 40) return
         _lastHoverTracePointerMs = now
@@ -1426,6 +1427,15 @@ Item {
         _pointerRootX = x
         _pointerRootY = y
         _pointerOnDock = true
+        traceMagnificationState("hover-enter", hoveredIndex, "mouse-area",
+            hoveredIndex, hoveredIndex, {
+                pointerRoot: { x: x, y: y },
+                keyboardNavigating: keyboardNavigating,
+                dragPending: _dragPending,
+                dragActive: _dragActive,
+                menuOpen: _menuHeld,
+                previewVisible: PreviewController.visible
+            })
         DockVisibility.setHovered(true)
         if (_hoverReconciling)
             _reconcileAt(x, y, true)
@@ -1543,6 +1553,17 @@ Item {
         else
             rowNear -= maxExtension
         const outsideRowDepth = sampleY < rowNear || sampleY > rowFar
+        // The primary-axis hysteresis may bridge the gaps between icons, but
+        // must not keep zoom engaged after the pointer has left the row at
+        // either end. Without this bound a context menu just beyond the last
+        // icon can leave that icon magnified with hoveredIndex already -1.
+        const primaryNear = DockView.isVertical ? dockRow.y : dockRow.x
+        const primaryFar = primaryNear + (DockView.isVertical ? dockRow.height : dockRow.width)
+        // Keep the same small end gap used between icons so a re-entry at a
+        // partially faded icon's edge is not rejected by float timing.
+        const primaryMargin = Math.max(4, DockView.effectiveIconSpacing)
+        const outsideRowPrimary = sampleX < primaryNear - primaryMargin
+            || sampleX > primaryFar + primaryMargin
 
         if (parabolic) {
             let slot = -1
@@ -1661,6 +1682,7 @@ Item {
         }
 
         const reason = outsideRowDepth ? "outside-row-depth"
+            : outsideRowPrimary ? "outside-row-primary"
             : popupCandidate >= 0 ? "popup-candidate-outside-visible-geometry"
             : activeIndex >= 0 ? "outside-active-compact-envelope" : "no-ordinary-hit"
         const candidateIndex = popupCandidate >= 0 ? popupCandidate : activeIndex
@@ -1712,7 +1734,9 @@ Item {
             _setCompactMagnificationAnchor(-1)
             hoveredIndex = -1
             hoveredName = ""
-            if (resolution.releaseZoom === true || resolution.reason === "outside-row-depth")
+            if (resolution.releaseZoom === true
+                    || resolution.reason === "outside-row-depth"
+                    || resolution.reason === "outside-row-primary")
                 _zoomActive = false
             // Keep zoom active across the ordinary primary-axis gap hysteresis.
             // A true outside-zone sample above still releases it immediately.
@@ -1762,6 +1786,19 @@ Item {
     // Pointer left the dock: release zoom and hover unless the preview keeps
     // them (dock→preview transition), and end a drag as a drag-out.
     function _pointerLeft(source = "unspecified") {
+        traceMagnificationState("hover-leave", hoveredIndex, source,
+            hoveredIndex, hoveredIndex, {
+                pointerRoot: { x: _pointerRootX, y: _pointerRootY },
+                keyboardNavigating: keyboardNavigating,
+                dragPending: _dragPending,
+                dragActive: _dragActive,
+                menuOpen: _menuHeld,
+                previewVisible: PreviewController.visible,
+                pointerOnDock: _pointerOnDock,
+                pointerInside: DockView.pointerInside,
+                focusWindowRole: DockView.pointerFocusWindow === root.Window.window
+                    ? "dock" : "other"
+            })
         // Qt Quick can send a local MouseArea leave while the compositor still
         // reports the stationary pointer on the dock surface as the media
         // popup is being prepared. Preserve the Compact target through that
@@ -2010,6 +2047,14 @@ Item {
         target: DockContextMenu
         function onManageWidgetsRequested() { widgetManager.open() }
         function onOpenChanged() {
+            root.traceMagnificationState("context-menu", root.hoveredIndex,
+                "DockContextMenu", root.hoveredIndex, root.hoveredIndex, {
+                    open: DockContextMenu.open,
+                    pointerInside: DockView.pointerInside,
+                    pointerOnDock: root._pointerOnDock,
+                    zoomActive: root._zoomActive,
+                    previewVisible: PreviewController.visible
+                })
             if (DockContextMenu.open) {
                 root._hoverReconciling = false
                 tooltipTimer.stop()
@@ -2070,6 +2115,41 @@ Item {
                     && !DockView.pointerInside && !root._menuHeld && root._pointerOnDock
                     && !dockMouseArea.containsMouse)
                 root._pointerLeft("DockView.onPointerInsideChanged")
+        }
+    }
+
+    Connections {
+        target: root
+        function on_DragPendingChanged() {
+            traceMagnificationState("drag-state", hoveredIndex, "drag-pending",
+                hoveredIndex, hoveredIndex, {
+                    pending: _dragPending, active: _dragActive,
+                    sourceEntryId: _dragSourceEntryId
+                })
+        }
+        function on_DragActiveChanged() {
+            traceMagnificationState("drag-state", hoveredIndex, "drag-active",
+                hoveredIndex, hoveredIndex, {
+                    pending: _dragPending, active: _dragActive,
+                    sourceEntryId: _dragSourceEntryId,
+                    targetEntryId: _dragTargetEntryId
+                })
+        }
+    }
+
+    Connections {
+        target: root
+        function onHoveredIndexChanged() {
+            if (!DockView.mediaHoverDebugEnabled) return
+            traceMagnificationState("hover-index-changed", hoveredIndex,
+                "onHoveredIndexChanged", hoveredIndex, hoveredIndex, {
+                    previousIndex: _lastHoverTraceIndex,
+                    pointerOnDock: _pointerOnDock,
+                    pointerInside: DockView.pointerInside,
+                    menuOpen: _menuHeld,
+                    previewVisible: PreviewController.visible
+                })
+            _lastHoverTraceIndex = hoveredIndex
         }
     }
 
@@ -2650,17 +2730,52 @@ Item {
             id: zoomAmountBehavior
             enabled: zoomProfile.animated
             NumberAnimation {
+                id: classicZoomAnimation
                 duration: zoomAmountBehavior.targetValue > 0.5
                     ? zoomProfile.effectiveZoomInDuration
                     : zoomProfile.effectiveZoomOutDuration
                 easing.type: zoomAmountBehavior.targetValue > 0.5
                     ? zoomProfile.zoomInEasingType
                     : zoomProfile.zoomOutEasingType
+                onRunningChanged: {
+                    if (!DockView.mediaHoverDebugEnabled) return
+                    root.traceMagnificationState(running
+                            ? "classic-animation-start" : "classic-animation-stop",
+                        root.hoveredIndex, "classic-behavior", root.hoveredIndex,
+                        root.hoveredIndex, {
+                            targetAmount: zoomAmountBehavior.targetValue,
+                            currentAmount: classicZoomAmount
+                        })
+                }
             }
         }
         SpringZoomController {
             id: springZoom
             objectName: "dockSpringZoomController"
+        }
+        Connections {
+            target: springZoom
+            function onAnimationStarted() {
+                root.traceMagnificationState("spring-animation-start", root.hoveredIndex,
+                    "spring-controller", root.hoveredIndex, root.hoveredIndex, {
+                        targetAmount: springZoom.targetAmount,
+                        currentAmount: springZoom.amount
+                    })
+            }
+            function onAnimationSettled() {
+                root.traceMagnificationState("spring-animation-settled", root.hoveredIndex,
+                    "spring-controller", root.hoveredIndex, root.hoveredIndex, {
+                        targetAmount: springZoom.targetAmount,
+                        currentAmount: springZoom.amount
+                    })
+            }
+            function onAnimationCancelled() {
+                root.traceMagnificationState("spring-animation-cancelled", root.hoveredIndex,
+                    "spring-controller", root.hoveredIndex, root.hoveredIndex, {
+                        targetAmount: springZoom.targetAmount,
+                        currentAmount: springZoom.amount
+                    })
+            }
         }
         readonly property real zoomAmount: magnificationMode === 1
             ? springZoom.amount : classicZoomAmount
@@ -3038,6 +3153,14 @@ Item {
             property bool activationRequested: false
             property bool externalFileDragActive: false
             property real externalDragPrimaryPosition: -1
+            onExternalFileDragActiveChanged: root.traceMagnificationState(
+                "external-drag-state", root.hoveredIndex, "external-drop-area",
+                root.hoveredIndex, root.hoveredIndex, {
+                    active: externalFileDragActive,
+                    dropTargetIndex: dropTargetIndex,
+                    pointerOnDock: root._pointerOnDock,
+                    pointerInside: DockView.pointerInside
+                })
 
             function supportsDrag(drag) {
                 const hasTaskLauncherUrl = drag.formats.indexOf("text/x-orgkdeplasmataskmanager_taskurl") >= 0

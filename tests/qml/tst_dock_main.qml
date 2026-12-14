@@ -2236,6 +2236,57 @@ Item {
             PreviewController.visible = false
         }
 
+        function test_zoomReleasesBeyondPrimaryRowEdge_data() {
+            let rows = []
+            for (const mode of [{ tag: "classic", value: 0 }, { tag: "spring", value: 1 }]) {
+                for (const edge of dockEdges()) {
+                    for (const end of ["first", "last"]) {
+                        rows.push({
+                            tag: `${mode.tag}-${edge.tag}-${end}`,
+                            mode: mode.value,
+                            edge: edge.edge,
+                            end: end,
+                        })
+                    }
+                }
+            }
+            return rows
+        }
+
+        function test_zoomReleasesBeyondPrimaryRowEdge(data) {
+            DockView.edge = data.edge
+            DockSettings.previewEnabled = false
+            DockSettings.magnificationMode = data.mode
+            DockSettings.maxZoomFactor = 1.6
+            DockSettings.iconSpacing = 18
+            addTasks(["A", "B", "C"])
+            const dock = makeDock(3)
+            const its = items(dock)
+            const panel = T.findFirst(dock, o => o.objectName === "dockPanel")
+            verify(panel)
+
+            const target = data.end === "first" ? its[0] : its[2]
+            const centre = hoverItem(target)
+            tryCompare(dock, "hoveredIndex", target.index)
+            tryVerify(() => target.currentScale > 1.15, 2000)
+            const scaleAtHover = target.currentScale
+
+            // Stay inside the secondary hover band and leave the row past its
+            // primary-axis end, as when a context menu opens beside the dock.
+            // The 30 px offset is beyond the row end and the custom 18 px gap.
+            const delta = (DockView.isVertical ? target.height : target.width) / 2 + 30
+            const direction = data.end === "first" ? -1 : 1
+            const x = DockView.isVertical ? centre.x : centre.x + direction * delta
+            const y = DockView.isVertical ? centre.y + direction * delta : centre.y
+            mouseMove(stage, x, y)
+            tryCompare(dock, "hoveredIndex", -1)
+            compare(dock._zoomActive, false, "primary-axis exit retained zoom")
+            compare(panel.mouseInside, false)
+            tryVerify(() => panel.zoomAmount < 0.05, 2000,
+                      "magnification did not return after leaving the row end")
+            verify(target.currentScale < scaleAtHover)
+        }
+
         function test_springCursorStillInterpolatesDuringInDockMovement() {
             DockSettings.previewEnabled = false
             DockSettings.magnificationMode = 1
