@@ -54,3 +54,24 @@ Only optimize after a repeatable profile identifies a cause. Keep the same
 machine, monitor mode, settings, application counts, and pointer path for a
 before/after comparison, then rerun geometry, icon, badge, preview, and animation
 regression tests.
+
+## First frame after idle on NVIDIA PRIME
+
+On hybrid-GPU systems where the dock inherits `DRI_PRIME`/`__NV_PRIME_*` and
+renders on the discrete GPU while the compositor renders on the integrated one,
+the first frame after a GPU idle period costs **672–696 ms** while the NVIDIA
+driver resumes the suspended device (runtime D3). Qt uses its `basic`
+single-threaded render loop on that path, so the stall also blocks input and the
+event loop; the dock's own hover work stays at 1–3 ms. Measured 2026-12-14, see
+[PERF-IDLE-01](../qa/perf-idle-01-2026-12-14.md) and
+[NVIDIA PRIME troubleshooting](../troubleshooting/nvidia-prime-wayland.md).
+
+Consequences for the smoothness procedure above:
+
+- The "idle baseline" step must not be scored on the very first frame after
+  idle unless the GPU runtime state was already `active`.
+- Records taken with the dock on a suspended dGPU mix a driver resume with
+  KDockW frame timings; compare only sessions with the same GPU runtime state,
+  or launch the dock without the PRIME variables as in the PERF-IDLE-01 Intel
+  session.
+- This is a driver power-state effect, not a rendering-cost regression.

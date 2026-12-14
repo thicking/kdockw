@@ -40,6 +40,60 @@ confirmed fix for a black frame or cross-GPU DMA-BUF import. Diagnose source,
 GPU import, and scene-graph presentation as separate stages; see the
 [window-preview architecture note](../architecture/window-previews.md).
 
+## First dock frame after the discrete GPU runtime-suspends
+
+On this hybrid configuration the dock inherits the login session's PRIME
+variables and renders on the NVIDIA GPU while KWin renders on Intel. When the
+dGPU has no work, the driver suspends it (`.../0000:01:00.0/power/runtime_status`
+becomes `suspended`, typically a few seconds after the last GPU work), and the
+first dock frame after that idle period blocks for **≈672–696 ms** inside the
+OpenGL frame while the GPU resumes.
+
+Measured on 2026-12-14 with a diagnostic build (`QSG_INFO=1`,
+`QSG_RENDER_TIMING=1`, filtered Wayland client trace, PCI runtime-power
+sampling):
+
+- The block appears as `frame rendered in 672–696ms` with `sync=0` and the
+  time counted in `render` or `swap`.
+- Qt reports `basic render loop` on the NVIDIA PRIME path (single-threaded),
+  so the same block also stalls input handling and the event loop
+  (`maxLatenessMs` 642–696 ms in the windows that contain a stalled frame);
+  the dock reacts to the hover itself in 1–3 ms.
+- With the dock launched without `DRI_PRIME`, `__NV_PRIME_RENDER_OFFLOAD`,
+  `__GLX_VENDOR_LIBRARY_NAME` and `__VK_LAYER_NV_optimus` (same binary, same
+  `kdockwrc`), Qt reports `threaded render loop` on `Mesa Intel Iris Xe` and no
+  stall occurs, including after 30 s idle.
+- Suspend/resume timing is the driver's runtime-D3 policy, not a KDockW timer;
+  there is no fixed 6 s or 7 s client-side boundary.
+
+Practical implications:
+
+- Compare like-for-like: a hover is only "fast" if the GPU was already active.
+  Read the PCI `runtime_status` at the moment of the first frame.
+- Rendering the dock on the same GPU as the compositor removes the stall;
+  keeping the dGPU awake for the dock trades power for latency and is not a
+  recommended fix.
+- Do not treat this as a magnification, icon-cache or compositor-input defect.
+  Full evidence: [PERF-IDLE-01 QA note](../qa/perf-idle-01-2026-12-14.md).
+
+## Choosing the dock's graphics processor
+
+KDockW can choose its own GPU in **Settings → Graphics & Performance → Dock
+renderer**. **Automatic** (default) prefers the integrated GPU, which is the
+recommended fix for the first-frame stall described above: the dock no longer
+renders on the discrete GPU and no longer waits for its RTD3 resume.
+**Integrated** and **Discrete** are explicit choices, and **System Default**
+leaves the Plasma session's GPU selection untouched. The choice is applied
+before the dock's graphics context is created, so restart KDockW after changing
+it. KDockW does not change the Plasma session's environment, and applications
+started from the dock keep the user's original GPU variables. If the chosen GPU
+is absent, KDockW starts with the session selection instead of failing to start.
+
+Window Preview **Compatibility mode (CPU)** is independent: changing the dock
+GPU does not change how previews are captured. Tested modes, renderer evidence
+and hardware limitations are recorded in the
+[GPU-SELECTION-01 QA note](../qa/gpu-selection-01-2026-12-14.md).
+
 ## PRIME and Qt environment variables
 
 These variables can change GPU selection or rendering. They are not a blanket

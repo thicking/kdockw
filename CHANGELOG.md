@@ -10,6 +10,7 @@ carried forward from the Krema-based development period.
 
 ### Added
 
+- Added a **Graphics processor** choice under Settings → Graphics & Performance. Automatic prefers the integrated GPU, so on a hybrid laptop the dock no longer renders on the discrete GPU and no longer delays the first hover after idle by waking it. Integrated, Discrete and System Default are also available, the page shows the GPU actually rendering the dock, and the change applies after restarting KDockW.
 - Added an option to hide the divider between pinned apps and running windows without changing the two dock areas.
 
 ### Improved
@@ -26,6 +27,7 @@ carried forward from the Krema-based development period.
 - Fixed clicks in the empty space around Downloads Stack Fan and Curved items not closing the popup.
 - Fixed a crash when dragging a file out of the Downloads Stack while its popup closed. The drag source now stays alive until the drag finishes or is cancelled.
 - Fixed a crash in the Settings magnification preview when the zoomed dock filled all the space between the dock and the screen edge.
+- Fixed dock icons staying magnified when the pointer left the end of the dock row, for example while a context menu was open beside the dock.
 
 ## [0.8.0-beta.4] - 2026-12-09
 
