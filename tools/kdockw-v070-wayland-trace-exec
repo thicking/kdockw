@@ -10,4 +10,5 @@ trace_out="${KDOCKW_WAYLAND_CLIENT_TRACE_OUT:-}"
 
 # Keep the candidate as systemd's MainPID (the shell is replaced by exec),
 # while filtering only its stderr protocol stream into the bounded sidecar.
-exec "$@" 2> >(python3 "$filter" --output "$trace_out")
+max_bytes="${KDOCKW_WAYLAND_TRACE_MAX_BYTES:-8388608}"
+exec "$@" 2> >(python3 "$filter" --output "$trace_out" --max-bytes "$max_bytes")

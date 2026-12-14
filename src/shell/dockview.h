@@ -96,6 +96,7 @@ class DockView : public QQuickView
     Q_PROPERTY(bool performanceDiagnosticsEnabled READ performanceDiagnosticsEnabled CONSTANT)
     Q_PROPERTY(bool mediaPopupTraceEnabled READ mediaPopupTraceEnabled CONSTANT)
     Q_PROPERTY(bool mediaHoverDebugEnabled READ mediaHoverDebugEnabled CONSTANT)
+    Q_PROPERTY(bool hoverTraceCompact READ hoverTraceCompact CONSTANT)
     Q_PROPERTY(bool launcherTimingEnabled READ launcherTimingEnabled CONSTANT)
     Q_PROPERTY(QString launcherDiagnosticPage READ launcherDiagnosticPage CONSTANT)
 
@@ -230,6 +231,7 @@ public:
     [[nodiscard]] bool performanceDiagnosticsEnabled() const;
     [[nodiscard]] bool mediaPopupTraceEnabled() const;
     [[nodiscard]] bool mediaHoverDebugEnabled() const;
+    [[nodiscard]] bool hoverTraceCompact() const;
     [[nodiscard]] bool launcherTimingEnabled() const;
     /// Panel Inherit frame mask reported by QML, in panel-local coordinates.
     /// It replaces the plain rounded rectangle for compositor blur/contrast so
@@ -352,6 +354,8 @@ private:
     QString m_launcherDiagnosticPage;
     bool m_mediaPopupTraceEnabled = false;
     bool m_mediaHoverDebugEnabled = false;
+    bool m_hoverTraceCompact = false;
+    qsizetype m_hoverTraceMaxBytes = 0;
     QString m_mediaHoverBuildId;
     mutable QFile m_mediaHoverTraceFile;
     mutable quint64 m_mediaHoverTraceSequence = 0;

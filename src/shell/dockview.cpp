@@ -236,17 +236,34 @@ void DockView::initialize(TaskManager::TasksModel *tasksModel,
                 traceMediaHover(event, details);
             });
     m_mediaPopupTraceEnabled = qEnvironmentVariable("KDOCKW_MEDIA_POPUP_TRACE") == QLatin1String("1");
-    m_mediaHoverDebugEnabled = qEnvironmentVariable("KDOCKW_MEDIA_HOVER_DEBUG") == QLatin1String("1");
+    const bool mediaHoverDebug = qEnvironmentVariable("KDOCKW_MEDIA_HOVER_DEBUG") == QLatin1String("1");
+    const bool hoverTrace = qEnvironmentVariable("KDOCKW_HOVER_TRACE") == QLatin1String("1");
+    m_hoverTraceCompact = hoverTrace && !mediaHoverDebug;
+    m_mediaHoverDebugEnabled = mediaHoverDebug || hoverTrace;
     if (m_mediaHoverDebugEnabled) {
-        m_mediaHoverBuildId = qEnvironmentVariable("KDOCKW_MEDIA_HOVER_BUILD_ID");
-        m_mediaHoverTraceFile.setFileName(qEnvironmentVariable("KDOCKW_MEDIA_HOVER_TRACE_OUT"));
+        m_mediaHoverBuildId = m_hoverTraceCompact
+            ? qEnvironmentVariable("KDOCKW_HOVER_BUILD_ID")
+            : qEnvironmentVariable("KDOCKW_MEDIA_HOVER_BUILD_ID");
+        const QString configuredTracePath = m_hoverTraceCompact
+            ? qEnvironmentVariable("KDOCKW_HOVER_TRACE_OUT")
+            : qEnvironmentVariable("KDOCKW_MEDIA_HOVER_TRACE_OUT");
+        m_mediaHoverTraceFile.setFileName(configuredTracePath);
         if (m_mediaHoverTraceFile.fileName().isEmpty()
             || !m_mediaHoverTraceFile.open(QIODevice::WriteOnly | QIODevice::Append | QIODevice::Text)) {
             qCWarning(lcDockView) << "Media hover diagnostic log could not be opened:" << m_mediaHoverTraceFile.fileName();
             m_mediaHoverDebugEnabled = false;
+            m_hoverTraceCompact = false;
         } else {
+            if (m_hoverTraceCompact) {
+                m_hoverTraceMaxBytes = 2 * 1024 * 1024;
+                QFile::setPermissions(m_mediaHoverTraceFile.fileName(),
+                                      QFileDevice::ReadOwner | QFileDevice::WriteOwner);
+            }
             traceMediaHover(QStringLiteral("session-start"), {
-                {QStringLiteral("profile"), qEnvironmentVariable("KDOCKW_MEDIA_HOVER_PROFILE")},
+                {QStringLiteral("profile"), m_hoverTraceCompact
+                     ? QStringLiteral("hover-freeze")
+                     : qEnvironmentVariable("KDOCKW_MEDIA_HOVER_PROFILE")},
+                {QStringLiteral("compactHoverTrace"), m_hoverTraceCompact},
                 {QStringLiteral("pid"), QCoreApplication::applicationPid()},
             });
 
@@ -256,8 +273,11 @@ void DockView::initialize(TaskManager::TasksModel *tasksModel,
                     {QStringLiteral("reason"), QStringLiteral("XDG_RUNTIME_DIR is empty")},
                 });
             } else {
+                const QString socketName = m_hoverTraceCompact
+                    ? QStringLiteral("kdockw-hover-%1.sock")
+                    : QStringLiteral("kdockw-media-hover-%1.sock");
                 const QString socketPath = QDir(runtimeDirectory).filePath(
-                    QStringLiteral("kdockw-media-hover-%1.sock").arg(QCoreApplication::applicationPid()));
+                    socketName.arg(QCoreApplication::applicationPid()));
                 m_mediaHoverMarkerServer = std::make_unique<QLocalServer>();
                 m_mediaHoverMarkerServer->setSocketOptions(QLocalServer::UserAccessOption);
                 if (m_mediaHoverMarkerServer->listen(socketPath)) {
@@ -280,6 +300,9 @@ void DockView::initialize(TaskManager::TasksModel *tasksModel,
     }
     if (m_mediaHoverDebugEnabled && m_pointerFocusTracker) {
         m_pointerFocusTracker->setDiagnosticEnabled(true);
+        // The compact HOVER_TRACE keeps compositor enter/leave and focus
+        // events but not the high-rate Qt input-event stream.
+        m_pointerFocusTracker->setInputEventDiagnosticsEnabled(!m_hoverTraceCompact);
         m_pointerFocusTracker->registerDiagnosticWindow(this, QStringLiteral("dock"));
     }
     if (m_mediaHoverDebugEnabled && m_visibilityController) {
@@ -290,6 +313,9 @@ void DockView::initialize(TaskManager::TasksModel *tasksModel,
                     m_lastDockInputRegionReason = reason;
                     m_lastDockInputRegionState = state;
                     m_hasLastDockInputRegion = true;
+                    // The compact trace is transition-only; panel geometry can
+                    // update the input region on every zoom frame.
+                    if (m_hoverTraceCompact) return;
                     QVariantMap details = inputRegionDiagnostic(region);
                     details.insert(QStringLiteral("surfaceRole"), QStringLiteral("dock"));
                     details.insert(QStringLiteral("reason"), reason);
@@ -651,7 +677,7 @@ void DockView::handlePointerSample(const PointerSample &sample)
     m_pointerSampleOnDock = currentDockSurface;
     Q_EMIT pointerSampleChanged();
 
-    if (m_mediaHoverDebugEnabled) {
+    if (m_mediaHoverDebugEnabled && !m_hoverTraceCompact) {
         traceMediaHover(QStringLiteral("authoritative-pointer-sample"), {
             {QStringLiteral("source"), QStringLiteral("wayland-pointer-focus-tracker")},
             {QStringLiteral("sequence"), sample.sequence},
@@ -679,6 +705,11 @@ bool DockView::mediaPopupTraceEnabled() const
 bool DockView::mediaHoverDebugEnabled() const
 {
     return m_mediaHoverDebugEnabled;
+}
+
+bool DockView::hoverTraceCompact() const
+{
+    return m_hoverTraceCompact;
 }
 
 bool DockView::launcherTimingEnabled() const
@@ -777,6 +808,28 @@ void DockView::traceMediaHover(const QString &event, const QVariantMap &details)
     record.insert(QStringLiteral("version"), QStringLiteral(KDOCKW_VERSION_STRING));
     record.insert(QStringLiteral("executable"), QCoreApplication::applicationFilePath());
     const QByteArray line = QJsonDocument(record).toJson(QJsonDocument::Compact) + '\n';
+    if (m_hoverTraceMaxBytes > 0
+            && m_mediaHoverTraceFile.size() + line.size() > m_hoverTraceMaxBytes) {
+        const QString path = m_mediaHoverTraceFile.fileName();
+        const QString rotated = path + QStringLiteral(".1");
+        m_mediaHoverTraceFile.flush();
+        m_mediaHoverTraceFile.close();
+        QFile::remove(rotated);
+        if (!QFile::rename(path, rotated)) {
+            qCWarning(lcDockView) << "Hover trace rotation failed, truncating:" << path;
+            if (!m_mediaHoverTraceFile.open(QIODevice::WriteOnly | QIODevice::Truncate | QIODevice::Text)) {
+                qCWarning(lcDockView) << "Hover trace could not be reopened:" << path;
+                return;
+            }
+        } else {
+            m_mediaHoverTraceFile.setFileName(path);
+            if (!m_mediaHoverTraceFile.open(QIODevice::WriteOnly | QIODevice::Append | QIODevice::Text)) {
+                qCWarning(lcDockView) << "Hover trace could not be reopened:" << path;
+                return;
+            }
+        }
+        QFile::setPermissions(path, QFileDevice::ReadOwner | QFileDevice::WriteOwner);
+    }
     if (m_mediaHoverTraceFile.write(line) != line.size() || !m_mediaHoverTraceFile.flush()) {
         qCWarning(lcDockView) << "Media hover diagnostic log write failed:" << m_mediaHoverTraceFile.fileName();
     }

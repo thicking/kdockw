@@ -339,6 +339,11 @@ QWindow *PointerFocusTracker::pointerFocusWindow() const
     return nullptr;
 }
 
+void PointerFocusTracker::setInputEventDiagnosticsEnabled(bool enabled)
+{
+    m_inputEventDiagnosticsEnabled = enabled;
+}
+
 void PointerFocusTracker::setDiagnosticEnabled(bool enabled)
 {
     if (m_diagnosticEnabled == enabled) {
@@ -823,7 +828,7 @@ bool PointerFocusTracker::eventFilter(QObject *watched, QEvent *event)
         && (window == m_window || m_surfaceLifecycleWindows.contains(window))) {
         handleSurfaceLifecycleEvent(window, static_cast<QPlatformSurfaceEvent *>(event));
     }
-    if (m_diagnosticEnabled && window) {
+    if (m_diagnosticEnabled && m_inputEventDiagnosticsEnabled && window) {
         const QString eventName = qtPointerEventName(event->type());
         if (!eventName.isEmpty()) {
             bool shouldRecord = true;

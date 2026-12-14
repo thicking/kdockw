@@ -43,9 +43,13 @@ gdb_attach=false
 object_census=false
 kservice_trace=false
 launcher_page=""
+settings_page=""
 controls_style=""
 media_popup_trace=false
 media_hover_debug=false
+hover_trace=false
+hover_trace_log=""
+qsg_timing=false
 launcher_timing=false
 downloads_dir=""
 fresh_update_state=false
@@ -95,6 +99,8 @@ while (($#)); do
         --task-diagnostics) task_diagnostics=true; shift ;;
         --media-popup-trace) media_popup_trace=true; shift ;;
         --media-hover-debug) media_hover_debug=true; shift ;;
+        --hover-trace) hover_trace=true; shift ;;
+        --qsg-timing) qsg_timing=true; shift ;;
         --launcher-timing) launcher_timing=true; shift ;;
         --downloads-dir)
             (($# >= 2)) || fail "--downloads-dir requires an absolute path"
@@ -117,13 +123,19 @@ while (($#)); do
             shift 2
             ;;
         --launcher-page=*) launcher_page="${1#*=}"; shift ;;
+        --settings-page)
+            (($# >= 2)) || fail "--settings-page requires a page name"
+            settings_page="$2"
+            shift 2
+            ;;
+        --settings-page=*) settings_page="${1#*=}"; shift ;;
         --controls-style)
             (($# >= 2)) || fail "--controls-style requires org.kde.desktop, Fusion, or Basic"
             controls_style="$2"
             shift 2
             ;;
         --controls-style=*) controls_style="${1#*=}"; shift ;;
-        *) fail "usage: $0 [--preflight-only] [--wayland-debug] [--profile NAME] [--refresh-config] [--preview-capture-mode auto|cpu-only] [--task-diagnostics] [--media-popup-trace] [--media-hover-debug] [--launcher-timing] [--downloads-dir PATH] [--fresh-update-state] [--model-debug] [--performance-diagnostics] [--qml-profiler] [--experiment-suppress-task-model-forwarding] [--gdb-attach] [--object-census] [--kservice-trace] [--launcher-page PAGE] [--controls-style org.kde.desktop|Fusion|Basic]" ;;
+        *) fail "usage: $0 [--preflight-only] [--wayland-debug] [--profile NAME] [--refresh-config] [--preview-capture-mode auto|cpu-only] [--task-diagnostics] [--media-popup-trace] [--media-hover-debug] [--hover-trace] [--qsg-timing] [--launcher-timing] [--downloads-dir PATH] [--fresh-update-state] [--model-debug] [--performance-diagnostics] [--qml-profiler] [--experiment-suppress-task-model-forwarding] [--gdb-attach] [--object-census] [--kservice-trace] [--launcher-page PAGE] [--settings-page PAGE] [--controls-style org.kde.desktop|Fusion|Basic]" ;;
     esac
 done
 if [[ -n "$launcher_page" ]]; then
@@ -209,12 +221,19 @@ if [[ "$media_hover_debug" == true ]]; then
     [[ "$task_diagnostics" == false && "$performance_diagnostics" == false && "$qml_profiler" == false ]] \
         || fail "--media-hover-debug is a focused trace and cannot be combined with TaskManager/performance/QML profiling"
 fi
+if [[ "$hover_trace" == true ]]; then
+    [[ -n "$profile_name" ]] || fail "--hover-trace requires an isolated --profile"
+    [[ "$media_hover_debug" == false ]] || fail "--hover-trace and --media-hover-debug are separate profiles"
+    [[ "$task_diagnostics" == false && "$performance_diagnostics" == false && "$qml_profiler" == false ]] \
+        || fail "--hover-trace is a focused trace and cannot be combined with TaskManager/performance/QML profiling"
+fi
 if [[ "$kservice_trace" == true ]]; then
     [[ -r "${build_dir}/bin/kdockw-kservice-query-trace.so" ]] \
         || fail "KService query trace library is missing; build tools/kdockw-v070-kservice-query-trace.cpp first"
 fi
 if [[ "$wayland_debug" == true ]]; then
     wayland_debug_args+=(--setenv=WAYLAND_DEBUG=client)
+    wayland_debug_args+=(--setenv=KDOCKW_WAYLAND_TRACE_MAX_BYTES=134217728)
     wayland_client_trace_log="${diagnostic_root}/logs/wayland-client-${profile_name:-default}-$(date +%Y%m%d-%H%M%S%N).jsonl"
     wayland_debug_args+=(--setenv="KDOCKW_WAYLAND_CLIENT_TRACE_OUT=${wayland_client_trace_log}")
 fi
@@ -251,7 +270,7 @@ manager_config_home="$(sed -n 's/^XDG_CONFIG_HOME=//p' <<<"$manager_env")"
 [[ -S "/run/user/$(id -u)/${wayland_display}" ]] || fail "Wayland socket is unavailable"
 [[ "$dbus_address" == "unix:path=/run/user/$(id -u)/bus" && -S "/run/user/$(id -u)/bus" ]] || fail "user D-Bus is unavailable"
 grep -Fxq 'KWIN_WAYLAND_NO_PERMISSION_CHECKS=1' <<<"$manager_env" && fail "KWin permission checks are disabled"
-if grep -Eq '^(KDOCKW_DIAGNOSTIC_[^=]*|KDOCKW_TASK_DIAGNOSTICS|KDOCKW_MEDIA_POPUP_TRACE|KDOCKW_MEDIA_HOVER_DEBUG|KDOCKW_MEDIA_HOVER_TRACE_OUT|KDOCKW_MEDIA_HOVER_BUILD_ID|KDOCKW_MEDIA_HOVER_PROFILE|KDOCKW_LAUNCHER_TIMING|KDOCKW_PREVIEW_CAPTURE_MODE|KDOCKW_PERF_DIAGNOSTICS|QT_LOGGING_RULES|QT_LOGGING_CONF)=' <<<"$manager_env"; then
+if grep -Eq '^(KDOCKW_DIAGNOSTIC_[^=]*|KDOCKW_TASK_DIAGNOSTICS|KDOCKW_MEDIA_POPUP_TRACE|KDOCKW_MEDIA_HOVER_DEBUG|KDOCKW_MEDIA_HOVER_TRACE_OUT|KDOCKW_MEDIA_HOVER_BUILD_ID|KDOCKW_MEDIA_HOVER_PROFILE|KDOCKW_HOVER_TRACE|KDOCKW_HOVER_TRACE_OUT|KDOCKW_HOVER_BUILD_ID|KDOCKW_HOVER_TRACE_PROFILE|KDOCKW_LAUNCHER_TIMING|KDOCKW_PREVIEW_CAPTURE_MODE|KDOCKW_PERF_DIAGNOSTICS|QT_LOGGING_RULES|QT_LOGGING_CONF)=' <<<"$manager_env"; then
     fail "Plasma manager has a pre-existing diagnostic override"
 fi
 for xdg_name in XDG_CONFIG_HOME XDG_CONFIG_DIRS XDG_DATA_HOME XDG_CACHE_HOME; do
@@ -745,6 +764,15 @@ if [[ "$media_hover_debug" == true ]]; then
     media_hover_debug_args+=(--setenv="KDOCKW_MEDIA_HOVER_BUILD_ID=${staged_build_id}")
     media_hover_debug_args+=(--setenv="KDOCKW_MEDIA_HOVER_PROFILE=${profile_name}")
 fi
+hover_trace_args=()
+if [[ "$hover_trace" == true ]]; then
+    hover_trace_log="${diagnostic_root}/logs/hover-trace-${profile_name}-$(date +%Y%m%d-%H%M%S%N).jsonl"
+    install -m 0600 /dev/null "$hover_trace_log"
+    hover_trace_args+=(--setenv=KDOCKW_HOVER_TRACE=1)
+    hover_trace_args+=(--setenv="KDOCKW_HOVER_TRACE_OUT=${hover_trace_log}")
+    hover_trace_args+=(--setenv="KDOCKW_HOVER_BUILD_ID=${staged_build_id}")
+    hover_trace_args+=(--setenv="KDOCKW_HOVER_TRACE_PROFILE=${profile_name}")
+fi
 if [[ "$wayland_debug" == true ]]; then
     install -m 0600 /dev/null "$wayland_client_trace_log"
 fi
@@ -769,12 +797,21 @@ if [[ "$wayland_debug" == true ]]; then
     [[ -z "$qt_logging_rules" ]] || qt_logging_rules+=';'
     qt_logging_rules+='qt.qpa.wayland.input.debug=true'
 fi
+if [[ "$qsg_timing" == true ]]; then
+    [[ -z "$qt_logging_rules" ]] || qt_logging_rules+=';'
+    qt_logging_rules+='qt.scenegraph.time.renderloop=true;qt.scenegraph.general=true'
+fi
 if [[ "$profile_name" == update-checker-review ]]; then
     [[ -z "$qt_logging_rules" ]] || qt_logging_rules+=';'
     qt_logging_rules+='kf.notifications.debug=true'
 fi
 if [[ -n "$qt_logging_rules" ]]; then
     model_logging_args+=(--setenv="QT_LOGGING_RULES=${qt_logging_rules}")
+fi
+qsg_timing_args=()
+if [[ "$qsg_timing" == true ]]; then
+    qsg_timing_args+=(--setenv=QSG_INFO=1)
+    qsg_timing_args+=(--setenv=QSG_RENDER_TIMING=1)
 fi
 performance_diagnostic_args=()
 if [[ "$performance_diagnostics" == true ]]; then
@@ -801,6 +838,10 @@ launcher_probe_args=()
 if [[ -n "$launcher_page" ]]; then
     launcher_probe_args+=(--setenv="KDOCKW_DIAGNOSTIC_LAUNCHER_PAGE=${launcher_page}")
 fi
+settings_page_args=()
+if [[ -n "$settings_page" ]]; then
+    settings_page_args+=(--setenv="KDOCKW_DIAGNOSTIC_OPEN_SETTINGS=${settings_page}")
+fi
 controls_style_args=()
 if [[ -n "$controls_style" ]]; then
     controls_style_args+=(--setenv="QT_QUICK_CONTROLS_STYLE=${controls_style}")
@@ -825,7 +866,7 @@ if [[ "$performance_diagnostics" == true ]]; then
     install -m 0600 /dev/null "$runtime_observer_log"
     systemd-run --user --no-block --collect --unit="$runtime_observer_service" \
         --property=Type=exec \
-        python3 "${script_dir}/kdockw-v070-dev-runtime-observer.py" \
+        python3 "${script_dir}/kdockw-v060-dev-runtime-observer.py" \
         --executable "$canonical_binary" --output "$runtime_observer_log" \
         --config "$config_file" \
         --duration 180 --wait-seconds 20 \
@@ -851,6 +892,7 @@ systemd-run --user --no-block --collect --unit="$service" \
     "${task_diagnostic_args[@]}" \
     "${media_popup_trace_args[@]}" \
     "${media_hover_debug_args[@]}" \
+    "${hover_trace_args[@]}" \
     "${launcher_timing_args[@]}" \
     "${model_logging_args[@]}" \
     "${performance_diagnostic_args[@]}" \
@@ -860,11 +902,13 @@ systemd-run --user --no-block --collect --unit="$service" \
     "${kservice_trace_args[@]}" \
     "${launcher_probe_args[@]}" \
     "${controls_style_args[@]}" \
+    "${settings_page_args[@]}" \
     "${downloads_dir_args[@]}" \
     "${release_mock_args[@]}" \
     --setenv=KDOCKW_GEOMETRY_TRACE=1 \
     --setenv="KDOCKW_PREVIEW_CAPTURE_MODE=${preview_capture_mode}" \
     "${wayland_debug_args[@]}" \
+    "${qsg_timing_args[@]}" \
     "${candidate_command[@]}"
 
 started=false
@@ -883,8 +927,8 @@ done
 restore_pending=false
 trap - EXIT
 
-printf 'Started %s\nBinary: %s\nKWin authorization Desktop ID: %s\nPreview capture mode: %s\nTask diagnostics: %s\nMedia popup trace: %s\nMedia hover debug: %s\nLauncher timing: %s\nModel debug logging: %s\nPerformance diagnostics: %s\nQML Profiler: %s\nKService query trace: %s\nProduction config backup: %s\nExplicit diagnostic config: %s\nDiagnostic Trash fixtures: %s\nDiagnostic Trash store: %s\nKDE environment: inherited from the user manager (no XDG overrides)\nLog: %s\nSession record: %s\nGit: %s (%s), upstream: %s\n' \
-    "$service" "$canonical_binary" "$candidate_desktop_id" "$preview_capture_mode" "$task_diagnostics" "$media_popup_trace" "$media_hover_debug" "$launcher_timing" "$model_debug" "$performance_diagnostics" "$qml_profiler" "$kservice_trace" "$config_backup" "$config_file" "$trash_fixture_root" "$trash_store_root" "$log_file" "$KDOCKW_SESSION_FILE" "$KDOCKW_GIT_COMMIT" "$KDOCKW_GIT_BRANCH" "${KDOCKW_GIT_UPSTREAM:-none}"
+printf 'Started %s\nBinary: %s\nKWin authorization Desktop ID: %s\nPreview capture mode: %s\nTask diagnostics: %s\nMedia popup trace: %s\nMedia hover debug: %s\nHover trace: %s\nLauncher timing: %s\nModel debug logging: %s\nPerformance diagnostics: %s\nQML Profiler: %s\nKService query trace: %s\nProduction config backup: %s\nExplicit diagnostic config: %s\nDiagnostic Trash fixtures: %s\nDiagnostic Trash store: %s\nKDE environment: inherited from the user manager (no XDG overrides)\nLog: %s\nSession record: %s\nGit: %s (%s), upstream: %s\n' \
+    "$service" "$canonical_binary" "$candidate_desktop_id" "$preview_capture_mode" "$task_diagnostics" "$media_popup_trace" "$media_hover_debug" "$hover_trace" "$launcher_timing" "$model_debug" "$performance_diagnostics" "$qml_profiler" "$kservice_trace" "$config_backup" "$config_file" "$trash_fixture_root" "$trash_store_root" "$log_file" "$KDOCKW_SESSION_FILE" "$KDOCKW_GIT_COMMIT" "$KDOCKW_GIT_BRANCH" "${KDOCKW_GIT_UPSTREAM:-none}"
 if [[ "$release_mock" == true ]]; then
     printf 'Update-checker mock: %s\nUpdate-checker scenario file: %s\nUpdate-checker release action log: %s\nDiagnostic schedule: 60 s interval, 15 s retry (loopback mock only)\n' \
         "$mock_api_url" "$mock_scenario_file" "$mock_open_log"
@@ -892,8 +936,11 @@ fi
 if [[ "$media_hover_debug" == true ]]; then
     printf 'Media hover event log: %s\n' "$media_hover_debug_log"
 fi
+if [[ "$hover_trace" == true ]]; then
+    printf 'Hover trace log: %s\n' "$hover_trace_log"
+fi
 if [[ "$wayland_debug" == true ]]; then
-    printf 'Filtered Wayland client trace (selected requests/events only, max 8 MiB): %s\n' "$wayland_client_trace_log"
+    printf 'Filtered Wayland client trace (selected requests/events only, max 128 MiB): %s\n' "$wayland_client_trace_log"
 fi
 if [[ "$kservice_trace" == true ]]; then
     printf 'KService trace: %s\n' "$kservice_trace_log"

@@ -1,0 +1,154 @@
+#!/usr/bin/env python3
+# SPDX-License-Identifier: GPL-3.0-or-later
+# SPDX-FileCopyrightText: 2026 KDockW Contributors
+"""Read-only HOVER_TRACE snapshot or marker for the active KDockW process.
+
+The candidate must be running with KDOCKW_HOVER_TRACE=1 and the same
+XDG_RUNTIME_DIR as this user. No pointer input is synthesized and no hover
+state is changed.
+"""
+
+from __future__ import annotations
+
+import argparse
+import json
+import os
+import re
+import socket
+import stat
+import sys
+import time
+from pathlib import Path
+
+MAX_RESPONSE_BYTES = 2 * 1024 * 1024
+LABEL_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$")
+
+
+def process_environment(pid: int) -> dict[str, str] | None:
+    proc = Path("/proc") / str(pid)
+    try:
+        if (proc / "comm").read_text().strip() != "kdockw":
+            return None
+        raw = (proc / "environ").read_bytes().split(b"\0")
+    except (FileNotFoundError, PermissionError, ProcessLookupError):
+        return None
+    environment: dict[str, str] = {}
+    for item in raw:
+        if b"=" in item:
+            key, value = item.split(b"=", 1)
+            environment[key.decode(errors="replace")] = value.decode(errors="replace")
+    return environment
+
+
+def find_candidates() -> list[tuple[int, dict[str, str]]]:
+    found: list[tuple[int, dict[str, str]]] = []
+    for entry in Path("/proc").iterdir():
+        if not entry.name.isdigit():
+            continue
+        pid = int(entry.name)
+        environment = process_environment(pid)
+        if environment is None:
+            continue
+        if environment.get("KDOCKW_HOVER_TRACE") == "1":
+            found.append((pid, environment))
+    return found
+
+
+def connect(pid: int, environment: dict[str, str]) -> socket.socket:
+    runtime_dir = Path(environment.get("XDG_RUNTIME_DIR", ""))
+    runtime_stat = runtime_dir.stat()
+    if runtime_stat.st_uid != os.getuid() or stat.S_IMODE(runtime_stat.st_mode) & 0o077:
+        raise PermissionError("XDG_RUNTIME_DIR is not private to the current user")
+    names = [f"kdockw-hover-{pid}.sock"]
+    if environment.get("KDOCKW_MEDIA_HOVER_DEBUG") == "1":
+        names.append(f"kdockw-media-hover-{pid}.sock")
+    for name in names:
+        path = runtime_dir / name
+        if not path.exists():
+            continue
+        path_stat = path.stat()
+        if (not stat.S_ISSOCK(path_stat.st_mode) or path_stat.st_uid != os.getuid()
+                or stat.S_IMODE(path_stat.st_mode) & 0o077):
+            raise PermissionError(f"diagnostic socket is not private to the current user: {path}")
+        client = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
+        client.settimeout(4.0)
+        client.connect(str(path))
+        return client
+    raise FileNotFoundError("no HOVER_TRACE socket for this process")
+
+
+def request(pid: int, environment: dict[str, str], payload: dict[str, object]) -> dict[str, object]:
+    encoded = json.dumps(payload, separators=(",", ":")).encode() + b"\n"
+    with connect(pid, environment) as client:
+        client.sendall(encoded)
+        client.shutdown(socket.SHUT_WR)
+        response = bytearray()
+        while len(response) <= MAX_RESPONSE_BYTES:
+            part = client.recv(65536)
+            if not part:
+                break
+            response.extend(part)
+    if len(response) > MAX_RESPONSE_BYTES:
+        raise ValueError("snapshot response exceeded the 2 MiB limit")
+    if "label" in payload:
+        if response != b"OK\n":
+            raise ValueError(f"candidate rejected marker: {response.decode(errors='replace').strip()}")
+        return {"status": "ok"}
+    try:
+        parsed = json.loads(response.decode().strip())
+    except (UnicodeDecodeError, json.JSONDecodeError) as error:
+        raise ValueError(f"candidate returned an invalid response: {error}") from error
+    if not isinstance(parsed, dict) or parsed.get("status") != "ok":
+        raise ValueError(f"candidate rejected request: {parsed!r}")
+    return parsed
+
+
+def main() -> int:
+    parser = argparse.ArgumentParser(
+        description="Read the active KDockW HOVER_TRACE state without moving or synthesizing pointer input."
+    )
+    parser.add_argument("--pid", type=int, help="KDockW PID; defaults to the single HOVER_TRACE-enabled process")
+    parser.add_argument("--marker", help="append a short freeze/reproduction marker instead of a snapshot")
+    parser.add_argument("--compact", action="store_true", help="print compact JSON instead of indented JSON")
+    args = parser.parse_args()
+    if args.marker is not None and not LABEL_RE.fullmatch(args.marker):
+        parser.error("marker must match [A-Za-z0-9][A-Za-z0-9._-]{0,63}")
+
+    if args.pid is not None:
+        environment = process_environment(args.pid)
+        if environment is None:
+            print(f"refusing snapshot: PID {args.pid} is not a KDockW process", file=sys.stderr)
+            return 2
+        if environment.get("KDOCKW_HOVER_TRACE") != "1":
+            print("refusing snapshot: PID is not running with KDOCKW_HOVER_TRACE=1", file=sys.stderr)
+            return 2
+        pid = args.pid
+    else:
+        candidates = find_candidates()
+        if len(candidates) != 1:
+            print(f"refusing snapshot: expected one HOVER_TRACE-enabled KDockW process, found {len(candidates)}",
+                  file=sys.stderr)
+            return 2
+        pid, environment = candidates[0]
+
+    try:
+        if args.marker is not None:
+            request(pid, environment, {"label": args.marker})
+            print(f"marker recorded: {args.marker}; pid={pid}")
+            return 0
+        request_id = f"hover-snapshot-{time.monotonic_ns()}"
+        response = request(pid, environment, {"command": "snapshot", "requestId": request_id})
+        snapshot = response.get("snapshot")
+        if not isinstance(snapshot, dict) or snapshot.get("available") is not True:
+            print(f"snapshot unavailable: {snapshot!r}", file=sys.stderr)
+            return 1
+        print(json.dumps(snapshot, ensure_ascii=False, separators=(",", ":") if args.compact else None,
+                         indent=None if args.compact else 2))
+        return 0
+    except (OSError, PermissionError, ValueError) as error:
+        print(f"could not read hover snapshot: {error}", file=sys.stderr)
+        return 1
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

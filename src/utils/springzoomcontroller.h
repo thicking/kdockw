@@ -56,6 +56,10 @@ public:
 
 Q_SIGNALS:
     void stateChanged();
+    /// Diagnostic lifecycle only; stateChanged still follows every tick.
+    void animationStarted();
+    void animationSettled();
+    void animationCancelled();
 
 private Q_SLOTS:
     void tick();

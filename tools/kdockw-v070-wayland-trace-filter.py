@@ -25,7 +25,8 @@ TIMESTAMPED_PROTOCOL_RE = re.compile(
 )
 WHITELIST = {
     "wl_compositor": {"create_surface", "create_region"},
-    "wl_surface": {"set_input_region", "commit", "destroy", "attach"},
+    "wl_surface": {"set_input_region", "commit", "destroy", "attach", "frame"},
+    "wl_callback": {"done", "destroy"},
     "wl_region": {"add", "subtract", "destroy"},
     "wl_seat": {"get_pointer", "release"},
     "wl_pointer": {"enter", "leave", "motion", "frame", "destroy", "release"},
@@ -48,7 +49,7 @@ def parse_protocol_line(line: str) -> dict[str, object] | None:
     if method not in WHITELIST.get(interface, set()):
         return {"unselectedProtocol": True}
     try:
-        timestamp_ns = int(float(match.group("timestamp")) * 1_000_000_000)
+        timestamp_ns = int(float(match.group("timestamp")) * 1_000_000)
     except (OverflowError, ValueError):
         timestamp_ns = None
     return {
@@ -116,11 +117,12 @@ def filter_stream(source: BinaryIO, trace: TextIO, passthrough: TextIO,
 def main() -> int:
     parser = argparse.ArgumentParser()
     parser.add_argument("--output", required=True, type=Path)
+    parser.add_argument("--max-bytes", type=int, default=MAX_TRACE_BYTES)
     args = parser.parse_args()
     args.output.parent.mkdir(mode=0o700, parents=True, exist_ok=True)
     descriptor = os.open(args.output, os.O_WRONLY | os.O_CREAT | os.O_APPEND, 0o600)
     with os.fdopen(descriptor, "a", encoding="utf-8") as trace:
-        filter_stream(sys.stdin.buffer, trace, sys.stderr)
+        filter_stream(sys.stdin.buffer, trace, sys.stderr, args.max_bytes)
     return 0
 
 

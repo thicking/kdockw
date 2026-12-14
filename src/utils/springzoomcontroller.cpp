@@ -71,9 +71,13 @@ void SpringZoomController::synchronize(qreal cursorValue, qreal amountValue)
     const bool changed = !qFuzzyCompare(m_cursor.value + 1.0, cursor + 1.0)
         || !qFuzzyCompare(m_amount.value + 1.0, amount + 1.0)
         || !qFuzzyIsNull(m_cursor.velocity) || !qFuzzyIsNull(m_amount.velocity);
+    const bool wasAnimating = m_timer.isActive();
     m_cursor = {cursor, 0.0, cursor};
     m_amount = {amount, 0.0, amount};
     m_timer.stop();
+    if (wasAnimating) {
+        Q_EMIT animationCancelled();
+    }
     if (changed) {
         Q_EMIT stateChanged();
     }
@@ -134,7 +138,10 @@ void SpringZoomController::advance(qreal elapsedSeconds)
         m_cursor.velocity = 0.0;
         m_amount.value = m_amount.target;
         m_amount.velocity = 0.0;
-        m_timer.stop();
+        if (m_timer.isActive()) {
+            m_timer.stop();
+            Q_EMIT animationSettled();
+        }
     }
     Q_EMIT stateChanged();
 }
@@ -164,12 +171,16 @@ void SpringZoomController::startIfNeeded()
         m_cursor.velocity = 0.0;
         m_amount.value = m_amount.target;
         m_amount.velocity = 0.0;
-        m_timer.stop();
+        if (m_timer.isActive()) {
+            m_timer.stop();
+            Q_EMIT animationSettled();
+        }
         return;
     }
     if (!m_timer.isActive()) {
         m_elapsed.start();
         m_timer.start();
+        Q_EMIT animationStarted();
     }
 }
 

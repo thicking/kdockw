@@ -87,6 +87,8 @@ public:
 
     /// Enable event-driven surface diagnostics without changing pointer handling.
     void setDiagnosticEnabled(bool enabled);
+    /// Keep compositor focus events but omit the high-rate Qt input stream.
+    void setInputEventDiagnosticsEnabled(bool enabled);
     /// Register an in-process window with a diagnostic role such as dock or media-popup.
     void registerDiagnosticWindow(QWindow *window, const QString &role);
     /// Return the last observed Wayland focus/motion state without dispatching or synthesizing input.
@@ -154,6 +156,7 @@ private:
     quint64 m_focusedSurfaceId = 0;
     bool m_lastInside = false;
     bool m_diagnosticEnabled = false;
+    bool m_inputEventDiagnosticsEnabled = true;
     bool m_destroying = false;
     quint32 m_pointerGeneration = 0;
     quint64 m_pointerEventSequence = 0;
