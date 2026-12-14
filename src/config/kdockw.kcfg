@@ -860,4 +860,13 @@
       <default>true</default>
     </entry>
   </group>
+
+  <group name="Graphics">
+    <entry name="GpuPreference" type="Int">
+      <label>Graphics processor to render the dock (0=Automatic, 1=Integrated, 2=Discrete, 3=System default)</label>
+      <default>0</default>
+      <min>0</min>
+      <max>3</max>
+    </entry>
+  </group>
 </kcfg>

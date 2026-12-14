@@ -3,6 +3,8 @@
 
 #include "applicationcatalog.h"
 
+#include "platform/gpuseselection.h"
+
 #include <KApplicationTrader>
 #include <KConfigGroup>
 #include <KDesktopFile>
@@ -401,6 +403,7 @@ bool ApplicationCatalog::launchAction(const QString &serviceId, const QString &a
             connect(job, &KJob::result, this, [this, serviceId, job] {
                 Q_EMIT launchFinished(serviceId, !job->error());
             });
+            [[maybe_unused]] GpuEnvironmentGuard gpuEnvironmentGuard;
             job->start();
             return true;
         }
@@ -418,6 +421,7 @@ bool ApplicationCatalog::launchService(const QString &serviceId, const KService:
     connect(job, &KJob::result, this, [this, serviceId, job] {
         Q_EMIT launchFinished(serviceId, !job->error());
     });
+    [[maybe_unused]] GpuEnvironmentGuard gpuEnvironmentGuard;
     job->start();
     return true;
 }

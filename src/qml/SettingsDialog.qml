@@ -82,6 +82,15 @@ Kirigami.AbstractApplicationWindow {
                 i18n("Panel elevation"), i18n("Shadow intensity"), i18n("Shadow color")]
         },
         {
+            moduleId: "graphics",
+            text: i18n("Graphics & Performance"),
+            iconName: "show-gpu-effects",
+            group: "",
+            keywords: [i18n("GPU"), i18n("Graphics processor"), i18n("Integrated GPU"),
+                i18n("Discrete GPU"), i18n("Renderer"), i18n("Automatic"), i18n("System Default"),
+                i18n("Power consumption"), i18n("Restart")]
+        },
+        {
             moduleId: "animations",
             text: i18n("Animations & Badges"),
             iconName: "preferences-desktop-notification",
@@ -166,6 +175,7 @@ Kirigami.AbstractApplicationWindow {
         "layout": "settings/LayoutPage.qml",
         "panelstyle": "settings/PanelStylePage.qml",
         "shadow": "settings/ShadowPage.qml",
+        "graphics": "settings/GraphicsPage.qml",
         "animations": "settings/AnimationsPage.qml",
         "behavior": "settings/BehaviorPage.qml",
         "monitors": "settings/MonitorsPage.qml",

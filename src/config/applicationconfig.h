@@ -9,6 +9,8 @@
 #include <QDir>
 #include <QFileInfo>
 #include <QProcessEnvironment>
+
+#include "platform/gpuseselection.h"
 #include <QUrl>
 
 namespace kdockw
@@ -166,6 +168,9 @@ inline QProcessEnvironment applicationLaunchEnvironment()
             environment.remove(key);
         }
     }
+    // KDockW's GPU choice is for its own renderer only; launched applications
+    // keep the session's GPU environment.
+    removeGpuSelectionOverrides(environment);
     return environment;
 }
 

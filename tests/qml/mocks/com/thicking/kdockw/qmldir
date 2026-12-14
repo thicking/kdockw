@@ -1,6 +1,7 @@
 module com.thicking.kdockw
 singleton DockModel 1.0 DockModel.qml
 singleton DockSettings 1.0 DockSettings.qml
+singleton DockGraphics 1.0 DockGraphics.qml
 singleton DockView 1.0 DockView.qml
 singleton DockVisibility 1.0 DockVisibility.qml
 singleton DockActions 1.0 DockActions.qml

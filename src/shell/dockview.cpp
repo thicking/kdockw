@@ -379,6 +379,11 @@ void DockView::initialize(TaskManager::TasksModel *tasksModel,
     // Apply background effects (blur, contrast)
     applyBackgroundStyle();
 
+    // Identify the GPU that actually renders the dock (for the settings page).
+    if (auto *graphics = GraphicsSelection::instance()) {
+        graphics->observeWindow(this);
+    }
+
     // Load the QML UI
     setSource(QUrl(QStringLiteral("qrc:/qml/main.qml")));
 

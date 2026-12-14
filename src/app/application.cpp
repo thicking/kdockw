@@ -15,6 +15,7 @@
 #include "models/notificationtracker.h"
 #include "models/plasmafavoritesreader.h"
 #include "models/taskiconprovider.h"
+#include "platform/gpuseselection.h"
 #include "style/plasmadtheme.h"
 #include "update/releaseupdatechecker.h"
 #include "scenegraph/clippedpipewiresourceitem.h"
@@ -284,6 +285,7 @@ void Application::connectSettingsAutoSave(KDockWSettings *settings, QObject *con
     connect(settings, &KDockWSettings::LaunchpadItemOrderChanged, context, saveSettings);
     connect(settings, &KDockWSettings::StartFavoritesImportAttemptedChanged, context, saveSettings);
     connect(settings, &KDockWSettings::StartFavoritesImportStatusChanged, context, saveSettings);
+    connect(settings, &KDockWSettings::GpuPreferenceChanged, context, saveSettings);
     connect(settings, &KDockWSettings::LanguageChanged, context, [settings, saveSettings]() {
         Application::applyLanguagePreference(settings->language());
         saveSettings();
@@ -455,6 +457,16 @@ int Application::run(const KAboutData &aboutData)
     m_downloadsStackModel = std::make_unique<DownloadsStackModel>(m_launcherEntryTracker.get());
     m_downloadsStackModel->setSortMode(m_settings->downloadsStackSortMode());
 
+    // Graphics selection is decided in main() before QApplication; this
+    // object exposes the decision and the active renderer to the settings UI.
+    m_graphicsSelection = std::make_unique<GraphicsSelection>();
+    auto *graphicsSelection = m_graphicsSelection.get();
+    qmlRegisterSingletonType<GraphicsSelection>("com.thicking.kdockw", 1, 0, "DockGraphics",
+                                                [graphicsSelection](QQmlEngine *, QJSEngine *) -> QObject * {
+                                                    QQmlEngine::setObjectOwnership(graphicsSelection, QQmlEngine::CppOwnership);
+                                                    return graphicsSelection;
+                                                });
+
     // Register global QML singletons (must be before any QML loading)
     // Use qmlRegisterSingletonType (not qmlRegisterSingletonInstance) so multiple
     // QML engines (dock + settings window) can access the same C++ objects.
@@ -513,6 +525,14 @@ int Application::run(const KAboutData &aboutData)
     // created, including the deferred output-order path.
     const auto initializeDockManager = [this] {
         m_dockManager->initialize();
+#ifdef KDOCKW_DIAGNOSTIC_BUILD
+        // A QA session can open a settings page without pointer input; the
+        // variable is read before the internal diagnostic environment is
+        // cleared.
+        if (const QString page = qEnvironmentVariable("KDOCKW_DIAGNOSTIC_OPEN_SETTINGS"); !page.isEmpty()) {
+            m_dockManager->openDiagnosticSettingsPage(page);
+        }
+#endif
         clearDiagnosticLaunchEnvironment();
     };
     if (outputOrder->orderReady()) {

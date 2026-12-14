@@ -76,6 +76,13 @@ public:
     /// Return all active shells.
     [[nodiscard]] QList<DockShell *> shells() const;
 
+#ifdef KDOCKW_DIAGNOSTIC_BUILD
+    /// Diagnostic QA helper: show the settings dialog on @p module without a
+    /// pointer. Driven by KDOCKW_DIAGNOSTIC_OPEN_SETTINGS; absent in
+    /// production builds.
+    void openDiagnosticSettingsPage(const QString &module);
+#endif
+
 Q_SIGNALS:
     /// Emitted when pinned launchers change on any shell.
     void pinnedLaunchersChanged();

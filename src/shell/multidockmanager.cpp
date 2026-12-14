@@ -606,4 +606,15 @@ void MultiDockManager::processTopologyUpdate()
     }
 }
 
+
+#ifdef KDOCKW_DIAGNOSTIC_BUILD
+void MultiDockManager::openDiagnosticSettingsPage(const QString &module)
+{
+    if (!m_settingsWindow) {
+        return;
+    }
+    m_settingsWindow->show(module);
+}
+#endif
+
 } // namespace kdockw

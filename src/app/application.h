@@ -18,6 +18,7 @@ namespace kdockw
 
 class DockModel;
 class DownloadsStackModel;
+class GraphicsSelection;
 class LauncherEntryTracker;
 class MultiDockManager;
 class NotificationTracker;
@@ -66,6 +67,7 @@ private:
     std::unique_ptr<NotificationTracker> m_notificationTracker;
     std::unique_ptr<PlasmaDesktopTheme> m_plasmaTheme;
     std::unique_ptr<ReleaseUpdateChecker> m_releaseUpdateChecker;
+    std::unique_ptr<GraphicsSelection> m_graphicsSelection;
     std::unique_ptr<LauncherEntryTracker> m_launcherEntryTracker;
     std::unique_ptr<DownloadsStackModel> m_downloadsStackModel;
     std::unique_ptr<MultiDockManager> m_dockManager;

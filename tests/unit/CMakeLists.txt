@@ -40,6 +40,7 @@ add_executable(kdockw_unit_tests
     test_rounded_clip_geometry.cpp
     test_pipewire_clip_tree.cpp
     test_preview_frame_cache.cpp
+    test_gpu_selection.cpp
 )
 
 # Fedora release packages are built with _GLIBCXX_ASSERTIONS. Keep the unit

@@ -4,6 +4,7 @@
 #include "app/application.h"
 #include "config/applicationconfig.h"
 #include "models/icondiag.h"
+#include "platform/gpuseselection.h"
 
 #include <KAboutData>
 #include <KConfigGroup>
@@ -43,6 +44,11 @@ int main(int argc, char *argv[])
     // setupCommandLine adds --help, --author, --license and --desktopfile, but
     // the version option only once an instance exists.
     const QCommandLineOption versionOption = parser.addVersionOption();
+    const QCommandLineOption gpuPreferenceOption(
+        {QStringLiteral("gpu-preference"), QStringLiteral("gpu")},
+        QStringLiteral("Graphics processor to render the dock: automatic (default), integrated, discrete or system. Applies to this launch only."),
+        QStringLiteral("mode"));
+    parser.addOption(gpuPreferenceOption);
     aboutData.setupCommandLine(&parser);
 
     // Pass 1, before QApplication: its constructor aborts without a display,
@@ -69,6 +75,36 @@ int main(int argc, char *argv[])
     if (parser.isSet(QStringLiteral("author")) || parser.isSet(QStringLiteral("license"))) {
         aboutData.processCommandLine(&parser);
     }
+
+    // Choose the GPU before QApplication exists. Qt, Mesa and the NVIDIA
+    // driver read the selected device while the platform plugin and graphics
+    // context are initialized, so this cannot move into Application::run().
+    // A missing GPU or unreadable sysfs only leaves the system choice intact.
+    kdockw::GpuPreference gpuPreference = kdockw::GpuPreference::Automatic;
+    if (parser.isSet(gpuPreferenceOption)) {
+        const auto parsed = kdockw::gpuPreferenceFromKey(parser.value(gpuPreferenceOption));
+        if (parsed) {
+            gpuPreference = *parsed;
+        } else {
+            qWarning("Unknown --gpu-preference value '%s'; using the configured preference",
+                     qPrintable(parser.value(gpuPreferenceOption)));
+        }
+    } else if (!qEnvironmentVariable("KDOCKW_GPU_PREFERENCE").isEmpty()) {
+        if (const auto parsed = kdockw::gpuPreferenceFromKey(qEnvironmentVariable("KDOCKW_GPU_PREFERENCE"))) {
+            gpuPreference = *parsed;
+        }
+    } else {
+        const KConfigGroup graphics(kdockw::applicationConfig(), QStringLiteral("Graphics"));
+        gpuPreference = kdockw::gpuPreferenceFromInt(graphics.readEntry(QStringLiteral("GpuPreference"), 0));
+    }
+    const kdockw::GraphicsTopology gpuTopology = kdockw::detectGraphicsTopology();
+    const kdockw::GpuLaunchPlan gpuPlan = kdockw::planGpuSelection(gpuPreference, gpuTopology);
+    kdockw::applyStartupGpuSelection(gpuPlan, gpuTopology);
+    qInfo("Graphics preference: requested=%s effective=%s device=%s reason=%s",
+          qPrintable(kdockw::gpuPreferenceKey(gpuPlan.requested)),
+          qPrintable(kdockw::gpuPreferenceKey(gpuPlan.effective)),
+          qPrintable(gpuPlan.deviceCardName.isEmpty() ? QStringLiteral("system") : gpuPlan.deviceCardName + QLatin1Char(' ') + gpuPlan.deviceName),
+          qPrintable(gpuPlan.reason));
 
     kdockw::Application app(argc, argv);
 #ifdef KDOCKW_DIAGNOSTIC_BUILD

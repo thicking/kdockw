@@ -14,6 +14,7 @@ add_executable(kdockw_qml_tests
     ${CMAKE_SOURCE_DIR}/src/utils/launcherresizecontroller.cpp
     ${CMAKE_SOURCE_DIR}/src/models/applicationlauncherstate.cpp
     ${CMAKE_SOURCE_DIR}/src/models/applicationcatalog.cpp
+    ${CMAKE_SOURCE_DIR}/src/platform/gpuseselection.cpp
     # List the generated KConfigXT header explicitly so AUTOMOC also processes
     # it on CMake/Qt combinations that do not discover generated headers from
     # the generated .cpp include.
@@ -73,6 +74,7 @@ set(KDOCKW_QML_TEST_FILES
     tst_settings_layout
     tst_reservation_settings
     tst_shadow_settings
+    tst_graphics_settings
     tst_rounded_clip
     tst_dock_main
     tst_downloads_stack

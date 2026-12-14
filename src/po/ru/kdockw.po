@@ -2902,3 +2902,143 @@ msgstr "Использовать размытый фон композитора 
 #: src/qml/settings/PanelStylePage.qml
 msgid "Blur strength follows the Plasma compositor setting."
 msgstr "Интенсивность размытия задаётся настройкой композитора Plasma."
+
+#: src/qml/settings/GraphicsPage.qml
+msgid "Graphics & Performance"
+msgstr "Графика и производительность"
+
+#: src/qml/settings/GraphicsPage.qml
+msgid "Choose which graphics processor renders the dock and check what is actually in use"
+msgstr "Выберите графический процессор для отрисовки дока и проверьте, какой используется сейчас"
+
+#: src/qml/settings/GraphicsPage.qml
+msgid "The integrated GPU was not available, so the system GPU is used."
+msgstr "Встроенная графика недоступна, поэтому используется системный графический процессор."
+
+#: src/qml/settings/GraphicsPage.qml
+msgid "The discrete GPU was not available, so the system GPU is used."
+msgstr "Дискретная графика недоступна, поэтому используется системный графический процессор."
+
+#: src/qml/settings/GraphicsPage.qml
+msgid "Dock renderer"
+msgstr "Отрисовка дока"
+
+#: src/qml/settings/GraphicsPage.qml
+msgid "Prefers the integrated GPU so the dock stays efficient and does not wake the discrete GPU. Falls back to the discrete GPU only when no integrated GPU is usable."
+msgstr "Предпочитает встроенную графику, чтобы док оставался экономичным и не пробуждал дискретную видеокарту. Дискретная графика используется только тогда, когда встроенная недоступна."
+
+#: src/qml/settings/GraphicsPage.qml
+msgid "Integrated"
+msgstr "Встроенная"
+
+#: src/qml/settings/GraphicsPage.qml
+msgid "Render the dock on the integrated GPU. This is the lowest-power option on a hybrid laptop."
+msgstr "Отрисовывать док на встроенной графике. Это самый экономичный вариант для гибридного ноутбука."
+
+#: src/qml/settings/GraphicsPage.qml
+msgid "Discrete"
+msgstr "Дискретная"
+
+#: src/qml/settings/GraphicsPage.qml
+msgid "Render the dock on the discrete GPU. Window previews keep their own compatibility setting."
+msgstr "Отрисовывать док на дискретной видеокарте. Превью окон сохраняют собственную настройку совместимости."
+
+#: src/qml/settings/GraphicsPage.qml
+msgid "System Default"
+msgstr "Системная"
+
+#: src/qml/settings/GraphicsPage.qml
+msgid "Use the graphics processor chosen by the Plasma session. KDockW does not change any graphics environment variables."
+msgstr "Использовать графический процессор, выбранный сеансом Plasma. KDockW не изменяет переменные окружения графики."
+
+#: src/qml/settings/GraphicsPage.qml
+msgid "Using the discrete GPU increases power consumption and fan noise, and may wake the GPU while KDockW is idle. Use it only if the integrated GPU cannot render the dock correctly."
+msgstr "Дискретная видеокарта повышает энергопотребление и шум вентиляторов, а также может пробуждаться, пока KDockW простаивает. Выбирайте её только если встроенная графика не отрисовывает док корректно."
+
+#: src/qml/settings/GraphicsPage.qml
+msgid "Restart KDockW to apply this graphics processor. The setting is applied before the dock window and its graphics context are created."
+msgstr "Перезапустите KDockW, чтобы применить этот графический процессор. Настройка применяется до создания окна дока и его графического контекста."
+
+#: src/qml/settings/GraphicsPage.qml
+msgid "Currently in use"
+msgstr "Сейчас используется"
+
+#: src/qml/settings/GraphicsPage.qml
+msgid "Mode selected at startup"
+msgstr "Режим, выбранный при запуске"
+
+#: src/qml/settings/GraphicsPage.qml
+msgid "Device selected at startup"
+msgstr "Устройство, выбранное при запуске"
+
+#: src/qml/settings/GraphicsPage.qml
+msgid "Active renderer"
+msgstr "Активный рендерер"
+
+#: src/qml/settings/GraphicsPage.qml
+msgid "Not reported yet"
+msgstr "Ещё не определено"
+
+#: src/qml/settings/GraphicsPage.qml
+msgid "Detected graphics processors"
+msgstr "Обнаруженные графические процессоры"
+
+#: src/qml/settings/GraphicsPage.qml
+msgid "Graphics processors not detected"
+msgstr "Графические процессоры не обнаружены"
+
+#: src/qml/settings/GraphicsPage.qml
+msgid "KDockW could not read the graphics topology of this system. Automatic and system selection still start the dock with the GPU chosen by the Plasma session."
+msgstr "KDockW не смог определить конфигурацию графики этой системы. Автоматический и системный режимы всё равно запустят док на графическом процессоре, выбранном сеансом Plasma."
+
+#: src/qml/settings/GraphicsPage.qml
+msgid "Window previews"
+msgstr "Превью окон"
+
+#: src/qml/settings/GraphicsPage.qml
+msgid "Independent of the dock renderer"
+msgstr "Не зависит от графики дока"
+
+#: src/qml/settings/GraphicsPage.qml
+msgid "Window previews keep using the compatibility mode chosen in Window Preview settings; changing the dock GPU does not affect them. If previews appear black, enable compatibility mode there."
+msgstr "Превью окон по-прежнему используют режим совместимости из настроек «Превью окон»; смена видеокарты дока на них не влияет. Если превью отображаются чёрными, включите режим совместимости там."
+
+#: src/qml/settings/GraphicsPage.qml
+msgid "Integrated GPU"
+msgstr "Встроенная графика"
+
+#: src/qml/settings/GraphicsPage.qml
+msgid "Discrete GPU"
+msgstr "Дискретная графика"
+
+#: src/qml/settings/GraphicsPage.qml
+msgid "connected display"
+msgstr "подключён дисплей"
+
+#: src/qml/settings/GraphicsPage.qml
+msgid "software rendering"
+msgstr "программная отрисовка"
+
+#: src/qml/settings/GraphicsPage.qml
+msgid "no graphics context"
+msgstr "нет графического контекста"
+
+#: src/qml/settings/GraphicsPage.qml src/qml/SettingsDialog.qml
+msgid "GPU"
+msgstr "Графический процессор"
+
+#: src/qml/settings/GraphicsPage.qml src/qml/SettingsDialog.qml
+msgid "Graphics processor"
+msgstr "Графический процессор"
+
+#: src/qml/settings/GraphicsPage.qml src/qml/SettingsDialog.qml
+msgid "Renderer"
+msgstr "Рендерер"
+
+#: src/qml/settings/GraphicsPage.qml src/qml/SettingsDialog.qml
+msgid "Power consumption"
+msgstr "Энергопотребление"
+
+#: src/qml/settings/GraphicsPage.qml src/qml/SettingsDialog.qml
+msgid "Restart"
+msgstr "Перезапуск"

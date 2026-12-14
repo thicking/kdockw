@@ -27,6 +27,25 @@ target_link_libraries(kdockw_launcher_entry_tests PRIVATE
     kdockw_lib
 )
 
+# Real KIO::ApplicationLauncherJob child launch with the production GPU
+# environment guard. Needs no compositor, so it runs in every configuration.
+add_executable(kdockw_gpu_launch_environment_test
+    test_gpu_launch_environment.cpp
+)
+
+target_link_libraries(kdockw_gpu_launch_environment_test PRIVATE
+    Catch2::Catch2
+    kdockw_lib
+)
+
+add_test(NAME kdockw_gpu_launch_environment
+    COMMAND $<TARGET_FILE:kdockw_gpu_launch_environment_test>
+)
+set_tests_properties(kdockw_gpu_launch_environment PROPERTIES
+    LABELS "integration;gpu"
+    TIMEOUT 60
+)
+
 if(KWIN_WAYLAND_EXECUTABLE AND DBUS_RUN_SESSION_EXECUTABLE)
     add_test(NAME kdockw_integration_tests
         COMMAND ${DBUS_RUN_SESSION_EXECUTABLE} -- ${CMAKE_SOURCE_DIR}/tests/run-with-kwin.sh $<TARGET_FILE:kdockw_integration_tests>

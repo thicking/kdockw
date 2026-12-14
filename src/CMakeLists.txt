@@ -19,6 +19,8 @@ add_library(kdockw_lib STATIC
     platform/kwinpointermotionwatcher.cpp
     platform/pointerfocustracker.h
     platform/pointerfocustracker.cpp
+    platform/gpuseselection.h
+    platform/gpuseselection.cpp
     platform/reservationsurface.h
     platform/waylanddockplatform.h
     platform/waylanddockplatform.cpp

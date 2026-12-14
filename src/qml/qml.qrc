@@ -42,6 +42,7 @@
         <file>settings/LayoutPage.qml</file>
         <file>settings/PanelStylePage.qml</file>
         <file>settings/ShadowPage.qml</file>
+        <file>settings/GraphicsPage.qml</file>
         <file>settings/AnimationsPage.qml</file>
         <file>settings/BadgeColorSettings.qml</file>
         <file>settings/BehaviorPage.qml</file>
