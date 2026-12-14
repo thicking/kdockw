@@ -1,8 +1,8 @@
 # GPU-SELECTION-01 — built-in GPU selection for the dock
 
-Status: **Accepted — owner acceptance 13/13 PASS; exact-SHA CI pending**
+Status: **Accepted — owner acceptance 13/13 PASS; exact-SHA CI passed on `cb259b1`**
 Date: 2026-12-14
-Branch: `fix/v080-stable-blockers` (baseline `0271ec7`, uncommitted change set)
+Branch: `fix/v080-stable-blockers` (commits `336c585`, `a4b2802`, `88b6ed3`, `9b091c3`, harness repair `c62af39`, verification head `cb259b1`)
 Related: PERF-IDLE-01, NVIDIA PRIME troubleshooting, HOVER-FREEZE-01 (separate Review task)
 
 ## Why this exists
@@ -195,15 +195,49 @@ install/update. No wrapper or GPU environment export exists in these paths.
   cases, 50 assertions** with a real `KIO::ApplicationLauncherJob` child, the
   session/child/guard environment checks, System Default and missing-GPU
   fallback described above.
-- Production full CTest on the final sources: **363/363 passed**, 0 failed
-  (207.8 s), including `qml_tst_graphics_settings`, `kdockw_gpu_launch_environment`
-  and the settings lifecycle integration test.
-- Diagnostic full CTest on the final sources: **370 tests, 369 passed, 1
+- Production full CTest after a fresh rebuild of the final sources: **363/363
+  passed**, 0 failed (542.32 s), including `qml_tst_graphics_settings`,
+  `kdockw_gpu_launch_environment` and the settings lifecycle integration test.
+- Diagnostic full CTest after the same rebuild: **370 tests, 369 passed, 1
   skipped** (`kdockw_wayland_launch_environment`, an opt-in test that requires
-  `KDOCKW_WAYLAND_INTEGRATION=1`), 0 failed, exit 0.
-- After the final text-only QML wording change, both configurations were rebuilt
-  and `qml_tst_graphics_settings` passed in each of them. The full suites were
-  not rerun for a string-only change; the GPU-selection code was unchanged.
+  `KDOCKW_WAYLAND_INTEGRATION=1`), 0 failed (547.59 s).
+- The first exact-SHA CI run on `9b091c3` exposed two harness gaps that local
+  runs had not reported: the shared QML harness did not register `DockGraphics`,
+  and the launcher-guard unit test assumed the host session exported NVIDIA
+  variables. Both were repaired in `c62af39`, which also added the Graphics &
+  Performance page to the E2E sidebar list. The guard test now also passes with
+  `DRI_PRIME` and all three NVIDIA variables removed, and the settings pages
+  test passes with `QML_DISABLE_DISK_CACHE=1`.
+
+## Exact-SHA CI and candidate package
+
+Verification commit: `cb259b1d45cfaa05275f30ab0c3e5304f241e6ed` on
+`fix/v080-stable-blockers`. It contains the runtime code from `88b6ed3` and
+`a4b2802` plus the harness repair `c62af39`; `cb259b1` itself only corrects the
+CHANGELOG wording.
+
+- Build & tests run [49264104619](https://github.com/thicking/kdockw/actions/runs/49264104619):
+  success. CTest **363/363 passed** (237.27 s); the release tooling suite
+  passed with one opt-in real-LFS test skipped.
+- Distro E2E run [49264109884](https://github.com/thicking/kdockw/actions/runs/49264109884):
+  success on Debian 13, Ubuntu 26.04 and Fedora 45. One-output shards: Debian
+  222 passed / 21 skipped, Ubuntu 230 / 13, Fedora 230 / 13, zero failures.
+  Two-output: Ubuntu and Fedora 12 passed each. Three-output: Ubuntu and Fedora
+  1 passed each. Debian runs the one-output configuration only. The skips are
+  the documented output-count and environment gates; no forbidden
+  QPainter/render-node skip was reported.
+- Candidate DEB from the `kdockw-package-ubuntu-26.04` artifact:
+  `/home/stout/Downloads/kdockw-0.8.0-stable-candidate-cb259b1-ubuntu-amd64.deb`,
+  1 214 364 bytes, SHA-256
+  `1ad4c24551e03fef16621f3b2c0a507de5a7e53acc01de1aadf9a6bc5e1ad854`,
+  GNU Build ID `9241f167b5985849b7b889bf7eb9a301203be71f`, package
+  `0.8.0~beta.4-1` amd64. The manifest commit and SHA-256 match and the
+  delivered file is byte-identical to the artifact. The release version bump is
+  intentionally not part of this candidate.
+- Compatibility on TUXEDO OS 24.04.5: all 47 declared dependencies are
+  installed and version-satisfied (Qt 6.10.2, KF 6.24, glibc 2.39). The binary
+  needs at most `GLIBC_2.34` and `GLIBCXX_3.4.29`, against host `GLIBCXX_3.4.33`.
+  The package was not installed locally.
 
 ## Limitations
 
