@@ -1,8 +1,8 @@
 # HOVER-FREEZE-01 — magnification remains engaged after the pointer leaves the row
 
-Status: **Review** — primary-axis fix owner-confirmed on a real Wayland
-session; compact HOVER_TRACE audited 2026-12-14; the original foreign-popup
-cause remains unproven
+Status: **Accepted / Done** — owner confirmed on 2026-12-16 that the symptom
+has not recurred after the primary-axis fix; the original mid-row/foreign-popup
+cause remains unproven and is retained as a documented caveat
 Date: 2026-12-12
 Base: `2e061b72c9f8d019da3073e79e79516cf2a8875b` + local changes
 Build: production/diagnostic QML tests, `0.8.0-beta.4`
@@ -262,12 +262,21 @@ intermittent symptom has no other cause.
 
 Artifacts: `.agent-work/sessions/hover-freeze-01-2026-12-12/trace-audit-2026-12-14.txt`.
 
+## Owner confirmation — 2026-12-16
+
+The owner confirmed that stale magnification has not recurred after the
+primary-axis fix (`a4b2802`, included in the v0.8.0 release). The task is
+accepted and done. This acceptance does not prove that the original mid-row
+context-menu scenario had no second cause: that scenario and the
+foreign-popup-grab hypothesis were never reproduced or proven.
+
 ## Limitations
 
 - The primary-axis fix is owner-confirmed on a real Wayland session; the
-  original random context-menu freeze was not reproduced on camera. The trace
-  audit shows no hung state in the recorded sessions, which is supporting
-  evidence rather than absolute proof.
+  original random context-menu freeze was not reproduced on camera. The owner
+  reported no recurrence on 2026-12-16. The trace audit shows no hung state in
+  the recorded sessions, which is supporting evidence rather than absolute
+  proof of every possible cause.
 - HOVER_TRACE is opt-in and only exists in diagnostic runs. Everyday use of the
   production package does not record a trace, so a future recurrence needs a
   diagnostic session with `--hover-trace` and a `freeze-observed` marker.

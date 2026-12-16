@@ -3,7 +3,7 @@
 Status: **Accepted — owner acceptance 13/13 PASS; exact-SHA CI passed on `cb259b1`**
 Date: 2026-12-14
 Branch: `fix/v080-stable-blockers` (commits `336c585`, `a4b2802`, `88b6ed3`, `9b091c3`, harness repair `c62af39`, verification head `cb259b1`)
-Related: PERF-IDLE-01, NVIDIA PRIME troubleshooting, HOVER-FREEZE-01 (separate Review task)
+Related: PERF-IDLE-01, NVIDIA PRIME troubleshooting, HOVER-FREEZE-01 (separate Accepted/Done task)
 
 ## Why this exists
 
