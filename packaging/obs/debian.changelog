@@ -1,3 +1,15 @@
+kdockw (0.8.0-1) unstable; urgency=medium
+
+  * Stable release with the Graphics processor setting for hybrid NVIDIA
+    laptops, Downloads Stack and Trash widgets, adaptive dock sizing and
+    Overflow Stack, Application Launcher and appearance improvements, update
+    channels, and experimental Plasma Compatibility for Always visible docks.
+  * Fix first-hover delay after idle on hybrid NVIDIA systems, icon loading
+    crash, drag-and-drop ordering and Downloads Stack issues, grouped Window
+    Preview focus, Media Player flicker, and magnification at dock row ends.
+
+ -- thicking <thicking@gmail.com>  Wed, 16 Dec 2026 00:00:00 +0500
+
 kdockw (0.8.0~beta.4-1) unstable; urgency=medium
 
   * Improve Plasma Panel Inherit popup colors and custom Acrylic coloring.

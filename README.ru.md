@@ -149,13 +149,11 @@ KDockW — самостоятельная док-панель для KDE Plasma 
 
 ## Установка
 
-KDockW 0.7.2 — последняя стабильная версия. Исходный архив, пакеты и контрольные суммы доступны на странице [релиза KDockW 0.7.2 в GitHub](https://github.com/thicking/kdockw/releases/tag/kdockw-v0.7.2).
-
-Публичная beta [KDockW 0.8.0-beta.4](https://github.com/thicking/kdockw/releases/tag/kdockw-v0.8.0-beta.4) доступна пользователям, которые хотят проверить следующий набор возможностей и сообщить о проблемах. Это не стабильный канал. Подробнее — в [политике версий](docs/releasing/versioning.md) и [инструкции по выпуску](docs/releasing/release-process.md), а также в [инструкции по сборке на TUXEDO OS](docs/building/tuxedo-os.md).
+KDockW 0.8.0 — последняя стабильная версия. Исходный архив, пакеты и контрольные суммы доступны на странице [релиза KDockW 0.8.0 в GitHub](https://github.com/thicking/kdockw/releases/tag/kdockw-v0.8.0). Предыдущая публичная beta 0.8.0-beta.4 и старые стабильные релизы по-прежнему доступны в GitHub Releases. Подробнее — в [политике версий](docs/releasing/versioning.md) и [инструкции по выпуску](docs/releasing/release-process.md), а также в [инструкции по сборке на TUXEDO OS](docs/building/tuxedo-os.md).
 
 ### Целевые Linux-дистрибутивы
 
-В стабильный релиз v0.7.2 и публичную beta v0.8.0-beta.4 входят пакеты для Debian 13, Ubuntu 26.04 LTS и Fedora 45. Это обязательные цели сборки и Distro E2E; рецепты для проверки совместимости со старыми выпусками доступны для ручных запусков, но не входят в релиз. KDockW распространяется только через GitHub Releases.
+В стабильный релиз v0.8.0 входят пакеты для Debian 13, Ubuntu 26.04 LTS и Fedora 45. Это обязательные цели сборки и Distro E2E; рецепты для проверки совместимости со старыми выпусками доступны для ручных запусков, но не входят в релиз. KDockW распространяется только через GitHub Releases.
 
 Для сборки KDockW из исходников требуются Qt версии 6.8 или новее и KDE Frameworks 6 версии 6.0 или новее.
 
@@ -167,14 +165,9 @@ KDockW 0.7.2 — последняя стабильная версия. Исхо�
 Установите загруженный пакет штатным менеджером:
 
 ```bash
-sudo apt install ./kdockw-0.7.2-debian-13.deb
-sudo apt install ./kdockw-0.7.2-ubuntu-26.04.deb
-sudo dnf install ./kdockw-0.7.2-fedora-45.rpm
-
-# Публичная beta
-sudo apt install ./kdockw-0.8.0-beta.4-debian-13.deb
-sudo apt install ./kdockw-0.8.0-beta.4-ubuntu-26.04.deb
-sudo dnf install ./kdockw-0.8.0-beta.4-fedora-45.rpm
+sudo apt install ./kdockw-0.8.0-debian-13.deb
+sudo apt install ./kdockw-0.8.0-ubuntu-26.04.deb
+sudo dnf install ./kdockw-0.8.0-fedora-45.rpm
 ```
 
 ### Необязательный прогресс загрузок в браузере

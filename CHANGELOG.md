@@ -8,26 +8,72 @@ carried forward from the Krema-based development period.
 
 ## [Unreleased]
 
+## [0.8.0] - 2026-12-16
+
+KDockW 0.8.0 is a stable release for KDE Plasma 6 on Wayland. It adds a built-in graphics processor choice that removes the first-hover delay on hybrid NVIDIA laptops, the Downloads Stack and Trash widgets, adaptive dock sizing with an Overflow Stack, Application Launcher and appearance improvements, update channels and scheduling, and an experimental Plasma panel compatibility mode for Always visible docks.
+
 ### Added
 
-- Added a **Graphics processor** choice under Settings → Graphics & Performance. Automatic prefers the integrated GPU, so on a hybrid laptop the dock no longer renders on the discrete GPU and no longer delays the first hover after idle by waking it. Integrated, Discrete and System Default are also available, the page shows the GPU actually rendering the dock, and the change applies after restarting KDockW.
-- Added an option to hide the divider between pinned apps and running windows without changing the two dock areas.
+- Added a **Graphics processor** choice under Settings → Graphics & Performance. Automatic prefers the integrated GPU, so on a hybrid laptop the dock no longer renders on the discrete GPU and no longer delays the first hover after idle by waking it. Integrated, Discrete and System Default are also available. The page shows the GPU selected at startup and the renderer actually in use, and the change applies after restarting KDockW. Applications started from the dock keep the user's own GPU environment.
+- Added the Downloads Stack widget for the XDG Downloads folder: Fan, scrollable Grid and compact Curved layouts, with Cards and Classic Curved appearances, Automatic/Left/Straight/Right bend directions and an independent label side. Folder, thumbnail Stack and Custom icon appearances, sort order settings, full-name tooltips, file opening, drag-out, context menus and reveal-in-file-manager actions are included.
+- Added an honest download indicator on dock icons: a progress ring and percentage for confirmed browser downloads, a completion bounce that does not repeat for the same file, and optional libunity browser progress for Yandex Browser after a full browser restart.
+- Added a Trash widget with live empty/full icons, file and folder drops, click to open the Trash, Empty Trash with confirmation, Overflow Stack support and magnification.
+- Added automatic dock sizing for docks that no longer fit the screen, restoring the chosen size when space is available again, and an Overflow Stack behind a More items (…) button that keeps badges, running indicators, launching and context menus.
+- Added Stable and Beta update channels, and automatic update checks that continue while the dock is active, resume after sleep, retry temporary failures and respect GitHub rate limits.
+- Added Application Launcher improvements: smart positioning inside the available work area, an optional compact circular close button, support for absolute `Icon=` paths, resizing with per-style remembered sizes and reset, mouse-wheel page navigation, and an option to hide the Launchpad “Page X of Y” text.
+- Added new appearance controls: popup opacity and compositor blur for Transparent popups, a custom Acrylic color with the system color picker, and an option to hide the divider between pinned apps and running windows.
+- Added an experimental **Plasma Compatibility** reservation mode for Always visible docks. It uses a separate transparent reservation surface so some non-overlapping Plasma panels keep their position; Standard remains the default and unsupported configurations fall back to it.
 
 ### Improved
 
-- New widgets now start in the app area, after the pinned apps and before running windows, instead of at the far end of the dock.
+- Unified popup appearance across the Application Launcher, Folder Stack, Downloads Stack, Overflow Stack, Media Player, Window Preview and dock tooltips. Popups follow the dock background style, color and opacity, and Panel Inherit draws the actual Plasma panel background including transparency and tint.
+- Magnification at the first and last dock icons and the first pointer entry is smooth again: the dock no longer repeats theme lookups or redundant visual updates while the background grows.
+- The Curved Downloads Stack places complete icon-and-label entries on one smooth radial arc with crisp rotated English and Russian labels, fitted to the available screen.
+- New widgets start in the app area, between pinned apps and running windows. Their placement changes only in Settings, and widgets can still be reordered within their own area.
+- Improved the dock background with a single clean surface and consistent rounded corners.
 
 ### Fixed
 
-- Fixed a dock crash when application icons were loaded while windows appeared quickly, by resolving and rasterizing theme icons on the GUI thread instead of in a QML image-provider worker.
-- Fixed Trash and the Downloads Stack moving into the task area after a drag near the running windows. Widget placement now changes only in Settings.
-- Fixed dock icons reloading under the pointer during drag-and-drop, which could make the row jump while reordering.
-- Fixed the two dock separators rendering with different sharpness and apparent thickness. Both now use the same length and land on the same pixel grid, including while neighbouring icons are magnified.
-- Fixed the Downloads Stack Fan and Curved popups painting a blurred rectangular background behind the free-floating arc.
-- Fixed clicks in the empty space around Downloads Stack Fan and Curved items not closing the popup.
-- Fixed a crash when dragging a file out of the Downloads Stack while its popup closed. The drag source now stays alive until the drag finishes or is cancelled.
-- Fixed a crash in the Settings magnification preview when the zoomed dock filled all the space between the dock and the screen edge.
+- Fixed the first-hover stall after idle on hybrid NVIDIA systems by keeping the dock on the integrated GPU by default.
 - Fixed dock icons staying magnified when the pointer left the end of the dock row.
+- Fixed a dock crash when application icons were loaded while windows appeared quickly; icon loading is now coordinated safely with a bounded cache.
+- Fixed a crash when dragging a file out of the Downloads Stack while its popup closed; the drag source stays alive until the drag finishes or is cancelled.
+- Fixed a crash in the Settings magnification preview when the zoomed dock filled all the space between the dock and the screen edge.
+- Fixed Trash and the Downloads Stack moving into the running-windows area after a drag near the task boundary.
+- Fixed dock icons reloading under the pointer during drag-and-drop, which could make the row jump while reordering, and fixed the drag ghost showing a blank icon.
+- Fixed the two dock separators rendering with different sharpness and apparent thickness; both now use the same length and pixel grid, including next to magnified icons.
+- Fixed grouped Window Preview closing the whole preview when one window closed; remaining windows stay visible and keyboard focus moves to the next thumbnail.
+- Fixed the Media Player widget flickering when a browser played a short notification sound.
+- Fixed Panel Inherit popups using a light application header color instead of the actual Plasma panel background.
+- Fixed the custom Acrylic color being ignored and the Tinted/Acrylic color picker showing a blank gradient when reopened.
+- Fixed the Downloads Stack Fan and Curved popups painting a blurred rectangular background behind the arc and ignoring clicks in the empty space around items.
+- Fixed the Downloads Stack background becoming opaque when the dock surface was translucent, and made folder icons follow the active icon theme and match other dock icon sizes on every edge.
+- Fixed real Yandex Browser and Chromium download progress, and stale interrupted files that could keep an indicator active.
+- Fixed the experimental Plasma Compatibility warning clipping, activation after geometry settles, and helper restoration after screen unlock.
+- Fixed notification badges not clearing after all notifications were read or dismissed, including after a dock restart.
+- Fixed choosing Stable in Update Channels on a beta build reverting after restart, and wrapped the full GitHub rate-limit message.
+- Fixed a brief wrong icon on a neighbouring running app after a pinned folder was removed.
+- Fixed vertical dock spacing after automatic sizing and prevented the last icon from being clipped when the screen area is shorter than the display.
+- Fixed the Application Launcher overlapping panels or the dock outside the available work area.
+- Fixed Trash edge cases: duplicate Trash entries in a saved configuration, invalid or non-local drops, concurrent or repeated Empty Trash actions, and missing KDE error messages when a trash operation fails.
+- Fixed rotated Downloads Stack label sharpness for English and Russian names.
+
+### Developer
+
+- The diagnostic launcher detects the installed KDockW version, the opt-in HOVER_TRACE and snapshot tooling help diagnose magnification issues, release tooling supports Stable, Beta and RC releases, and MPRIS tests run isolated from the user session bus.
+
+### Thanks
+
+- Thanks to [@svan71](https://github.com/svan71) for contributing the Trash widget and its hardening work.
+
+### Known Issues
+
+- Background Rendering Issue #3 on AMD RX 9060 XT remains unresolved and is not claimed fixed by this release.
+- Plasma Compatibility is experimental; docks that overlap a foreign Plasma panel, and some long-dock layouts, remain documented limitations.
+- The isolated dGPU RTD3 suspend/resume measurement was not possible because the test GPU stayed awake. GPU classification for Intel+AMD, virtual and other driver combinations remains heuristic and requires its own acceptance.
+- The original mid-row/foreign-popup scenario from HOVER-FREEZE-01 was never reproduced; the primary-axis fix is accepted and stale magnification has not recurred.
+- Multi-monitor, fractional scaling, rotation and hotplug behavior is verified only to the extent recorded in the QA evidence; the release E2E matrix includes two- and three-output scenarios on Ubuntu and Fedora.
+- KWin owns the per-window blur radius; KDockW exposes real blur on/off only.
 
 ## [0.8.0-beta.4] - 2026-12-09
 
