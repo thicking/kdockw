@@ -92,7 +92,26 @@ passed on Debian 13, Ubuntu 26.04 and Fedora 45; Ubuntu and Fedora also passed
 the two-output suites and the three-output selected-subset test. The public
 [GitHub Pre-release](https://github.com/thicking/kdockw/releases/tag/kdockw-v0.8.0-beta.4)
 contains the source archive, all three required packages, and `SHA256SUMS`;
-every downloaded asset matched the manifest and stable v0.7.2 remains Latest.
+every downloaded asset matched the manifest and stable v0.7.2 remained Latest at that time.
+
+KDockW v0.8.0 was published as the stable release on 2026-12-16 from commit
+`360179e05d271fda50cfcfca382eea7d8fcf9514` with signed tag `kdockw-v0.8.0`
+(tag object `2b96d6856eb6cff4c4621cb43f76e073497dc92d`), verified with the
+pinned signing key. Exact-SHA Build & tests
+[49769238761](https://github.com/thicking/kdockw/actions/runs/49769238761)
+passed Release tooling 164 tests with one opt-in skip and CTest 363/363;
+Distro E2E [49769245103](https://github.com/thicking/kdockw/actions/runs/49769245103)
+passed on Debian 13 (222 passed, 21 skipped), Ubuntu 26.04 (230 passed,
+13 skipped, plus two-output 12 and three-output 1) and Fedora 45 (230 passed,
+13 skipped, plus 12 and 1), **708 passed with zero failures**. Production and
+Diagnostic CTest passed 363/363 and 369 with one opt-in skip. Install/upgrade
+validation covered beta.3, beta.4, 0.7.2 and the `cb259b1` candidate to 0.8.0
+on all three targets. The public
+[GitHub Release](https://github.com/thicking/kdockw/releases/tag/kdockw-v0.8.0)
+is Latest with `prerelease=false` and contains the source archive, both DEBs,
+the Fedora RPM and `SHA256SUMS`; every downloaded asset matched the manifest
+and published checksums. The Trash widget contribution by `@svan71` is credited
+in the release notes. Issue #3 remains open/blocked and is not claimed fixed.
 
 AUR, OBS, COPR, and Launchpad/PPA are inactive. Optional adapter scripts may
 remain in the repository, but the release CLI's `all` selection means GitHub
