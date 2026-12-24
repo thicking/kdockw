@@ -8,6 +8,11 @@ carried forward from the Krema-based development period.
 
 ## [Unreleased]
 
+### Fixed
+
+- Fixed the dock closing when opening the Application Launcher or Downloads Stack on KDE Frameworks older than 6.32, where turning popup blur off while a popup closed could leave a stale blur state behind for the next opening. Popups now keep their blur and contrast while they are open.
+- Fixed dock icons briefly showing a letter placeholder instead of their icon when reordering running applications.
+
 ## [0.8.0] - 2026-12-16
 
 KDockW 0.8.0 is a stable release for KDE Plasma 6 on Wayland. It adds a built-in graphics processor choice that removes the first-hover delay on hybrid NVIDIA laptops, the Downloads Stack and Trash widgets, adaptive dock sizing with an Overflow Stack, Application Launcher and appearance improvements, update channels and scheduling, and an experimental Plasma panel compatibility mode for Always visible docks.

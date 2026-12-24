@@ -270,12 +270,14 @@ Item {
             const placeholder = T.findFirst(item, o => o.objectName === "iconPlaceholder")
             verify(placeholder)
 
-            DockModel.tasksModel.setTaskData(0, "IconName", "")
+            // Clear only the decoration: the binding's decoration dependency
+            // re-resolves and iconName() transiently returns "".
+            DockModel.tasksModel.setTaskData(0, "decoration", "")
             tryVerify(() => icon.source.toString() === goodSource)
             verify(!placeholder.visible,
                    "a transiently empty icon name must not show the letter placeholder")
 
-            DockModel.tasksModel.setTaskData(0, "IconName", "transient-icon")
+            DockModel.tasksModel.setTaskData(0, "decoration", "transient-decoration")
             tryVerify(() => icon.source.toString() === goodSource)
         }
 

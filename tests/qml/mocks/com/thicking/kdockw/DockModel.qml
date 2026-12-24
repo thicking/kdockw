@@ -296,7 +296,11 @@ QtObject {
     function _role(i, name) { return tasksModel.get(i, name) }
     function isPinned(i) { return !!_role(i, "IsLauncher") }
     function appId(i) { return _role(i, "AppId") || "" }
-    function iconName(i) { return _role(i, "IconName") || "" }
+    // An empty decoration models a transiently unresolved DecorationRole in
+    // production, where iconName() can return "" even though the row has an
+    // icon name. Other fixtures leave decoration undefined and keep their
+    // IconName.
+    function iconName(i) { return _role(i, "decoration") === "" ? "" : (_role(i, "IconName") || "") }
     function iconRevision(i) { const v = _role(i, "decoration"); return v === undefined ? "" : String(v) }
     function launcherUrl(i) { return _role(i, "LauncherUrl") || "" }
     function isOnCurrentDesktop(i) { let v = _role(i, "IsOnCurrentDesktop"); return v === undefined ? true : !!v }
