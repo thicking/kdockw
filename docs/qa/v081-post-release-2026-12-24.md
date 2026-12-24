@@ -207,3 +207,123 @@ intermediate state deterministically.
 5. DND-ICON-REG-01: close the dragged app after the drag and confirm the
    remaining icons stay correct; reopen the app and confirm its icon.
 6. Stop and restore production with the restore command above.
+
+## Addendum 2026-12-24: DND-ICON-REG-01 independent audit and supported reorder fix
+
+The earlier DND-ICON-REG-01 status above was superseded by an independent
+audit of the owner's trace and the installed `plasma-workspace 6.6.6`
+sources.
+
+### Proven root cause
+
+With the default `SeparateLaunchers=true`, a pinned-to-pinned dock-entry drag
+uses `main.qml reorderDockEntries()` -> `DockModel::moveDockEntry()` ->
+`DockEntriesModel::moveEntryById()` -> `TasksModel::setLauncherList()`. The
+previous candidate's `refreshActivatedLauncherFilter()` was not on this path.
+
+`LauncherTasksModel::setLauncherList()` implements a same-set reorder with
+`beginMoveRows()`/`endMoveRows()`. The forwarded `rowsMoved` is converted by
+`TaskFilterProxyModel` (`QSortFilterProxyModel`) to `layoutAboutToBeChanged` /
+`layoutChanged`. Installed `TaskGroupingProxyModel` 6.6.6 does not connect to
+source layout changes, so it silently keeps its row map and emits no change
+signal. The outer `TasksModel` `hideActivatedLaunchers` filter remains attached
+to old source row slots. The result observed in the trace is a duplicate
+launcher row for the running pinned application next to its window row and a
+displaced pinned launcher with `taskIndex=-1`; returning the drag to the
+original order restored the old slot alignment without any reset. Upstream
+master fixes this in `ac7651caf5f1539b4ef80c10e13873fce96c4ed5` ("libtaskmanager:
+Handle sourceLayout changing") by handling source layout changes in
+`TaskGroupingProxyModel`.
+
+The standalone probe using the installed `TaskFilterProxyModel` and
+`TaskGroupingProxyModel` with a fake concat source (and two grouped Kate
+windows) confirms the old path (`... AnyDesk, LocalSend, Kate` instead of
+`... Proxy Reset, AnyDesk, LocalSend`) and that `invalidateFilter()` after the
+reorder restores the clean list. `TasksModel::syncLaunchers()` already calls
+`invalidateFilter()` after `setLauncherList()` in 6.6.6, so the supported
+`move() + syncLaunchers()` path is consistent.
+
+### Product changes
+
+- `DockModel::moveDockEntry()` now moves the typed `DockEntriesModel` entry
+  first (preserving exact mixed order of tasks, Folder Stacks, widgets and
+  separators) and, when the relative order of pinned Task entries changes,
+  resolves each pinned task entry to its single visible `TasksModel` row and
+  applies `TasksModel::move()` + `syncLaunchers()`. Non-task moves and
+  task-preserving moves remain entries-only.
+- `refreshActivatedLauncherFilter()` was removed from `moveTask()` and
+  `reconcileTaskPartition()`; it was a false premise and is unnecessary on
+  those paths.
+- `DockPresentationModel::rebuild()` keeps the `86c8dfd` pre-refresh
+  invariant. The unconditional all-row `dataChanged` broadcast from
+  `ce631d9` was replaced by narrow notifications for surviving rows whose
+  fields actually changed, with a regression test for an order-only
+  TaskManager move that changes `taskIndex` without changing row keys.
+- The KService icon fallback for a pinned entry with `taskIndex == -1` is
+  retained as an independent robustness improvement (a pinned row can have no
+  live `TasksModel` row while filtered/absent); its presentation test now
+  checks a single stable row and URL-resolved icon instead of encoding the
+  duplicate-row anomaly.
+- The orphan QML mock behavior from `42bd0e5` was removed.
+- Opt-in `[KDOCKW_ICON_REORDER]` diagnostics were extended with
+  `moveDockEntry request/applied` records (`sourceType`, `targetType`,
+  `taskOrderChanged`, source/target task rows, `path=moveSyncLaunchers` or
+  `entriesOnly`).
+- `docs/qa/kde-bug-report-tasksmodel-move-filter-draft.md` was rewritten with
+  the correct `TaskGroupingProxyModel` layer, probe reproduction and
+  `ac7651caf5f1` reference; it was not published.
+
+### Regression coverage
+
+- Replaced the old KWin test that passed independently of the fix with
+  `tests/kwin/test_dock_entry_reorder.cpp` (`kdockw_dock_entry_reorder_tests`).
+  It exercises the actual `moveDockEntry()` and `moveTask()` user paths with
+  `SeparateLaunchers=true/false`, mixed pinned Task/Folder Stack/widget/
+  separator entries, unpinned tasks, two grouped windows of a pinned app
+  (multiple instances), repeated moves and return to origin, asserting exact
+  entries order, one visible row per pinned app, valid/unique `taskIndex`
+  values and non-empty icons.
+- Rewrote/added unit coverage in `tests/unit/test_dock_presentation_model.cpp`
+  for the stable-URL icon fallback and targeted changed-row notifications.
+
+### Verification performed locally
+
+- Standalone probe (`dnd_probe.cpp`): PASS, reproduces old stale duplicate/loss
+  and verifies the reorder + invalidation path and return-to-origin, including
+  grouped windows.
+- Production CTest (`build/v081-production-release`): **350/350 executed
+  tests passed** (367 registered including 17 nested-KWin harness tests).
+- Diagnostic CTest (`build/v081-diagnostic-release`): **357/357 executed tests
+  passed**, with the existing 1 opt-in `kdockw_wayland_launch_environment` skip
+  (374 registered including the same 17 nested-KWin harness tests).
+- **NOT RUN locally:** the 17 tests that launch a nested `kwin_wayland`
+  compositor via `tests/run-with-kwin.sh`, including the new
+  `kdockw_dock_entry_reorder_tests`: `kdockw_cli_version_while_running`,
+  `kdockw_cli_unknown_option`, `kdockw_cli_desktopfile_default`,
+  `kdockw_cli_desktopfile_option`, `kdockw_integration_tests`,
+  `kdockw_launcher_entry_tests`, `kdockw_kwin_tests`,
+  `kdockw_selected_output_tests`, `kdockw_grouped_activation_tests`,
+  `kdockw_task_icons_tests`, `kdockw_launch_in_place_tests`,
+  `kdockw_dock_entry_reorder_tests`, `kdockw_showdesktop_tests`,
+  `kdockw_tooltip_tests`, `kdockw_hittest_tests`, `kdockw_preview_tests`,
+  `kdockw_delegate_geometry_tests`. They are built in both configurations;
+  running them requires the isolated KWin/CI or owner session because nested
+  compositor starts on the work host are prohibited by task constraints.
+- Manual acceptance in a real Plasma Wayland session remains required before
+  declaring DND-ICON-REG-01 accepted. The probe and model tests do not replace
+  visual/owner acceptance.
+
+### New diagnostic candidate
+
+- Binary: `build/v081-diagnostic-release/stage/bin/kdockw`
+  (identical source build also at `build/v081-diagnostic-release/bin/kdockw`)
+- GNU Build ID: `613f505985d667522df4794cad466605f347a118`
+- SHA-256 (staged): `cb1469de0675d2cdc0cb31d81b93950bf5c83fa603c142c8a14b1ca93150b982`
+- SHA-256 (build bin): `650393917678ba26ff643f5626052273edafe26db3056eba0ccbc74ce8714349`
+- Display version: `0.8.0-dev` (no version bump).
+- The staged binary was not running when updated; the installed production
+  `/usr/bin/kdockw` (`kdockw 0.8.0`) and user `kdockwrc` were not modified.
+- Launch/restore commands are unchanged from the candidate commands above;
+  use `tools/kdockw-v081-dev-start --profile v081-acceptance` (add
+  `--task-diagnostics` for `moveDockEntry` traces). No Plasma/KWin restart was
+  performed.

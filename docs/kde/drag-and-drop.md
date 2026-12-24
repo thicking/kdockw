@@ -15,12 +15,22 @@ drop target against the current model. Do not persist a delegate index or
 reorder TaskManager rows to move a Folder Stack.
 
 Reordering a pinned task or Folder Stack updates the typed entry sequence.
-TaskManager launcher order is synchronized only for launcher entries, while
-unpinned running windows retain their TaskManager order. This preserves folder
-slots and avoids shifting a running task when a mixed dock order changes.
-Folder drops add local directories as stacks; file drops on a launcher send
-supported URLs to that application's open-URL action. Unsupported MIME data
-and canceled drags leave the saved order unchanged.
+A move that changes the relative order of pinned Task entries resolves each
+entry to its single visible TasksModel row and uses
+`TasksModel::move()` + `syncLaunchers()`. Do not reorder launcher URLs with a
+direct `TasksModel::setLauncherList()` on the live path: in Plasma 6.6.6
+LauncherTasksModel performs a pure `beginMoveRows()`/`endMoveRows()` reorder,
+TaskFilterProxyModel forwards it as `layoutChanged`, and TaskGroupingProxyModel
+6.6.6 ignores source layout changes (upstream fixed by `ac7651caf5f1`), leaving
+the outer `hideActivatedLaunchers` filter stale (duplicate launcher row next to
+its window row and a lost pinned launcher). `syncLaunchers()` invalidates the
+filter after updating the launcher list, so the supported path stays
+consistent. Non-task entry moves update only DockEntriesModel. Unpinned running
+windows retain their TaskManager order. This preserves folder slots and avoids
+shifting a running task when a mixed dock order changes. Folder drops add local
+directories as stacks; file drops on a launcher send supported URLs to that
+application's open-URL action. Unsupported MIME data and canceled drags leave
+the saved order unchanged.
 
 Regression coverage exercises repeated mixed task/folder moves, insertion at
 both ends, cancellation, v1-to-v2 persistence migration, stable IDs, and

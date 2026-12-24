@@ -1,5 +1,23 @@
 # DND-ICON-REG-01 — duplicate-row trace analysis (2026-12-24)
 
+> **Correction (independent audit + implementation, 2026-12-24):** The root
+> cause and proposed remedy below are superseded. The owner's drag was a
+> pinned-to-pinned dock-entry drag with `SeparateLaunchers=true`, which
+> reached `DockModel::moveDockEntry()` and called
+> `TasksModel::setLauncherList()` directly rather than `TasksModel::move()` +
+> `syncLaunchers()`. The pure launcher reorder inside
+> `LauncherTasksModel::setLauncherList()` becomes `layoutChanged` through
+> `TaskFilterProxyModel`; installed `TaskGroupingProxyModel` 6.6.6 ignores
+> source layout changes, leaving the outer `TasksModel` hide-filter attached
+> to old row slots. `syncLaunchers()` in 6.6.6 already calls
+> `invalidateFilter()` after `setLauncherList()`, so
+> `refreshActivatedLauncherFilter()` was an unnecessary and ineffective
+> workaround and has been removed. `moveDockEntry()` now routes live pinned
+> Task-entry reorders through `TasksModel::move()` + `syncLaunchers()`.
+> See `docs/qa/kde-bug-report-tasksmodel-move-filter-draft.md` (upstream
+> `ac7651caf5f1` fixes `TaskGroupingProxyModel` layout handling). The text
+> below is retained as the historical trace analysis.
+
 Session: `diagnostics/v081-dev/logs/kdockw.log`, lines 11399–26970,
 profile `v081-trace`, candidate `ce631d9` (Build ID
 `aca351f3e79210770e5438ed4f7c043065918cf1`), `--task-diagnostics`.

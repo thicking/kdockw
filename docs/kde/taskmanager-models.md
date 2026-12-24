@@ -117,12 +117,22 @@ order and Folder Stacks stay anchored to the next saved launcher entry. Stable
 persisted entry IDs anchor pins while model moves preserve delegate identity.
 The adapter forwards TaskManager roles and exposes dock-to-task row mapping;
 activation, window grouping, previews, and task operations continue to use
-TaskManager. Internal reordering among pinned entries moves entries by ID and
-writes the filtered task launcher list through the existing TaskManager API.
-When separation is enabled, cross-zone drags remain clamped to their source
-zone. When it is disabled, a deliberate cross-zone drag reorders task rows
-through the existing `TasksModel::move()` path without pinning or unpinning an
-application. Unpinned task order otherwise follows TaskManager.
+TaskManager. Internal reordering among pinned entries moves entries by ID.
+When a move changes the relative order of pinned Task entries, `DockModel`
+resolves each pinned Task entry to its single visible `TasksModel` row and
+applies `TasksModel::move()` followed by `syncLaunchers()` instead of calling
+`TasksModel::setLauncherList()` directly. With Plasma 6.6.6,
+`LauncherTasksModel::setLauncherList()` implements a pure reorder with
+`beginMoveRows()`/`endMoveRows()`; `TaskFilterProxyModel` turns the forwarded
+`rowsMoved` into `layoutChanged`, but `TaskGroupingProxyModel` does not handle
+source layout changes (fixed upstream by `ac7651caf5f1`). `syncLaunchers()`
+calls `invalidateFilter()` after `setLauncherList()`, restoring the outer
+`hideActivatedLaunchers` acceptance. Non-task entry moves stay in
+`DockEntriesModel` without touching TaskManager. When separation is enabled,
+cross-zone drags remain clamped to their source zone. When it is disabled, a
+deliberate cross-zone drag reorders task rows through the existing
+`TasksModel::move()` path without pinning or unpinning an application.
+Unpinned task order otherwise follows TaskManager.
 
 TaskManager structural row signals are reconciled synchronously after the
 source model completes its insert/remove/move/reset. Deferring that update

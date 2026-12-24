@@ -1,5 +1,14 @@
 # DND-ICON-REG-01 — trace analysis of the owner's diagnostic run (2026-12-24)
 
+> **Correction (independent audit + implementation, 2026-12-24):** The drag
+> in this trace used `DockModel::moveDockEntry()` with `SeparateLaunchers=true`
+> (pinned-to-pinned path), not `moveTask()`. The persistent duplicate came
+> from `TasksModel::setLauncherList()` leaving `TaskGroupingProxyModel`
+> 6.6.6's silent row map and the outer hide-filter stale, not from
+> `move() + syncLaunchers()`. The full root cause is recorded in
+> `docs/qa/kde-bug-report-tasksmodel-move-filter-draft.md`; the text below is
+> retained as the historical trace analysis of the presentation notifications.
+
 Session: `diagnostics/v081-dev/logs/kdockw.log`, profile `v081-trace`,
 candidate Build ID `ecdc7b226b39af571ba538c451a1fd1dc5d27b1a` (commit
 `5f60122`). 614 `[KDOCKW_ICON_REORDER]` lines. Ordering below uses the

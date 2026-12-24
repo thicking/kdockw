@@ -2,76 +2,104 @@
 
 **Product:** plasma-workspace (libtaskmanager)
 **Component:** Task Manager / libtaskmanager
-**Title:** TasksModel::move() + syncLaunchers() leaves hideActivatedLaunchers filter stale: launcher row reappears next to its window row
+**Title:** TaskGroupingProxyModel ignores source layout changes: reordering launchers can leave TasksModel's hideActivatedLaunchers filter stale
 
 ## Summary
 
-With `SortManual`, `separateLaunchers=false`, `launchInPlace=true`,
-`hideActivatedLaunchers=true`, `GroupApplications`, moving a running
-pinned window row with `TasksModel::move()` and committing it with
-`syncLaunchers()` leaves the model in an inconsistent state: the
-application is shown twice — once as a launcher row
-(`IsLauncher=true, IsWindow=false`) and once as its window row
-(`IsWindow=true`) — while another launcher-only row disappears from
-the visible model. The state heals on the next unrelated
-TasksModel update (new/updated task).
+When launcher rows are reordered without removing or inserting rows,
+`LauncherTasksModel::setLauncherList()` performs the reorder with
+`beginMoveRows()`/`endMoveRows()` (`launchertasksmodel.cpp`). The move reaches
+`QConcatenateTablesProxyModel`, is forwarded as `rowsMoved`, and
+`TaskFilterProxyModel` (a `QSortFilterProxyModel`) converts the source
+`rowsMoved` signal into `layoutAboutToBeChanged`/`layoutChanged`.
 
-## Environment
+In plasma-workspace 6.6.6, `TaskGroupingProxyModel::setSourceModel()` connects
+only `rowsInserted`, `rowsRemoved`, `modelAboutToBeReset`, `modelReset` and
+`dataChanged` (`taskgroupingproxymodel.cpp`). It does not handle source layout
+changes. The grouping model's `rowMap` stays unchanged and no signal is emitted
+for the mapping change.
 
-- libtaskmanager / plasma-workspace **6.6.6** (Ubuntu 24.04,
-  libtaskmanager6 4:6.6.6-0ubuntu0.1~tux1)
-- Plasma 6.6.6, KWin Wayland
-- Also reproducible in principle against upstream master
-  (`tasksmodel.cpp` move()/syncLaunchers(), taskfilterproxymodel.cpp
-  acceptance conditions unchanged in structure).
+`TasksModel` is the outer `QSortFilterProxyModel` and implements
+`hideActivatedLaunchers` in `TasksModel::filterAcceptsRow()`. Its accepted-row
+cache remains attached to the old source row slots. After a pure launcher
+reorder this can leave a previously hidden launcher slot visible with another
+application's launcher data, while a launcher that should remain visible takes
+a hidden slot and disappears. If the displaced application has its own window
+row, the visible model contains both its window row and a duplicate launcher
+row. The stale state persists until an unrelated task update re-evaluates the
+filter (for example a new task insertion triggers `invalidateFilter()` through
+`TaskGroupingProxyModel::rowsInserted`).
+
+Upstream master already contains the fix:
+[`ac7651caf5f1`](https://invent.kde.org/plasma/plasma-workspace/-/commit/ac7651caf5f1539b4ef80c10e13873fce96c4ed5)
+("libtaskmanager: Handle sourceLayout changing"), which adds
+`sourceLayoutAboutToBeChanged()` (`beginResetModel()`) and
+`sourceLayoutChanged()` (`rebuildMap(); endResetModel()`) to
+`TaskGroupingProxyModel`. The commit is not present in the installed 6.6.6
+sources.
+
+## Environment observed
+
+- TUXEDO OS / Plasma 6.6.6, KWin Wayland
+- `libtaskmanager6` / `plasma-workspace` `4:6.6.6-0ubuntu0.1~tux1`
+- Reproduces with `TasksModel` configured as KDockW uses it:
+  `SortManual`, `separateLaunchers=false`, `launchInPlace=true`,
+  `hideActivatedLaunchers=true`, `GroupApplications`, `groupInline=false`.
 
 ## Minimal reproduction
 
-1. Pin three launchers A, B, C (`setLauncherList`, `setSortMode(SortManual)`,
-   `setSeparateLaunchers(false)`, `setLaunchInPlace(true)`,
-   `setHideActivatedLaunchers(true)`, `setGroupMode(GroupApplications)`).
-2. Start windows for A and C. Model shows: `W(A) L(B) W(C)`.
-3. Call `move(windowRow(A), launcherRow(B))` then `syncLaunchers()`.
-4. Observe: model shows `L(A) L(B) W(A) W(C)` — A twice, and with a
-   larger launcher list a neighboring launcher row can vanish.
+Using the real installed proxy chain
+(`ConcatenateTasksProxyModel -> TaskFilterProxyModel -> TaskGroupingProxyModel -> outer QSortFilterProxyModel` with the `TasksModel::filterAcceptsRow` hide-activated-launchers rule):
 
-The same sequence in a real Plasma session shows the duplicate
-persisting until the next window/task update.
+1. Start with launcher order `[Kate, Proxy Reset, AnyDesk, LocalSend, OpenCode]`
+   and windows for Kate (two instances grouped) and OpenCode, plus an unpinned
+   window. Visible rows are `[Kate group, OpenCode window, Unpinned window,
+   Proxy Reset, AnyDesk, LocalSend]`.
+2. Reorder the launcher model to `[Proxy Reset, AnyDesk, LocalSend, Kate,
+   OpenCode]` using the same pure `beginMoveRows()` loop as
+   `LauncherTasksModel::setLauncherList()`.
+3. Before any filter invalidation, the outer model shows
+   `[Kate group, OpenCode window, Unpinned window, AnyDesk, LocalSend, Kate
+   launcher]`: Proxy Reset disappeared and Kate appears twice (group/window row
+   and launcher row).
+4. Calling the outer proxy's `invalidateFilter()` restores the invariant:
+   `[Kate group, OpenCode window, Unpinned window, Proxy Reset, AnyDesk,
+   LocalSend]`.
 
-## Evidence
+The standalone probe used for this reproduction is attached to the KDockW
+investigation (uses the installed `TaskFilterProxyModel` and
+`TaskGroupingProxyModel`; no session changes).
 
-- The only signal emitted by the move is
-  `dataChanged(0 .. rowCount-1, QList{HasLauncher})` (from the
-  `launcherListChanged` connection in `TasksModel::initLauncherTasksModel()`).
-  No `rowsInserted`/`rowsRemoved`/`rowsMoved`/`layoutChanged` reaches
-  the consumer.
-- `TaskFilterProxyModel` re-evaluates `hideActivatedLaunchers`
-  acceptance only on `rowsInserted`/`rowsRemoved` and
-  `dataChanged` with empty roles / `AppId` / `LauncherUrlWithoutIcon` /
-  `ScreenGeometry`. `TasksModel::move()` moves both the window row and
-  its launcher row in `sortedPreFilterRows` and
-  `TasksModel::syncLaunchers()` rewrites the launcher order via
-  `LauncherTasksModel::setLauncherList()` (beginMoveRows) — none of
-  which invalidate the filter.
-- `TasksModel::Private::forceResort()` only toggles
-  `dynamicSortFilter`; it does not re-run `filterAcceptsRow()`.
+## Why `TasksModel::move() + syncLaunchers()` is not affected in the same way
+
+`TasksModel::syncLaunchers()` calls `setLauncherList()` and then calls
+`invalidateFilter()` followed by `forceResort()` (`tasksmodel.cpp`). That
+re-evaluates the outer filter after the launcher reorder and hides the repaired
+surface. A caller that only calls `TasksModel::setLauncherList()` directly for
+a same-set reorder bypasses that re-evaluation; KDockW's pinned dock-entry drag
+did exactly that before its workaround.
 
 ## Expected behavior
 
-After `move()` + `syncLaunchers()`, the model must remain consistent:
-each application appears exactly once (window row when running, launcher
-row otherwise), and no launcher row is dropped.
+`TaskGroupingProxyModel` must handle source `layoutAboutToBeChanged` /
+`layoutChanged` by rebuilding its mapping (as upstream `ac7651caf5f1` does),
+so the outer `TasksModel` receives a consistent reset/layout notification and
+never exposes duplicate launcher/window rows or drops a pinned launcher after
+a pure launcher reorder.
 
-## Workaround used by KDockW
+## KDockW-side workaround currently used
 
-After every `move()` + `syncLaunchers()` pair, call
-`setHideActivatedLaunchers(false)` followed by
-`setHideActivatedLaunchers(true)` to invalidate the filter through the
-public API. The upstream fix should invalidate the filter inside
-`move()`/`syncLaunchers()` themselves.
+KDockW routes pinned Task-entry reorders through
+`TasksModel::move()` + `syncLaunchers()` and no longer calls
+`TasksModel::setLauncherList()` directly on the live drag path. It preserves
+the installed Plasma 6.6.6 behavior without patching system libraries, pending
+an upstream/backported `TaskGroupingProxyModel` fix. The KDE report should be
+filed against `TaskGroupingProxyModel` (not `move()`/`syncLaunchers()` filter
+staleness and not `TaskFilterProxyModel` owning `hideActivatedLaunchers`).
 
 ## Related
 
-- KDE bug 444816, KDE bug 448912 (move() regression notes in
-  `TasksModel::move()`).
-- DND-ICON-REG-01 in KDockW (dock for KDE Plasma 6 on Wayland).
+- Upstream fix: `ac7651caf5f1539b4ef80c10e13873fce96c4ed5`
+- KDE bug 444816, KDE bug 448912 (earlier `TasksModel::move()` regression
+  notes, not the same issue).
+- DND-ICON-REG-01 KDockW investigation (2026-12-24).

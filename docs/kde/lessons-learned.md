@@ -683,3 +683,25 @@ event-loop batches, and search filters the in-memory KService records. The
 host-side test measured catalog readiness and warm search time, but does not
 represent GPU rendering or live frame pacing. Those still require visual review
 in the target Plasma/Wayland session.
+
+## 34. Reorder launcher-backed dock tasks through move() + syncLaunchers() (2026-12)
+
+**Symptom:** Dragging a pinned running application in `SeparateLaunchers=true`
+mode produced a second launcher row next to its window row and made another
+pinned launcher disappear (`taskIndex == -1`). Returning the drag to its
+original position healed it without any model reset.
+
+**Cause:** The drag reached `DockModel::moveDockEntry()`, which called
+`TasksModel::setLauncherList()` directly. A same-set reorder in installed
+`LauncherTasksModel` uses `beginMoveRows()`/`endMoveRows()`;
+`TaskFilterProxyModel` forwards it as `layoutChanged`, but
+`TaskGroupingProxyModel` 6.6.6 ignores source layout changes and leaves the
+outer `TasksModel` `hideActivatedLaunchers` filter attached to old row slots.
+`TaskGroupingProxyModel` upstream fixed this in `ac7651caf5f1`.
+
+**Fix:** Move the typed entry order first (preserving folder/widget/separator
+slots), then for changes to pinned Task order resolve each entry to its visible
+`TasksModel` row and call `TasksModel::move()` + `syncLaunchers()`.
+`syncLaunchers()` already calls `invalidateFilter()` after `setLauncherList()`,
+so no extra toggle workaround is needed. Keep presentation pre-refresh from
+stale `taskIndex`, and notify only surviving rows whose fields changed.
