@@ -118,6 +118,47 @@ were exercised locally with the same verification snippet.
   for this task. The CI Dockerfile change was verified by exercising both
   fetch paths locally.
 
+## Addendum 2026-12-24: DND-ICON-REG-01 owner acceptance FAIL, root-cause fix
+
+Owner manual acceptance of the first candidate **failed**: the letter
+placeholders were gone, but dragging a running application showed other
+applications' icons and duplicates of AnyDesk until the display recovered.
+The first fix (last-good source in `DockItem.qml`) only masked the symptom
+and was reverted.
+
+Root cause (proved by a regression test that failed before and passes
+after): `DockPresentationModel::rebuild()` reordered `Row` objects with
+`beginMoveRows()`/`endMoveRows()` but refreshed `taskIndex` and the other
+fields only in a final loop. The visible-rows proxy forwards `dataChanged`
+on `rowsMoved`, so QML delegates resolved `iconName()`/`iconRevision()`
+through the pre-move `TaskManager` index and displayed the icon and name of
+a different application. Fix: refresh every surviving row's fields from
+the desired state before any structural signal is emitted
+(`86c8dfd`); the `DockItem` workaround is removed (`0086d10`).
+Regression test: `Dock presentation publishes fresh task indices during
+rowsMoved` in `tests/unit/test_dock_presentation_model.cpp` observes every
+`rowsMoved` emission across several moves of four differently identified
+tasks and asserts each row's `taskIndex` resolves to its own task; it
+reported 6 and 3 inconsistent rows on the old code.
+
+New candidate: `build/v081-diagnostic-release/bin/kdockw` (built, not
+installed — the previously staged binary was left untouched while it may be
+running; the launcher installs the new binary into `stage/` when the owner
+starts it). GNU Build ID
+`7485eb1b019d8235de43462df053b2ad76707971`, SHA-256
+`51c06ec38eea63f3480e25c8bc3c608a9fa70c0bd0b88dc8c0ea37c23c03af39`.
+Production CTest **364/364**, Diagnostic CTest **371/371** (370 passed,
+1 opt-in skip). Launch with the standard wrapper:
+
+```sh
+tools/kdockw-v081-dev-start --profile v081-acceptance
+```
+
+For a traced run, add `--task-diagnostics` (existing opt-in; writes
+`[KDOCKW_DOCK_ROW]` traces to the diagnostic log). No new diagnostic
+instrumentation was needed: the regression test covers the defective
+intermediate state deterministically.
+
 ## Diagnostic candidate for owner acceptance
 
 - Binary: `build/v081-diagnostic-release/stage/bin/kdockw`
