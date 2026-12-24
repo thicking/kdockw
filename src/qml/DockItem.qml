@@ -1006,10 +1006,24 @@ Item {
                              Math.ceil(iconSize * maxZoomFactor * Screen.devicePixelRatio))
         smooth: true
 
-        onSourceChanged: dockItem._iconDiagLogImage("source-changed")
+        onSourceChanged: {
+            dockItem._iconDiagLogImage("source-changed")
+            if (DockModel.taskDiagnosticsEnabled) {
+                console.info("[KDOCKW_ICON_REORDER t=" + DockView.monotonicNowMs()
+                             + "] dockItem source-changed entryId=" + dockItem.dockEntryId
+                             + " taskIndex=" + dockItem.taskIndex
+                             + " source=" + source + " status=" + iconImage.status)
+            }
+        }
         onStatusChanged: {
             if (status === Image.Ready || status === Image.Error)
                 dockItem._iconDiagLogImage(status === Image.Ready ? "image-ready" : "image-error")
+            if (DockModel.taskDiagnosticsEnabled) {
+                console.info("[KDOCKW_ICON_REORDER t=" + DockView.monotonicNowMs()
+                             + "] dockItem status-changed entryId=" + dockItem.dockEntryId
+                             + " taskIndex=" + dockItem.taskIndex
+                             + " source=" + iconImage.source + " status=" + status)
+            }
         }
 
         // Transforms: launch bounce + attention animations

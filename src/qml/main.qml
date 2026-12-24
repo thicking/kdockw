@@ -2239,6 +2239,11 @@ Item {
                     let item = dockRepeater.itemAt(sourceIndex)
                     let name = item ? item.displayName : ""
                     moved = root.reorderDockEntries(sourceId, targetId)
+                    if (DockModel.taskDiagnosticsEnabled) {
+                        console.info("[KDOCKW_ICON_REORDER t=" + DockView.monotonicNowMs()
+                                     + "] drag drop sourceId=" + sourceId
+                                     + " targetId=" + targetId + " moved=" + moved)
+                    }
                     root.logDockOrderTrace("drop", sourceId, targetId, moved)
                     if (moved) {
                         Accessible.announce(

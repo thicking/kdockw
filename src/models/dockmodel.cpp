@@ -7,6 +7,7 @@
 
 #include "applicationcatalog.h"
 #include "applicationlauncherstate.h"
+#include "iconreorderdiag.h"
 #include "config/applicationconfig.h"
 #include "shell/outputordermonitor.h"
 #include "taskiconprovider.h"
@@ -261,6 +262,27 @@ DockModel::DockModel(QObject *parent, KDockWSettings *settings)
         connect(m_tasksModel.get(), &QAbstractItemModel::rowsInserted, this, [queueSnapshot]() { queueSnapshot(QStringLiteral("rows inserted")); });
         connect(m_tasksModel.get(), &QAbstractItemModel::rowsRemoved, this, [queueSnapshot]() { queueSnapshot(QStringLiteral("rows removed")); });
         connect(m_tasksModel.get(), &QAbstractItemModel::modelReset, this, [queueSnapshot]() { queueSnapshot(QStringLiteral("model reset")); });
+        // DND-ICON-REG-01 trace: synchronous, monotonic-timestamped record
+        // of every structural/data change on the TaskManager model, so a
+        // reorder can be compared with a new-task insertion event by event.
+        connect(m_tasksModel.get(), &QAbstractItemModel::rowsMoved, this,
+                [](const QModelIndex &parent, int start, int end, const QModelIndex &destinationParent, int destinationChild) {
+                    qCInfo(lcModel).noquote() << iconReorderPrefix()
+                        << "tasks rowsMoved parentValid=" << parent.isValid()
+                        << "start=" << start << "end=" << end
+                        << "destinationParentValid=" << destinationParent.isValid()
+                        << "destinationChild=" << destinationChild;
+                });
+        connect(m_tasksModel.get(), &QAbstractItemModel::layoutChanged, this,
+                [](const QList<QPersistentModelIndex> &, QAbstractItemModel::LayoutChangeHint) {
+                    qCInfo(lcModel).noquote() << iconReorderPrefix() << "tasks layoutChanged";
+                });
+        connect(m_tasksModel.get(), &QAbstractItemModel::dataChanged, this,
+                [](const QModelIndex &topLeft, const QModelIndex &bottomRight, const QList<int> &roles) {
+                    qCInfo(lcModel).noquote() << iconReorderPrefix()
+                        << "tasks dataChanged rows=" << topLeft.row() << "-" << bottomRight.row()
+                        << "roles=" << roles;
+                });
 
         // Attention-animation diagnostics: trace only the TaskManager role and
         // row shape. Never include application IDs, URLs, window IDs, or titles.
@@ -803,6 +825,14 @@ QString DockModel::iconName(int index) const
         }
     }
 
+    if (name.isEmpty() && diagnosticTaskLoggingEnabled()) {
+        // The only path that makes QML clear an icon source. Record why, so a
+        // reorder can be compared with a task insertion (DND-ICON-REG-01).
+        qCInfo(lcModel).noquote() << iconReorderPrefix()
+            << "iconName EMPTY taskIndex=" << index
+            << "decorationName=" << icon.name() << "decorationNull=" << icon.isNull()
+            << "appId=" << appId(index);
+    }
     return name;
 }
 
@@ -814,6 +844,11 @@ QString DockModel::iconRevision(int index) const
     }
     const QIcon icon = idx.data(Qt::DecorationRole).value<QIcon>();
     const QString revision = QString::number(static_cast<qulonglong>(icon.cacheKey()), 16);
+    if (icon.isNull() && diagnosticTaskLoggingEnabled()) {
+        qCInfo(lcModel).noquote() << iconReorderPrefix()
+            << "iconRevision NULL taskIndex=" << index << "revision=" << revision
+            << "appId=" << appId(index);
+    }
 #ifdef KDOCKW_DIAGNOSTIC_BUILD
     if (m_performanceDiagnosticsEnabled) {
         QString identity;

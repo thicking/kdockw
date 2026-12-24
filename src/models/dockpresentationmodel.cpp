@@ -4,6 +4,7 @@
 #include "dockpresentationmodel.h"
 
 #include "dockrowmodels.h"
+#include "iconreorderdiag.h"
 
 #include <taskmanager/abstracttasksmodel.h>
 #include <taskmanager/tasktools.h>
@@ -687,6 +688,11 @@ void DockPresentationModel::rebuild()
     if (m_performanceDiagnosticsEnabled) perfTimer.start();
 #endif
     const QList<Row> desired = desiredRows();
+    if (m_diagnosticsEnabled) {
+        qCInfo(lcDockPresentation).noquote() << iconReorderPrefix()
+            << "presentation rebuild start desiredRows=" << desired.size()
+            << "currentRows=" << m_rows.size();
+    }
     QSet<QString> wantedKeys;
     for (const Row &row : desired) {
         wantedKeys.insert(row.key);
@@ -764,6 +770,10 @@ void DockPresentationModel::rebuild()
         Q_EMIT pinnedEntryCountChanged();
     }
 
+    if (m_diagnosticsEnabled) {
+        qCInfo(lcDockPresentation).noquote() << iconReorderPrefix()
+            << "presentation rebuild end rows=" << m_rows.size();
+    }
     if (m_diagnosticsEnabled) {
         for (int dockIndex = 0; dockIndex < m_rows.size(); ++dockIndex) {
             const Row &row = m_rows.at(dockIndex);

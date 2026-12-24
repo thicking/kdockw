@@ -12,6 +12,7 @@
 #include "models/dockpresentationmodel.h"
 #include "models/downloadsthumbnailprovider.h"
 #include "models/taskiconprovider.h"
+#include "models/iconreorderdiag.h"
 #include "models/icondiag.h"
 #include "platform/pointerfocustracker.h"
 #include "platform/waylandreservationsurface.h"
@@ -344,6 +345,13 @@ void DockView::initialize(TaskManager::TasksModel *tasksModel,
     // the Image can pick up the ready QImage. This is not an icon-theme
     // invalidation: the provider's raster cache remains valid.
     connect(m_iconProvider, &TaskIconProvider::iconReady, this, [this] {
+        if (diagnosticTaskLoggingEnabled()) {
+            qCInfo(lcDockView).noquote() << iconReorderPrefix()
+                << "iconReady hold=" << m_iconRefreshHold
+                << "pending=" << m_iconRefreshPending
+                << "scheduled=" << m_iconCacheRefreshScheduled
+                << "iconCacheVersion=" << m_iconCacheVersion;
+        }
         if (m_iconRefreshHold) {
             m_iconRefreshPending = true;
             return;
@@ -1044,6 +1052,13 @@ void DockView::setIconRefreshHold(bool hold)
         return;
     }
     m_iconRefreshHold = hold;
+    if (diagnosticTaskLoggingEnabled()) {
+        qCInfo(lcDockView).noquote() << iconReorderPrefix()
+            << "iconRefreshHold ->" << hold
+            << "pending=" << m_iconRefreshPending
+            << "scheduled=" << m_iconCacheRefreshScheduled
+            << "iconCacheVersion=" << m_iconCacheVersion;
+    }
     if (hold || !m_iconRefreshPending || m_iconCacheRefreshScheduled) {
         return;
     }
@@ -1058,6 +1073,10 @@ void DockView::setIconRefreshHold(bool hold)
 void DockView::bumpIconCacheVersion()
 {
     ++m_iconCacheVersion;
+    if (diagnosticTaskLoggingEnabled()) {
+        qCInfo(lcDockView).noquote() << iconReorderPrefix()
+            << "iconCacheVersion ->" << m_iconCacheVersion;
+    }
     Q_EMIT iconCacheVersionChanged();
 }
 

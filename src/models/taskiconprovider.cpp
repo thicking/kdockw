@@ -3,6 +3,9 @@
 
 #include "taskiconprovider.h"
 #include "icondiag.h"
+#include "iconreorderdiag.h"
+
+#include "config/applicationconfig.h"
 
 #include <QCoreApplication>
 #include <QDir>
@@ -157,6 +160,12 @@ void TaskIconProvider::publishRenderedImage(const QString &cacheKey, const QStri
             }
         }
     }
+    if (diagnosticTaskLoggingEnabled()) {
+        qCInfo(lcTaskIcon).noquote() << iconReorderPrefix()
+            << "publishRenderedImage id=" << id << "size=" << requestedSize
+            << "generation=" << generation << "currentGeneration=" << currentGeneration
+            << "rendered=" << !image.isNull();
+    }
     if (currentGeneration == generation && !image.isNull()) {
         Q_EMIT iconReady();
     }
@@ -222,6 +231,11 @@ QImage TaskIconProvider::requestImage(const QString &id, QSize *size, const QSiz
         QMetaObject::invokeMethod(this, [this, id, requested, generation, cacheKey] {
             publishRenderedImage(cacheKey, id, requested, generation);
         }, Qt::QueuedConnection);
+    }
+    if (diagnosticTaskLoggingEnabled()) {
+        qCInfo(lcTaskIcon).noquote() << iconReorderPrefix()
+            << "requestImage miss id=" << id << "size=" << requested
+            << "queued=" << queued << "pending=" << m_pendingImageKeys.size();
     }
     return placeholderImage(requested, dpr);
 }
