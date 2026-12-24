@@ -7,6 +7,7 @@
 #include <taskmanager/abstracttasksmodel.h>
 
 #include <QFileInfo>
+#include <QCryptographicHash>
 #include <QCoreApplication>
 #include <QLoggingCategory>
 #include <QStandardItemModel>
@@ -37,6 +38,103 @@ int appendTask(QStandardItemModel &model, const QString &name, const QUrl &launc
     model.appendRow(item);
     return model.rowCount() - 1;
 }
+
+// Minimal TasksModel stand-in that moves rows through a single
+// beginMoveRows()/endMoveRows() pair, like TasksModel::move(). Using
+// takeRow()/insertRow() instead would emit rowsRemoved/rowsInserted and
+// take the presentation model's remove/insert path, hiding the rowsMoved
+// window this regression test guards.
+class MovableTasksModel : public QAbstractListModel
+{
+public:
+    struct Task {
+        QString name;
+        QString appId;
+        QUrl launcherUrl;
+        QStringList windowIds;
+    };
+
+    void appendTask(const Task &task)
+    {
+        beginInsertRows(QModelIndex{}, rowCount(), rowCount());
+        m_tasks.append(task);
+        endInsertRows();
+    }
+
+    bool moveRowTo(int sourceRow, int destChild)
+    {
+        if (!beginMoveRows(QModelIndex{}, sourceRow, sourceRow, QModelIndex{}, destChild)) {
+            return false;
+        }
+        m_tasks.move(sourceRow, destChild);
+        endMoveRows();
+        return true;
+    }
+
+    int rowCount(const QModelIndex &parent = QModelIndex()) const override
+    {
+        return parent.isValid() ? 0 : m_tasks.size();
+    }
+
+    QVariant data(const QModelIndex &index, int role = Qt::DisplayRole) const override
+    {
+        if (!index.isValid() || index.column() != 0 || index.row() < 0 || index.row() >= m_tasks.size()) {
+            return {};
+        }
+        const Task &task = m_tasks.at(index.row());
+        using Role = TaskManager::AbstractTasksModel;
+        switch (role) {
+        case Qt::DisplayRole:
+            return task.name;
+        case Role::AppId:
+            return task.appId;
+        case Role::LauncherUrl:
+        case Role::LauncherUrlWithoutIcon:
+            return task.launcherUrl;
+        case Role::WinIdList: {
+            QVariantList ids;
+            for (const QString &id : task.windowIds) {
+                ids.append(id);
+            }
+            return ids;
+        }
+        case Role::IsLauncher:
+            return false;
+        case Role::IsWindow:
+            return true;
+        case Role::IsGroupParent:
+        case Role::IsActive:
+        case Role::IsMinimized:
+        case Role::IsDemandingAttention:
+        case Role::IsStartup:
+            return false;
+        case Role::ChildCount:
+            return 0;
+        default:
+            return {};
+        }
+    }
+
+    QHash<int, QByteArray> roleNames() const override
+    {
+        using Role = TaskManager::AbstractTasksModel;
+        return {
+            {Qt::DisplayRole, "display"}, {Qt::DecorationRole, "decoration"},
+            {Role::AppId, "appId"}, {Role::LauncherUrl, "launcherUrl"},
+            {Role::LauncherUrlWithoutIcon, "launcherUrlWithoutIcon"},
+            {Role::WinIdList, "winIdList"}, {Role::IsLauncher, "isLauncher"},
+            {Role::IsWindow, "isWindow"}, {Role::IsGroupParent, "isGroupParent"},
+            {Role::ChildCount, "childCount"}, {Role::IsActive, "isActive"},
+            {Role::IsMinimized, "isMinimized"}, {Role::IsDemandingAttention, "isDemandingAttention"},
+            {Role::IsStartup, "isStartup"}, {Role::AppName, "appName"},
+        };
+    }
+
+    const QList<Task> &tasks() const { return m_tasks; }
+
+private:
+    QList<Task> m_tasks;
+};
 
 std::unique_ptr<QStandardItem> makeTask(const QString &name, const QUrl &launcherUrl, const QStringList &windows = {})
 {
@@ -792,4 +890,90 @@ TEST_CASE("Dock presentation refreshes a pinned row when TaskManager replaces it
     CHECK(model.taskIndexForDockIndex(0) == 0);
     CHECK(model.isPinnedDockIndex(0));
     CHECK(model.data(model.index(0, 0), Qt::DisplayRole).toString() == QStringLiteral("Editor — Draft"));
+}
+
+TEST_CASE("Dock presentation publishes fresh task indices during rowsMoved",
+          "[dock-presentation][dnd-icon-regression][rowsMoved]")
+{
+    // Four running tasks, each with a unique window id. Presentation rows are
+    // keyed by the window-id hash, so a row's entryId identifies its task.
+    MovableTasksModel tasks;
+    for (const QString &name : {QStringLiteral("AnyDesk"), QStringLiteral("Konsole"),
+                                QStringLiteral("Dolphin"), QStringLiteral("Firefox")}) {
+        tasks.appendTask({name,
+                          QStringLiteral("org.example.%1").arg(name.toLower()),
+                          QUrl(QStringLiteral("applications:org.example.%1").arg(name.toLower())),
+                          QStringList{QStringLiteral("window-%1").arg(name.toLower())}});
+    }
+    kdockw::DockEntriesModel entries;
+    kdockw::DockPresentationModel model(&tasks, &entries);
+    QTRY_COMPARE_WITH_TIMEOUT(model.rowCount(), 4, 2000);
+
+    const auto expectedEntryId = [](const QStringList &windowIds) {
+        QStringList sorted = windowIds;
+        std::sort(sorted.begin(), sorted.end());
+        return QStringLiteral("running:%1").arg(QString::fromLatin1(
+            QCryptographicHash::hash(sorted.join(QLatin1Char('\x1f')).toUtf8(), QCryptographicHash::Sha256).toHex()));
+    };
+
+    // Observe every rowsMoved emission: this is the exact moment the visible
+    // proxy forwards dataChanged and QML delegates read taskIndex to resolve
+    // iconName()/iconRevision(). A row whose taskIndex still points at the
+    // pre-move TaskManager order resolves the icon and name of a different
+    // application, which is how other apps' icons and duplicates appeared
+    // during drag-and-drop reordering (DND-ICON-REG-01).
+    int badStates = 0;
+    QString firstBad;
+    auto *observer = new QObject(&model);
+    QObject::connect(&model, &QAbstractItemModel::rowsMoved, observer, [&] {
+        for (int row = 0; row < model.rowCount(); ++row) {
+            const QString entryId = model.data(model.index(row, 0),
+                                                kdockw::DockPresentationModel::EntryIdRole).toString();
+            const int taskIndex = model.data(model.index(row, 0),
+                                             kdockw::DockPresentationModel::TaskIndexRole).toInt();
+            if (taskIndex < 0 || taskIndex >= tasks.rowCount()) {
+                ++badStates;
+                if (firstBad.isEmpty()) {
+                    firstBad = QStringLiteral("row %1 has invalid taskIndex %2").arg(row).arg(taskIndex);
+                }
+                continue;
+            }
+            if (expectedEntryId(tasks.tasks().at(taskIndex).windowIds) != entryId) {
+                ++badStates;
+                if (firstBad.isEmpty()) {
+                    firstBad = QStringLiteral("row %1 entryId %2 resolves to taskIndex %3 (%4)")
+                                   .arg(row)
+                                   .arg(entryId)
+                                   .arg(taskIndex)
+                                   .arg(tasks.data(tasks.index(taskIndex, 0), Qt::DisplayRole).toString());
+                }
+            }
+        }
+    });
+
+    const auto checkMove = [&] {
+        if (badStates > 0) {
+            INFO(firstBad.toStdString());
+        }
+        CHECK(badStates == 0);
+        badStates = 0;
+        firstBad.clear();
+    };
+
+    REQUIRE(tasks.moveRowTo(0, 3));
+    checkMove();
+    REQUIRE(tasks.moveRowTo(3, 0));
+    checkMove();
+    REQUIRE(tasks.moveRowTo(1, 3));
+    checkMove();
+    REQUIRE(tasks.moveRowTo(3, 1));
+    checkMove();
+
+    // Final state: dock order follows the TaskManager order, each row keeping
+    // its own task index.
+    REQUIRE(model.rowCount() == 4);
+    for (int row = 0; row < 4; ++row) {
+        CHECK(model.entryIdForDockIndex(row) == expectedEntryId(tasks.tasks().at(row).windowIds));
+        CHECK(model.taskIndexForDockIndex(row) == row);
+    }
 }

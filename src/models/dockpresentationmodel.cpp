@@ -693,6 +693,28 @@ void DockPresentationModel::rebuild()
     }
 
     const int previousPinnedCount = m_pinnedEntryCount;
+
+    // Refresh every surviving row's fields from the desired state before any
+    // structural signal is emitted. The TaskManager order has already
+    // changed when rebuild() runs, so a row kept at its old position still
+    // carries the pre-move taskIndex. If removal/move notifications reach
+    // observers (the visible-rows proxy forwards dataChanged and QML
+    // delegates resolve iconName()/iconRevision() through taskIndex) before
+    // the final loop below, they read the icon and name of a different
+    // application until the rebuild finishes (DND-ICON-REG-01). Updating
+    // fields first keeps every intermediate state identity-consistent.
+    QHash<QString, const Row *> desiredByKey;
+    desiredByKey.reserve(desired.size());
+    for (const Row &row : desired) {
+        desiredByKey.insert(row.key, &row);
+    }
+    for (int row = 0; row < m_rows.size(); ++row) {
+        const auto it = desiredByKey.constFind(m_rows.at(row).key);
+        if (it != desiredByKey.cend()) {
+            m_rows[row] = **it;
+        }
+    }
+
     for (int row = m_rows.size() - 1; row >= 0; --row) {
         if (!wantedKeys.contains(m_rows.at(row).key)) {
             beginRemoveRows({}, row, row);
