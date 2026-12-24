@@ -59,7 +59,10 @@ Item {
         : isFolderStack ? (model.iconName || "folder")
         : isApplicationLauncher ? (usesDefaultLauncherIcon ? defaultLauncherIconName : (model.iconName || defaultLauncherIconName))
         : isTrash ? trashIconName
-        : isBuiltInWidget ? "" : DockModel.iconName(taskIndex)
+        // No live TasksModel row (taskIndex == -1): the presentation model
+        // resolves the pinned entry's icon from its stable launcher URL;
+        // never fall back to another row's taskIndex or a stale icon.
+        : isBuiltInWidget ? "" : taskIndex < 0 ? (model.iconName || "") : DockModel.iconName(taskIndex)
     readonly property color launcherIconSurface: DockView.backgroundColor.a > 0
         ? BadgeTextColor.composite(DockView.backgroundColor, Kirigami.Theme.backgroundColor)
         : BadgeTextColor.composite(Qt.alpha(Kirigami.Theme.backgroundColor, DockSettings.backgroundOpacity),
@@ -986,7 +989,10 @@ Item {
             // even after the real icon becomes available moments later.
             let _dep2 = model.decoration
             let iconCacheVersion = DockView.iconCacheVersion
-            let name = DockModel.iconName(dockItem.taskIndex)
+            // taskIndex == -1: use the launcher-URL icon the presentation
+            // model resolved for this pinned entry (dockItem.iconName), not
+            // DockModel.iconName(-1), which is always empty.
+            let name = dockItem.taskIndex < 0 ? dockItem.iconName : DockModel.iconName(dockItem.taskIndex)
             if (name && name.length > 0) {
                 let source = "image://icon/" + name + "?v=" + iconCacheVersion
                 // DecorationRole can replace pixels while retaining the same

@@ -12,6 +12,8 @@
 #include <QLoggingCategory>
 #include <QStandardItemModel>
 #include <QSignalSpy>
+#include <QTemporaryDir>
+#include <QFile>
 #include <QSignalBlocker>
 #include <QSet>
 #include <QTest>
@@ -52,6 +54,7 @@ public:
         QString appId;
         QUrl launcherUrl;
         QStringList windowIds;
+        bool isLauncher = false;
     };
 
     void appendTask(const Task &task)
@@ -59,6 +62,20 @@ public:
         beginInsertRows(QModelIndex{}, rowCount(), rowCount());
         m_tasks.append(task);
         endInsertRows();
+    }
+
+    void insertTaskAt(int row, const Task &task)
+    {
+        beginInsertRows(QModelIndex{}, row, row);
+        m_tasks.insert(row, task);
+        endInsertRows();
+    }
+
+    void removeTaskAt(int row)
+    {
+        beginRemoveRows(QModelIndex{}, row, row);
+        m_tasks.removeAt(row);
+        endRemoveRows();
     }
 
     bool moveRowTo(int sourceRow, int destChild)
@@ -99,9 +116,9 @@ public:
             return ids;
         }
         case Role::IsLauncher:
-            return false;
+            return task.isLauncher;
         case Role::IsWindow:
-            return true;
+            return !task.isLauncher;
         case Role::IsGroupParent:
         case Role::IsActive:
         case Role::IsMinimized:
@@ -976,4 +993,93 @@ TEST_CASE("Dock presentation publishes fresh task indices during rowsMoved",
         CHECK(model.entryIdForDockIndex(row) == expectedEntryId(tasks.tasks().at(row).windowIds));
         CHECK(model.taskIndexForDockIndex(row) == row);
     }
+}
+
+TEST_CASE("Dock presentation notifies delegates and keeps the launcher icon when a pinned launcher row vanishes during a reorder",
+           "[dock-presentation][dnd-icon-regression][taskIndex-minus-one]")
+{
+    // Replays the owner's trace: Kate (running, pinned) is moved past the
+    // launcher-only Proxy Reset row; TasksModel then transiently drops the
+    // Proxy row and shows a duplicate Kate window instead. The Proxy entry
+    // must keep its own icon (resolved from its stable launcher URL) and
+    // its dock row must be notified after the rebuild, not left with the
+    // last intermediate evaluation.
+    QTemporaryDir dir;
+    REQUIRE(dir.isValid());
+    const QString proxyPath = dir.filePath(QStringLiteral("proxy-reset.desktop"));
+    {
+        QFile file(proxyPath);
+        REQUIRE(file.open(QIODevice::WriteOnly | QIODevice::Truncate));
+        REQUIRE(file.write("[Desktop Entry]\n"
+                            "Type=Application\n"
+                            "Name=Proxy Reset\n"
+                            "Exec=proxy-reset\n"
+                            "Icon=proxy-reset-test-icon\n") > 0);
+    }
+    const QUrl proxyUrl = QUrl::fromLocalFile(proxyPath);
+    const QUrl kateUrl(QStringLiteral("applications:org.example.kate"));
+    const QUrl anydeskUrl(QStringLiteral("applications:org.example.anydesk"));
+    const QUrl localsendUrl(QStringLiteral("applications:org.example.localsend"));
+
+    MovableTasksModel tasks;
+    tasks.appendTask({QStringLiteral("Kate"), QStringLiteral("org.example.kate"), kateUrl,
+                      QStringList{QStringLiteral("window-kate")}});
+    tasks.appendTask({QStringLiteral("Proxy Reset"), QStringLiteral("proxy-reset"), proxyUrl, {}, true});
+    tasks.appendTask({QStringLiteral("AnyDesk"), QStringLiteral("org.example.anydesk"), anydeskUrl, {}, true});
+    tasks.appendTask({QStringLiteral("LocalSend"), QStringLiteral("org.example.localsend"), localsendUrl, {}, true});
+
+    kdockw::DockEntriesModel entries;
+    const auto kate = kdockw::DockEntry::task(kateUrl);
+    const auto proxy = kdockw::DockEntry::task(proxyUrl);
+    const auto anydesk = kdockw::DockEntry::task(anydeskUrl);
+    const auto localsend = kdockw::DockEntry::task(localsendUrl);
+    entries.setEntries({kate, proxy, anydesk, localsend});
+
+    kdockw::DockPresentationModel model(&tasks, &entries);
+    model.setSeparateLaunchers(false);
+    QTRY_COMPARE_WITH_TIMEOUT(model.rowCount(), 4, 2000);
+    CHECK(model.taskIndexForDockIndex(model.dockIndexForEntryId(proxy.id)) == 1);
+
+    QSignalSpy changed(&model, &QAbstractItemModel::dataChanged);
+    const auto notifiedRows = [&changed] {
+        QSet<int> rows;
+        for (const QList<QVariant> &args : changed) {
+            for (int row = args.at(0).toModelIndex().row(); row <= args.at(1).toModelIndex().row(); ++row) {
+                rows.insert(row);
+            }
+        }
+        return rows;
+    };
+
+    // Move Kate past AnyDesk (the drag in the trace).
+    REQUIRE(tasks.moveRowTo(0, 2));
+    CHECK(model.taskIndexForDockIndex(model.dockIndexForEntryId(kate.id)) == 2);
+    CHECK(model.taskIndexForDockIndex(model.dockIndexForEntryId(proxy.id)) == 0);
+    changed.clear();
+
+    // Transient TasksModel state: Proxy row gone, duplicate Kate window row
+    // appears. The Proxy presentation row survives with taskIndex == -1, so
+    // the dock gains a row (duplicate window) instead of losing one.
+    tasks.removeTaskAt(0);
+    tasks.insertTaskAt(1, {QStringLiteral("Kate"), QStringLiteral("org.example.kate"), kateUrl,
+                           QStringList{QStringLiteral("window-kate-2")}});
+    QTRY_COMPARE_WITH_TIMEOUT(model.rowCount(), 5, 2000);
+    const int proxyDock = model.dockIndexForEntryId(proxy.id);
+    REQUIRE(proxyDock >= 0);
+    CHECK(model.taskIndexForDockIndex(proxyDock) == -1);
+    // The icon comes from the entry's stable launcher identity, never from a
+    // neighbor's taskIndex.
+    CHECK(model.data(model.index(proxyDock, 0), kdockw::DockPresentationModel::IconNameRole).toString()
+          == QStringLiteral("proxy-reset-test-icon"));
+    CHECK(notifiedRows().contains(proxyDock));
+
+    // TasksModel re-represents the Proxy row: the entry gets a live task
+    // index again and is notified.
+    changed.clear();
+    tasks.insertTaskAt(0, {QStringLiteral("Proxy Reset"), QStringLiteral("proxy-reset"), proxyUrl, {}, true});
+    QTRY_COMPARE_WITH_TIMEOUT(model.rowCount(), 5, 2000);
+    QTRY_COMPARE_WITH_TIMEOUT(model.taskIndexForDockIndex(model.dockIndexForEntryId(proxy.id)), 0, 2000);
+    CHECK(notifiedRows().contains(model.dockIndexForEntryId(proxy.id)));
+    CHECK(model.data(model.index(model.dockIndexForEntryId(proxy.id), 0), Qt::DisplayRole).toString()
+          == QStringLiteral("Proxy Reset"));
 }

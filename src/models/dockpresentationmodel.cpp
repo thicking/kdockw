@@ -9,6 +9,9 @@
 #include <taskmanager/abstracttasksmodel.h>
 #include <taskmanager/tasktools.h>
 
+#include <KDesktopFile>
+#include <KService>
+
 #include <QFileInfo>
 #include <QCryptographicHash>
 #include <QHash>
@@ -23,6 +26,58 @@
 #include <algorithm>
 
 Q_LOGGING_CATEGORY(lcDockPresentation, "kdockw.presentation")
+
+namespace
+{
+
+// Resolve a pinned entry's icon from its stable launcher identity when
+// TasksModel has no row for it (taskIndex == -1). The entry URL is the
+// identity that survives a transient TasksModel state after a move: a
+// launcher-only row can vanish for a rebuild while the pinned entry itself
+// is unchanged. Same URL resolution as desktopActions(): applications:
+// URLs by menu id, local desktop files by path.
+KService::Ptr serviceForLauncherUrl(const QUrl &launcherUrl)
+{
+    if (!launcherUrl.isValid()) {
+        return {};
+    }
+    if (launcherUrl.scheme() == QLatin1String("applications")) {
+        return KService::serviceByMenuId(launcherUrl.path());
+    }
+    if (!launcherUrl.isLocalFile()) {
+        return {};
+    }
+    const QString path = launcherUrl.toLocalFile();
+    if (!KDesktopFile::isDesktopFile(path)) {
+        return {};
+    }
+    if (KService::Ptr service = KService::serviceByDesktopPath(path)) {
+        return service;
+    }
+    KService::Ptr service(new KService(path));
+    return service->isValid() ? service : KService::Ptr();
+}
+
+QString launcherIconNameForUrl(const QUrl &launcherUrl)
+{
+    if (const KService::Ptr service = serviceForLauncherUrl(launcherUrl)) {
+        return service->icon();
+    }
+    return {};
+}
+
+// Icon for a pinned Task entry with no live TasksModel row: a custom
+// entry icon wins; otherwise the desktop entry behind the stable entry
+// URL supplies the icon, so the delegate never needs a stale taskIndex.
+QString pinnedLauncherIconName(const kdockw::DockEntry &entry)
+{
+    if (!entry.iconName.isEmpty()) {
+        return entry.iconName;
+    }
+    return launcherIconNameForUrl(entry.url);
+}
+
+} // namespace
 
 namespace kdockw
 {
@@ -503,7 +558,12 @@ QList<DockPresentationModel::Row> DockPresentationModel::desiredRows() const
             Row row;
             row.entryId = entry.id;
             row.entryUrl = entry.url;
-            row.iconName = entry.iconName;
+            // A pinned task with no live TasksModel row (taskIndex == -1)
+            // still has a stable launcher identity: resolve its icon from
+            // the entry URL instead of leaving the delegate iconless.
+            row.iconName = taskIndex < 0 && entry.type == DockEntryType::Task
+                ? pinnedLauncherIconName(entry)
+                : entry.iconName;
             row.iconUrl = entry.iconUrl;
             row.pinned = true;
             row.entryType = entry.type == DockEntryType::FolderStack
@@ -603,6 +663,11 @@ QList<DockPresentationModel::Row> DockPresentationModel::desiredRows() const
                     usedTaskRows[taskIndex] = true;
                     break;
                 }
+            }
+            if (row.taskIndex < 0) {
+                // No live TasksModel row for this pinned task: resolve the
+                // icon from the stable entry URL (see appendEntry()).
+                row.iconName = pinnedLauncherIconName(entry);
             }
         }
         rows.append(row);
@@ -748,11 +813,24 @@ void DockPresentationModel::rebuild()
         }
     }
 
+    // Notify every final row once the structural phase is complete. The
+    // pre-refresh above makes surviving rows equal to `desired` before any
+    // signal, so a "only if changed" guard would emit nothing for them; yet
+    // the structural signals (and the visible-rows proxy's dataChanged
+    // broadcast on each of them) already re-evaluated QML delegates from
+    // intermediate row states, and a delegate can finish that process with
+    // a stale taskIndex/icon (DND-ICON-REG-01). All rows are notified
+    // because the proxy likewise notifies all rows on every structural
+    // signal, so this adds no new class of traffic and no signal loop:
+    // dataChanged consumers are read-only or queued, and rebuilds are
+    // event-driven (drag, insert/remove), not per-frame. An empty role
+    // list means "all roles", forcing delegates to re-read the final,
+    // identity-consistent model state.
     for (int row = 0; row < desired.size(); ++row) {
         if (m_rows.at(row) != desired.at(row)) {
             m_rows[row] = desired.at(row);
-            Q_EMIT dataChanged(index(row, 0), index(row, 0));
         }
+        Q_EMIT dataChanged(index(row, 0), index(row, 0));
     }
 
     m_taskToDock.fill(-1, m_tasksModel->rowCount());
