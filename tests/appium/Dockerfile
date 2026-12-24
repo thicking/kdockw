@@ -67,9 +67,17 @@ FROM base AS swas-build
 # commit (master 2026-06-29, "Fix focus action name with Qt 6.12").
 ARG SWAS_COMMIT=d45a21e8f1b3591dc921f0be85f1ecd834cbe413
 COPY tools/inputsynth-fixes.patch tools/run-output-count.patch tools/run-permission-checks.patch tools/session-attach-probe-first.patch tools/pipelined-tree.patch tools/fix-screenshotter-pipe.py /src/
+# invent.kde.org can answer 403 to GitHub Actions runners (CI-IMAGES-403,
+# run 51302940053). The KDE organisation's GitHub mirror carries the same
+# commit object; fall back to it and verify FETCH_HEAD is exactly the pinned
+# commit (a commit hash identifies its tree, so a match proves the sources
+# are identical) before building.
 RUN git init /src/swas && cd /src/swas \
-    && git remote add origin https://invent.kde.org/sdk/selenium-webdriver-at-spi.git \
-    && git fetch --depth 1 origin "${SWAS_COMMIT}" \
+    && { git remote add origin https://invent.kde.org/sdk/selenium-webdriver-at-spi.git \
+         && git fetch --depth 1 origin "${SWAS_COMMIT}"; } \
+       || { git remote set-url origin https://github.com/KDE/selenium-webdriver-at-spi.git \
+         && git fetch --depth 1 origin "${SWAS_COMMIT}"; } \
+    && test "$(git rev-parse FETCH_HEAD)" = "${SWAS_COMMIT}" \
     && git checkout --detach FETCH_HEAD \
     && git apply /src/inputsynth-fixes.patch /src/run-output-count.patch /src/run-permission-checks.patch /src/session-attach-probe-first.patch /src/pipelined-tree.patch \
     && python3 /src/fix-screenshotter-pipe.py screenshotter/main.cpp \
