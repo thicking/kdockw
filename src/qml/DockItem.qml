@@ -954,6 +954,14 @@ Item {
     readonly property string resolvedIconSource: iconImage.source
     readonly property size resolvedIconSourceSize: iconImage.sourceSize
 
+    // Last successfully resolved icon source for this stable entry. A
+    // transiently empty DockModel::iconName() (decoration not yet re-resolved
+    // after a TaskManager reorder) must not blank the icon and show the
+    // letter placeholder; the real name re-arrives through the decoration
+    // dependency below, and a theme change re-resolves a non-empty name.
+    property string _lastGoodIconEntryId: ""
+    property string _lastGoodIconSource: ""
+
     // Application icon
     Image {
         id: iconImage
@@ -1000,13 +1008,26 @@ Item {
                              + "&diag-launcher=" + encodeURIComponent(dockItem._launcherUrl.toString())
                 return source
             }
+            // Transient empty resolution for the same stable entry: keep the
+            // last good source instead of clearing the image. Entries that
+            // never resolved keep the letter placeholder as before.
+            if (dockItem.dockEntryId.length > 0
+                    && dockItem.dockEntryId === dockItem._lastGoodIconEntryId
+                    && dockItem._lastGoodIconSource.length > 0)
+                return dockItem._lastGoodIconSource
             return ""
         }
         sourceSize: Qt.size(Math.ceil(iconSize * maxZoomFactor * Screen.devicePixelRatio),
                              Math.ceil(iconSize * maxZoomFactor * Screen.devicePixelRatio))
         smooth: true
 
-        onSourceChanged: dockItem._iconDiagLogImage("source-changed")
+        onSourceChanged: {
+            dockItem._iconDiagLogImage("source-changed")
+            if (source.toString().indexOf("image://icon/") === 0) {
+                dockItem._lastGoodIconEntryId = dockItem.dockEntryId
+                dockItem._lastGoodIconSource = source.toString()
+            }
+        }
         onStatusChanged: {
             if (status === Image.Ready || status === Image.Error)
                 dockItem._iconDiagLogImage(status === Image.Ready ? "image-ready" : "image-error")
@@ -1050,7 +1071,10 @@ Item {
             anchors.fill: parent
             radius: Kirigami.Units.largeSpacing
             color: Kirigami.Theme.highlightColor
-            visible: iconImage.status !== Image.Ready
+            // Only a missing or failed icon earns the letter. A Loading
+            // image keeps its previous raster, so showing a letter while a
+            // new decoration revision loads would flicker during reorders.
+            visible: (iconImage.status === Image.Null || iconImage.status === Image.Error)
                      && !dockItem.isFolderStack
                      && !dockItem.isBuiltInWidget
             Accessible.ignored: true

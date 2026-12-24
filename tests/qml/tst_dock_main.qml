@@ -249,6 +249,36 @@ Item {
                    "a pixel revision must refresh a task icon even when its icon name stays the same")
         }
 
+        function test_transientEmptyIconNameKeepsLastGoodSource() {
+            // Regression for DND-ICON-REG-01: after a TaskManager reorder the
+            // decoration can be transiently unresolved, so DockModel::iconName
+            // briefly returns "". The dock icon must keep its last good source
+            // instead of clearing and showing the letter placeholder.
+            DockModel.tasksModel.addTask({
+                display: "Transient icon",
+                AppId: "org.example.transient-icon",
+                IconName: "transient-icon",
+                decoration: "transient-decoration",
+                IsWindow: true,
+            })
+            const dock = makeDock(1)
+            const item = items(dock)[0]
+            const icon = T.iconImage(item)
+            verify(icon)
+            tryVerify(() => icon.source.toString().indexOf("transient-icon") >= 0)
+            const goodSource = icon.source.toString()
+            const placeholder = T.findFirst(item, o => o.objectName === "iconPlaceholder")
+            verify(placeholder)
+
+            DockModel.tasksModel.setTaskData(0, "IconName", "")
+            tryVerify(() => icon.source.toString() === goodSource)
+            verify(!placeholder.visible,
+                   "a transiently empty icon name must not show the letter placeholder")
+
+            DockModel.tasksModel.setTaskData(0, "IconName", "transient-icon")
+            tryVerify(() => icon.source.toString() === goodSource)
+        }
+
         function test_badgeColorsUseSavedValuesAndKeepQtTextRendering() {
             compare(DockSettings.badgeBackgroundColor.toString(), "#ff3b30")
             compare(DockSettings.badgeTextColor.toString(), "#ffffff")
