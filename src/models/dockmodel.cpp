@@ -561,11 +561,33 @@ bool DockModel::moveTask(int fromIndex, int toIndex)
     // launcher list from visible rows here resets the model's just-moved order
     // on Plasma 6.3–6.8 even though the persisted list appears correct.
     m_tasksModel->syncLaunchers();
+    refreshActivatedLauncherFilter();
     m_dockEntriesModel->syncTaskOrder(m_tasksModel->launcherList());
     // The user's order is the new settled order: a launcher-slot repair still
     // pending from before the move must not undo it.
     snapshotSettledRows();
     return true;
+}
+
+void DockModel::refreshActivatedLauncherFilter()
+{
+    if (!m_tasksModel || !m_tasksModel->hideActivatedLaunchers()) {
+        return;
+    }
+    // TasksModel::move() + syncLaunchers() reorders rows in the manual
+    // sort map but never invalidates the hideActivatedLaunchers filter
+    // (verified against the installed libtaskmanager 6.6.6: the filter is
+    // only re-evaluated on rowsInserted/rowsRemoved/dataChanged with
+    // AppId/LauncherUrlWithoutIcon, and forceResort() only re-sorts).
+    // The stale mapping can leave a launcher row visible next to its
+    // window row, or drop a displaced launcher row entirely. Toggling
+    // the property restores the invariant "launcher row hidden iff a
+    // matching window row exists"; the acceptance check is
+    // order-independent. invalidateFilter() is deferred, so no
+    // synchronous reconcile/rebuild recursion is possible here.
+    const bool wasHidden = m_tasksModel->hideActivatedLaunchers();
+    m_tasksModel->setHideActivatedLaunchers(false);
+    m_tasksModel->setHideActivatedLaunchers(wasHidden);
 }
 
 bool DockModel::moveDockEntry(const QString &entryId, const QString &targetEntryId)
@@ -635,6 +657,7 @@ void DockModel::reconcileTaskPartition()
     }
     if (moved) {
         m_tasksModel->syncLaunchers();
+        refreshActivatedLauncherFilter();
     }
     snapshotSettledRows();
     m_reconcilingPartition = false;

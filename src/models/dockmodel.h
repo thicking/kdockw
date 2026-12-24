@@ -90,6 +90,14 @@ public:
     /// Move the task at @p fromIndex to @p toIndex as an explicit user
     /// reorder and save the new launcher order. Returns true on success.
     bool moveTask(int fromIndex, int toIndex);
+
+    /// Re-evaluate TasksModel's hideActivatedLaunchers filter after a
+    /// move() + syncLaunchers() pair. The pair does not invalidate the
+    /// filter, so a previously hidden launcher row can reappear next to
+    /// its window row (and a displaced launcher row can vanish). The
+    /// toggle is the only public TasksModel API that invalidates the
+    /// filter; the original value is preserved.
+    void refreshActivatedLauncherFilter();
     Q_INVOKABLE bool moveDockEntry(const QString &entryId, const QString &targetEntryId);
 
     /// Virtual desktop display mode: 0=ShowAll, 1=DimOtherDesktops, 2=CurrentOnly
