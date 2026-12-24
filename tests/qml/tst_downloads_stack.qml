@@ -740,6 +740,39 @@ Item {
             anchor.destroy()
         }
 
+        function test_popupCloseDoesNotDisableGlassOnHiddenWindow() {
+            // Regression for ISSUE-09 / KDE bug 522547: disabling blur on a
+            // hidden popup surface leaves a stale ext_background_effect object
+            // in KWindowSystem < 6.32, and the next enable crashes the dock.
+            // Closing the popup must not call setPopupGlass at all.
+            addItems(4, "hidden-glass")
+            const anchor = makeAnchor(1)
+            const popup = makeDownloadsPopup(anchor, 1)
+            verify(popup)
+            DockView.popupBlurEnabled = true
+            DockView.popupContrastEnabled = true
+            DockSettings.downloadsStackMode = 2
+            popup.openFor(anchor)
+            tryCompare(popup, "visible", true)
+            tryVerify(() => {
+                const call = DockView.popupGlassCalls[DockView.popupGlassCalls.length - 1]
+                return call && call.blur === true && call.contrast === true
+            })
+            const callsBeforeClose = DockView.popupGlassCalls.length
+            popup.close()
+            tryCompare(popup, "visible", false)
+            compare(DockView.popupGlassCalls.length, callsBeforeClose,
+                    "closing a popup must not touch KWindowEffects on the hidden surface")
+            // Reopening applies the glass again on the visible surface.
+            popup.openFor(anchor)
+            tryCompare(popup, "visible", true)
+            tryVerify(() => DockView.popupGlassCalls.length > callsBeforeClose
+                && DockView.popupGlassCalls[DockView.popupGlassCalls.length - 1].blur === true)
+            popup.close()
+            tryCompare(popup, "visible", false)
+            anchor.destroy()
+        }
+
         function test_popupDefersArcClearWhileNativeDragIsActive_data() {
             return [{ tag: "fan", mode: 1 }, { tag: "curved", mode: 3 }]
         }

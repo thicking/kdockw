@@ -17,15 +17,23 @@ QtObject {
 
     function apply() {
         if (appliedWindow && appliedWindow !== targetWindow) {
-            DockView.setPopupGlass(appliedWindow, false, false)
+            // Only a still-visible window can be switched off safely. Turning
+            // an effect off on a hidden window is the sequence that leaves a
+            // stale ext_background_effect_surface_v1 behind in KWindowSystem
+            // before 6.32 (KDE bug 522547): the next enable then sets a blur
+            // region on a destroyed surface and KWin disconnects the dock.
+            if (appliedWindow.visible)
+                DockView.setPopupGlass(appliedWindow, false, false)
             appliedWindow = null
         }
-        if (!targetWindow)
+        if (!targetWindow || !targetWindow.visible) {
+            // Do not touch KWindowEffects for a hidden surface: the window's
+            // native surface may already be destroyed, and the tracked effect
+            // must be left for KWindowSystem to reset on surface teardown.
+            // apply() runs again when the window becomes visible.
             return
-        const enable = targetWindow.visible
-        DockView.setPopupGlass(targetWindow,
-            enable && blurEnabled,
-            enable && contrastEnabled)
+        }
+        DockView.setPopupGlass(targetWindow, blurEnabled, contrastEnabled)
         appliedWindow = targetWindow
     }
 
