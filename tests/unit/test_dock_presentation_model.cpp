@@ -88,6 +88,21 @@ public:
         return true;
     }
 
+    bool moveRow(int sourceRow, int newRow)
+    {
+        if (sourceRow == newRow || sourceRow < 0 || sourceRow >= m_tasks.size()
+            || newRow < 0 || newRow >= m_tasks.size()) {
+            return false;
+        }
+        const int destinationChild = newRow > sourceRow ? newRow + 1 : newRow;
+        if (!beginMoveRows(QModelIndex{}, sourceRow, sourceRow, QModelIndex{}, destinationChild)) {
+            return false;
+        }
+        m_tasks.move(sourceRow, newRow);
+        endMoveRows();
+        return true;
+    }
+
     int rowCount(const QModelIndex &parent = QModelIndex()) const override
     {
         return parent.isValid() ? 0 : m_tasks.size();
@@ -995,15 +1010,13 @@ TEST_CASE("Dock presentation publishes fresh task indices during rowsMoved",
     }
 }
 
-TEST_CASE("Dock presentation notifies delegates and keeps the launcher icon when a pinned launcher row vanishes during a reorder",
-           "[dock-presentation][dnd-icon-regression][taskIndex-minus-one]")
+TEST_CASE("Dock presentation resolves a pinned launcher icon from its stable URL when TaskManager has no row",
+          "[dock-presentation][dock-widgets][taskIndex-minus-one]")
 {
-    // Replays the owner's trace: Kate (running, pinned) is moved past the
-    // launcher-only Proxy Reset row; TasksModel then transiently drops the
-    // Proxy row and shows a duplicate Kate window instead. The Proxy entry
-    // must keep its own icon (resolved from its stable launcher URL) and
-    // its dock row must be notified after the rebuild, not left with the
-    // last intermediate evaluation.
+    // A pinned entry can temporarily have no TasksModel row (for example
+    // while a launcher row is filtered or absent). Its presentation row must
+    // stay unique and show the icon from the stable entry URL instead of
+    // asking DockModel.iconName(-1), which is always empty.
     QTemporaryDir dir;
     REQUIRE(dir.isValid());
     const QString proxyPath = dir.filePath(QStringLiteral("proxy-reset.desktop"));
@@ -1036,50 +1049,80 @@ TEST_CASE("Dock presentation notifies delegates and keeps the launcher icon when
     entries.setEntries({kate, proxy, anydesk, localsend});
 
     kdockw::DockPresentationModel model(&tasks, &entries);
-    model.setSeparateLaunchers(false);
+    model.setSeparateLaunchers(true);
     QTRY_COMPARE_WITH_TIMEOUT(model.rowCount(), 4, 2000);
-    CHECK(model.taskIndexForDockIndex(model.dockIndexForEntryId(proxy.id)) == 1);
-
-    QSignalSpy changed(&model, &QAbstractItemModel::dataChanged);
-    const auto notifiedRows = [&changed] {
-        QSet<int> rows;
-        for (const QList<QVariant> &args : changed) {
-            for (int row = args.at(0).toModelIndex().row(); row <= args.at(1).toModelIndex().row(); ++row) {
-                rows.insert(row);
-            }
-        }
-        return rows;
-    };
-
-    // Move Kate past AnyDesk (the drag in the trace).
-    REQUIRE(tasks.moveRowTo(0, 2));
-    CHECK(model.taskIndexForDockIndex(model.dockIndexForEntryId(kate.id)) == 2);
-    CHECK(model.taskIndexForDockIndex(model.dockIndexForEntryId(proxy.id)) == 0);
-    changed.clear();
-
-    // Transient TasksModel state: Proxy row gone, duplicate Kate window row
-    // appears. The Proxy presentation row survives with taskIndex == -1, so
-    // the dock gains a row (duplicate window) instead of losing one.
-    tasks.removeTaskAt(0);
-    tasks.insertTaskAt(1, {QStringLiteral("Kate"), QStringLiteral("org.example.kate"), kateUrl,
-                           QStringList{QStringLiteral("window-kate-2")}});
-    QTRY_COMPARE_WITH_TIMEOUT(model.rowCount(), 5, 2000);
     const int proxyDock = model.dockIndexForEntryId(proxy.id);
     REQUIRE(proxyDock >= 0);
+    CHECK(model.taskIndexForDockIndex(proxyDock) == 1);
+
+    // Remove the matching TasksModel row: no duplicate is invented and the
+    // pinned row keeps a stable, URL-resolved icon.
+    tasks.removeTaskAt(1);
+    CHECK(model.rowCount() == 4);
     CHECK(model.taskIndexForDockIndex(proxyDock) == -1);
-    // The icon comes from the entry's stable launcher identity, never from a
-    // neighbor's taskIndex.
     CHECK(model.data(model.index(proxyDock, 0), kdockw::DockPresentationModel::IconNameRole).toString()
           == QStringLiteral("proxy-reset-test-icon"));
-    CHECK(notifiedRows().contains(proxyDock));
+    CHECK(model.data(model.index(proxyDock, 0), Qt::DisplayRole).toString()
+          == QStringLiteral("proxy-reset"));
 
-    // TasksModel re-represents the Proxy row: the entry gets a live task
-    // index again and is notified.
-    changed.clear();
-    tasks.insertTaskAt(0, {QStringLiteral("Proxy Reset"), QStringLiteral("proxy-reset"), proxyUrl, {}, true});
-    QTRY_COMPARE_WITH_TIMEOUT(model.rowCount(), 5, 2000);
-    QTRY_COMPARE_WITH_TIMEOUT(model.taskIndexForDockIndex(model.dockIndexForEntryId(proxy.id)), 0, 2000);
-    CHECK(notifiedRows().contains(model.dockIndexForEntryId(proxy.id)));
+    // Reinserting the row restores the live mapping and notifies the
+    // surviving row even though its position did not change.
+    QSignalSpy changed(&model, &QAbstractItemModel::dataChanged);
+    tasks.insertTaskAt(1, {QStringLiteral("Proxy Reset"), QStringLiteral("proxy-reset"), proxyUrl, {}, true});
+    CHECK(model.taskIndexForDockIndex(model.dockIndexForEntryId(proxy.id)) == 1);
     CHECK(model.data(model.index(model.dockIndexForEntryId(proxy.id), 0), Qt::DisplayRole).toString()
           == QStringLiteral("Proxy Reset"));
+    bool proxyNotified = false;
+    for (const QList<QVariant> &args : changed) {
+        for (int row = args.at(0).toModelIndex().row(); row <= args.at(1).toModelIndex().row(); ++row) {
+            if (row == model.dockIndexForEntryId(proxy.id)) {
+                proxyNotified = true;
+            }
+        }
+    }
+    CHECK(proxyNotified);
+}
+
+TEST_CASE("Dock presentation notifies only changed surviving rows on an order-only TaskManager move",
+          "[dock-presentation][dnd-icon-regression][targeted-dataChanged]")
+{
+    const QUrl urlA(QStringLiteral("applications:org.example.A"));
+    const QUrl urlB(QStringLiteral("applications:org.example.B"));
+    const QUrl urlC(QStringLiteral("applications:org.example.C"));
+
+    MovableTasksModel tasks;
+    tasks.appendTask({QStringLiteral("App A"), QStringLiteral("org.example.a"), urlA, {}, true});
+    tasks.appendTask({QStringLiteral("App B"), QStringLiteral("org.example.b"), urlB, {}, true});
+    tasks.appendTask({QStringLiteral("App C"), QStringLiteral("org.example.c"), urlC, {}, true});
+
+    kdockw::DockEntriesModel entries;
+    const auto entryA = kdockw::DockEntry::task(urlA);
+    const auto entryB = kdockw::DockEntry::task(urlB);
+    const auto entryC = kdockw::DockEntry::task(urlC);
+    entries.setEntries({entryA, entryB, entryC});
+
+    kdockw::DockPresentationModel model(&tasks, &entries);
+    model.setSeparateLaunchers(true);
+    QTRY_COMPARE_WITH_TIMEOUT(model.rowCount(), 3, 2000);
+    CHECK(model.taskIndexForDockIndex(model.dockIndexForEntryId(entryA.id)) == 0);
+    CHECK(model.taskIndexForDockIndex(model.dockIndexForEntryId(entryB.id)) == 1);
+    CHECK(model.taskIndexForDockIndex(model.dockIndexForEntryId(entryC.id)) == 2);
+
+    // Swapping A and B changes their taskIndex while the pinned entries order
+    // (and therefore the presentation Row keys/order) stays the same. C is
+    // unchanged and must not receive a broadcast notification.
+    QSignalSpy changed(&model, &QAbstractItemModel::dataChanged);
+    REQUIRE(tasks.moveRow(0, 1));
+    CHECK(model.rowCount() == 3);
+    CHECK(model.taskIndexForDockIndex(model.dockIndexForEntryId(entryA.id)) == 1);
+    CHECK(model.taskIndexForDockIndex(model.dockIndexForEntryId(entryB.id)) == 0);
+    CHECK(model.taskIndexForDockIndex(model.dockIndexForEntryId(entryC.id)) == 2);
+
+    QSet<int> notifiedRows;
+    for (const QList<QVariant> &args : changed) {
+        for (int row = args.at(0).toModelIndex().row(); row <= args.at(1).toModelIndex().row(); ++row) {
+            notifiedRows.insert(row);
+        }
+    }
+    CHECK(notifiedRows == QSet<int>{0, 1});
 }

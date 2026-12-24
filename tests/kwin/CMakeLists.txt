@@ -67,11 +67,11 @@ target_link_libraries(kdockw_launch_in_place_tests PRIVATE
     kdockw_lib
 )
 
-add_executable(kdockw_move_filter_consistency_tests
-    test_move_filter_consistency.cpp
+add_executable(kdockw_dock_entry_reorder_tests
+    test_dock_entry_reorder.cpp
 )
 
-target_link_libraries(kdockw_move_filter_consistency_tests PRIVATE
+target_link_libraries(kdockw_dock_entry_reorder_tests PRIVATE
     Catch2::Catch2
     Qt6::Test
     kdockw_lib
@@ -155,10 +155,10 @@ if(KWIN_WAYLAND_EXECUTABLE AND DBUS_RUN_SESSION_EXECUTABLE)
     )
     set_tests_properties(kdockw_launch_in_place_tests PROPERTIES TIMEOUT 300)
 
-    add_test(NAME kdockw_move_filter_consistency_tests
-        COMMAND ${DBUS_RUN_SESSION_EXECUTABLE} -- ${CMAKE_SOURCE_DIR}/tests/run-with-kwin.sh $<TARGET_FILE:kdockw_move_filter_consistency_tests>
+    add_test(NAME kdockw_dock_entry_reorder_tests
+        COMMAND ${DBUS_RUN_SESSION_EXECUTABLE} -- ${CMAKE_SOURCE_DIR}/tests/run-with-kwin.sh $<TARGET_FILE:kdockw_dock_entry_reorder_tests>
     )
-    set_tests_properties(kdockw_move_filter_consistency_tests PROPERTIES TIMEOUT 300)
+    set_tests_properties(kdockw_dock_entry_reorder_tests PROPERTIES TIMEOUT 300)
 
 
     add_test(NAME kdockw_showdesktop_tests
@@ -192,5 +192,5 @@ if(KWIN_WAYLAND_EXECUTABLE AND DBUS_RUN_SESSION_EXECUTABLE)
         ENVIRONMENT "KDOCKW_TEST_KWIN_EFFECTS=${CMAKE_CURRENT_SOURCE_DIR}/effects"
     )
 else()
-    message(STATUS "kwin_wayland or dbus-run-session not found: kdockw_kwin_tests, kdockw_selected_output_tests, kdockw_grouped_activation_tests, kdockw_task_icons_tests, kdockw_launch_in_place_tests, kdockw_move_filter_consistency_tests, kdockw_showdesktop_tests, kdockw_tooltip_tests, kdockw_hittest_tests, kdockw_preview_tests and kdockw_delegate_geometry_tests are built but not registered with CTest")
+    message(STATUS "kwin_wayland or dbus-run-session not found: kdockw_kwin_tests, kdockw_selected_output_tests, kdockw_grouped_activation_tests, kdockw_task_icons_tests, kdockw_launch_in_place_tests, kdockw_dock_entry_reorder_tests, kdockw_showdesktop_tests, kdockw_tooltip_tests, kdockw_hittest_tests, kdockw_preview_tests and kdockw_delegate_geometry_tests are built but not registered with CTest")
 endif()

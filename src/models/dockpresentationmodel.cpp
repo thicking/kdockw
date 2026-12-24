@@ -31,11 +31,11 @@ namespace
 {
 
 // Resolve a pinned entry's icon from its stable launcher identity when
-// TasksModel has no row for it (taskIndex == -1). The entry URL is the
-// identity that survives a transient TasksModel state after a move: a
-// launcher-only row can vanish for a rebuild while the pinned entry itself
-// is unchanged. Same URL resolution as desktopActions(): applications:
-// URLs by menu id, local desktop files by path.
+// TasksModel has no row for it (taskIndex == -1, for example while a launcher
+// row is temporarily filtered or absent). The entry URL is the identity that
+// survives model refreshes while the pinned entry itself is unchanged. Same
+// URL resolution as desktopActions(): applications: URLs by menu id, local
+// desktop files by path.
 KService::Ptr serviceForLauncherUrl(const QUrl &launcherUrl)
 {
     if (!launcherUrl.isValid()) {
@@ -779,9 +779,13 @@ void DockPresentationModel::rebuild()
     for (const Row &row : desired) {
         desiredByKey.insert(row.key, &row);
     }
+    QSet<QString> changedKeys;
     for (int row = 0; row < m_rows.size(); ++row) {
         const auto it = desiredByKey.constFind(m_rows.at(row).key);
         if (it != desiredByKey.cend()) {
+            if (m_rows.at(row) != **it) {
+                changedKeys.insert(m_rows.at(row).key);
+            }
             m_rows[row] = **it;
         }
     }
@@ -813,24 +817,18 @@ void DockPresentationModel::rebuild()
         }
     }
 
-    // Notify every final row once the structural phase is complete. The
-    // pre-refresh above makes surviving rows equal to `desired` before any
-    // signal, so a "only if changed" guard would emit nothing for them; yet
-    // the structural signals (and the visible-rows proxy's dataChanged
-    // broadcast on each of them) already re-evaluated QML delegates from
-    // intermediate row states, and a delegate can finish that process with
-    // a stale taskIndex/icon (DND-ICON-REG-01). All rows are notified
-    // because the proxy likewise notifies all rows on every structural
-    // signal, so this adds no new class of traffic and no signal loop:
-    // dataChanged consumers are read-only or queued, and rebuilds are
-    // event-driven (drag, insert/remove), not per-frame. An empty role
-    // list means "all roles", forcing delegates to re-read the final,
-    // identity-consistent model state.
+    // Notify surviving rows whose fields changed even when their position did
+    // not change (for example a pinned entry whose taskIndex moved while the
+    // saved entry order stayed fixed). The pre-refresh above already copied
+    // the new fields, so compare against the recorded changed keys rather than
+    // broadcasting dataChanged for every row on every rebuild.
     for (int row = 0; row < desired.size(); ++row) {
         if (m_rows.at(row) != desired.at(row)) {
             m_rows[row] = desired.at(row);
         }
-        Q_EMIT dataChanged(index(row, 0), index(row, 0));
+        if (changedKeys.contains(m_rows.at(row).key)) {
+            Q_EMIT dataChanged(index(row, 0), index(row, 0));
+        }
     }
 
     m_taskToDock.fill(-1, m_tasksModel->rowCount());

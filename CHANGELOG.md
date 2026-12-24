@@ -11,7 +11,7 @@ carried forward from the Krema-based development period.
 ### Fixed
 
 - Fixed the dock closing when opening the Application Launcher or Downloads Stack on KDE Frameworks older than 6.32, where turning popup blur off while a popup closed could leave a stale blur state behind for the next opening. Popups now keep their blur and contrast while they are open.
-- Fixed dock icons briefly showing another application's icon (or duplicates) while reordering running applications.
+- Fixed duplicate icons, missing pinned applications, and wrong icons after reordering pinned dock entries.
 
 ## [0.8.0] - 2026-12-16
 

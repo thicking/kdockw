@@ -556,12 +556,13 @@ bool DockModel::moveTask(int fromIndex, int toIndex)
         return false;
     }
     // TasksModel::move() updates its manual sort map. syncLaunchers() commits
-    // that order to the launcher model and retains launchers with no visible
-    // row, including pins hidden by hideActivatedLaunchers. Rebuilding the
-    // launcher list from visible rows here resets the model's just-moved order
-    // on Plasma 6.3–6.8 even though the persisted list appears correct.
+    // that order to the launcher model, retains launchers with no visible row
+    // (including pins hidden by hideActivatedLaunchers), and re-evaluates the
+    // outer filter after setLauncherList() (it calls invalidateFilter()).
+    // Rebuilding the launcher list from visible rows here resets the model's
+    // just-moved order on Plasma 6.3–6.8 even though the persisted list
+    // appears correct.
     m_tasksModel->syncLaunchers();
-    refreshActivatedLauncherFilter();
     m_dockEntriesModel->syncTaskOrder(m_tasksModel->launcherList());
     // The user's order is the new settled order: a launcher-slot repair still
     // pending from before the move must not undo it.
@@ -569,38 +570,154 @@ bool DockModel::moveTask(int fromIndex, int toIndex)
     return true;
 }
 
-void DockModel::refreshActivatedLauncherFilter()
-{
-    if (!m_tasksModel || !m_tasksModel->hideActivatedLaunchers()) {
-        return;
-    }
-    // TasksModel::move() + syncLaunchers() reorders rows in the manual
-    // sort map but never invalidates the hideActivatedLaunchers filter
-    // (verified against the installed libtaskmanager 6.6.6: the filter is
-    // only re-evaluated on rowsInserted/rowsRemoved/dataChanged with
-    // AppId/LauncherUrlWithoutIcon, and forceResort() only re-sorts).
-    // The stale mapping can leave a launcher row visible next to its
-    // window row, or drop a displaced launcher row entirely. Toggling
-    // the property restores the invariant "launcher row hidden iff a
-    // matching window row exists"; the acceptance check is
-    // order-independent. invalidateFilter() is deferred, so no
-    // synchronous reconcile/rebuild recursion is possible here.
-    const bool wasHidden = m_tasksModel->hideActivatedLaunchers();
-    m_tasksModel->setHideActivatedLaunchers(false);
-    m_tasksModel->setHideActivatedLaunchers(wasHidden);
-}
-
 bool DockModel::moveDockEntry(const QString &entryId, const QString &targetEntryId)
 {
+    if (entryId.isEmpty() || targetEntryId.isEmpty() || entryId == targetEntryId) {
+        return false;
+    }
+
+    const QList<DockEntry> entriesBefore = m_dockEntriesModel->entries();
+    int sourceIndex = -1;
+    int targetIndex = -1;
+    const auto taskUrls = [](const QList<DockEntry> &entries) {
+        QStringList urls;
+        urls.reserve(entries.size());
+        for (const DockEntry &entry : entries) {
+            if (entry.type == DockEntryType::Task) {
+                urls.append(entry.url.toString());
+            }
+        }
+        return urls;
+    };
+    for (qsizetype index = 0; index < entriesBefore.size(); ++index) {
+        if (entriesBefore.at(index).id == entryId) {
+            sourceIndex = static_cast<int>(index);
+        } else if (entriesBefore.at(index).id == targetEntryId) {
+            targetIndex = static_cast<int>(index);
+        }
+    }
+    if (sourceIndex < 0 || targetIndex < 0 || sourceIndex == targetIndex) {
+        return false;
+    }
+
+    const DockEntry sourceEntry = entriesBefore.at(sourceIndex);
+    const DockEntry targetEntry = entriesBefore.at(targetIndex);
+    const QStringList oldTaskOrder = taskUrls(entriesBefore);
+    QList<DockEntry> reorderedEntries = entriesBefore;
+    reorderedEntries.move(sourceIndex, targetIndex);
+    const QStringList newTaskOrder = taskUrls(reorderedEntries);
+    const bool taskOrderChanged = newTaskOrder != oldTaskOrder;
+    const bool sourceIsTask = sourceEntry.type == DockEntryType::Task;
+
+    // A pure LauncherTasksModel reorder (same launcher set, different order)
+    // reaches TaskFilterProxyModel as layoutChanged; TaskGroupingProxyModel in
+    // Plasma 6.6.6 does not handle source layout changes, so a direct
+    // TasksModel::setLauncherList() leaves the outer hideActivatedLaunchers
+    // filter attached to old source row slots (duplicate launcher row and a
+    // lost pinned launcher). Route every live Task-entry reorder through the
+    // supported move() + syncLaunchers() path instead: syncLaunchers() calls
+    // invalidateFilter() after setLauncherList() and restores the invariant.
+    int sourceTaskRow = -1;
+    int targetTaskRow = -1;
+    int newTaskIndex = -1;
+    if (taskOrderChanged) {
+        if (!sourceIsTask || oldTaskOrder.size() != newTaskOrder.size()) {
+            return false;
+        }
+        const QString sourceUrl = sourceEntry.url.toString();
+        newTaskIndex = static_cast<int>(newTaskOrder.indexOf(sourceUrl));
+        if (newTaskIndex < 0 || newTaskIndex >= oldTaskOrder.size()) {
+            return false;
+        }
+        const QString targetTaskUrl = oldTaskOrder.at(newTaskIndex);
+
+        // Resolve each pinned task entry to the single visible TaskManager
+        // row it backs (launcher, window, startup or group parent). Matching
+        // by resolved launcher position also covers URL metadata and local
+        // .desktop path normalization.
+        QHash<QString, int> rowByTaskUrl;
+        rowByTaskUrl.reserve(oldTaskOrder.size());
+        const int taskRowCount = m_tasksModel->rowCount();
+        for (const QString &taskUrlString : oldTaskOrder) {
+            if (rowByTaskUrl.contains(taskUrlString)) {
+                continue;
+            }
+            const int launcherPos = m_tasksModel->launcherPosition(QUrl(taskUrlString));
+            int foundRow = -1;
+            if (launcherPos >= 0) {
+                for (int row = 0; row < taskRowCount; ++row) {
+                    const QModelIndex index = m_tasksModel->index(row, 0);
+                    if (!isPinnedTask(*m_tasksModel, index)) {
+                        continue;
+                    }
+                    const QUrl rowUrl = index.data(TaskManager::AbstractTasksModel::LauncherUrlWithoutIcon).toUrl();
+                    if (m_tasksModel->launcherPosition(rowUrl) == launcherPos) {
+                        foundRow = row;
+                        break;
+                    }
+                }
+            }
+            rowByTaskUrl.insert(taskUrlString, foundRow);
+        }
+        sourceTaskRow = rowByTaskUrl.value(sourceUrl, -1);
+        targetTaskRow = rowByTaskUrl.value(targetTaskUrl, -1);
+        if (sourceTaskRow < 0 || targetTaskRow < 0 || sourceTaskRow == targetTaskRow) {
+            qCWarning(lcModel) << "Could not resolve pinned task rows for dock entry reorder"
+                               << "sourceRow=" << sourceTaskRow << "targetRow=" << targetTaskRow
+                               << "oldTaskCount=" << oldTaskOrder.size() << "taskRows=" << taskRowCount;
+            return false;
+        }
+    }
+
+    if (diagnosticTaskLoggingEnabled()) {
+        const auto typeName = [](DockEntryType type) {
+            return type == DockEntryType::Task ? QStringLiteral("task")
+                : type == DockEntryType::FolderStack ? QStringLiteral("folderStack")
+                : QStringLiteral("builtInWidget");
+        };
+        qCInfo(lcModel).noquote() << iconReorderPrefix()
+            << "moveDockEntry request sourceId=" << entryId
+            << "targetId=" << targetEntryId
+            << "sourceType=" << typeName(sourceEntry.type)
+            << "targetType=" << typeName(targetEntry.type)
+            << "sourceIndex=" << sourceIndex << "targetIndex=" << targetIndex
+            << "taskOrderChanged=" << taskOrderChanged
+            << "sourceTaskRow=" << sourceTaskRow
+            << "targetTaskRow=" << targetTaskRow
+            << "newTaskIndex=" << newTaskIndex;
+    }
+
     if (!m_dockEntriesModel->moveEntryById(entryId, targetEntryId)) {
         return false;
     }
-    const QStringList launchers = m_dockEntriesModel->taskLauncherUrls();
-    if (launchers != m_tasksModel->launcherList()) {
-        m_tasksModel->setLauncherList(launchers);
+
+    bool movedThroughTasksModel = false;
+    if (taskOrderChanged) {
+        if (!m_tasksModel->move(sourceTaskRow, targetTaskRow)) {
+            qCWarning(lcModel) << "Could not move pinned task" << sourceTaskRow << "to" << targetTaskRow;
+            // Restore the exact previous mixed entry order; failure here is
+            // exceptional (the rows were resolved and validated above).
+            m_dockEntriesModel->setEntries(entriesBefore);
+            return false;
+        }
+        m_tasksModel->syncLaunchers();
+        movedThroughTasksModel = true;
     }
+
     snapshotSettledRows();
     Q_EMIT pinnedLaunchersChanged();
+    if (diagnosticTaskLoggingEnabled()) {
+        qCInfo(lcModel).noquote() << iconReorderPrefix()
+            << "moveDockEntry applied sourceId=" << entryId
+            << "targetId=" << targetEntryId
+            << "path=" << (movedThroughTasksModel ? QStringLiteral("moveSyncLaunchers")
+                                                  : QStringLiteral("entriesOnly"))
+            << "taskOrderChanged=" << taskOrderChanged
+            << "sourceTaskRow=" << sourceTaskRow
+            << "targetTaskRow=" << targetTaskRow
+            << "entries=" << m_dockEntriesModel->count()
+            << "taskRows=" << m_tasksModel->rowCount();
+    }
     return true;
 }
 
@@ -657,7 +774,6 @@ void DockModel::reconcileTaskPartition()
     }
     if (moved) {
         m_tasksModel->syncLaunchers();
-        refreshActivatedLauncherFilter();
     }
     snapshotSettledRows();
     m_reconcilingPartition = false;
