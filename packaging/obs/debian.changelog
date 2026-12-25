@@ -1,3 +1,14 @@
+kdockw (0.8.1-1) unstable; urgency=medium
+
+  * Maintenance release fixing duplicate task entries and incorrect icons
+    when reordering pinned applications.
+  * Improve Wayland popup lifecycle handling to mitigate crashes when opening
+    or closing the Application Launcher and Downloads Stack.
+  * Improve CI image build reliability with a verified KDE GitHub mirror
+    fallback.
+
+ -- thicking <thicking@gmail.com>  Fri, 25 Dec 2026 00:00:00 +0500
+
 kdockw (0.8.0-1) unstable; urgency=medium
 
   * Stable release with the Graphics processor setting for hybrid NVIDIA

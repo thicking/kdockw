@@ -4,7 +4,7 @@ set -euo pipefail
 script_dir="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd -P)"
 repo_root="$(cd -- "${script_dir}/.." && pwd -P)"
 
-export KDOCKW_CANDIDATE_VERSION=0.8.0
+export KDOCKW_CANDIDATE_VERSION=0.8.1
 source "${script_dir}/lib/kdockw-stable-version.sh"
 if [[ -z "${KDOCKW_STABLE_VERSION:-}" ]]; then
     KDOCKW_STABLE_VERSION="$(kdockw_detect_installed_version)" \

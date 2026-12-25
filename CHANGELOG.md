@@ -8,10 +8,18 @@ carried forward from the Krema-based development period.
 
 ## [Unreleased]
 
+## [0.8.1] - 2026-12-25
+
+KDockW 0.8.1 is a maintenance release for KDE Plasma 6 on Wayland. It fixes duplicate task entries and incorrect icons when reordering pinned applications, improves Wayland popup lifecycle handling to mitigate crashes when opening or closing the Application Launcher and Downloads Stack, and improves CI image build reliability.
+
 ### Fixed
 
-- Fixed the dock closing when opening the Application Launcher or Downloads Stack on KDE Frameworks older than 6.32, where turning popup blur off while a popup closed could leave a stale blur state behind for the next opening. Popups now keep their blur and contrast while they are open.
-- Fixed duplicate icons, missing pinned applications, and wrong icons after reordering pinned dock entries.
+- Fixed duplicate task entries and incorrect icons when reordering pinned applications. Pinned applications are no longer lost during a reorder.
+- Improved Wayland popup lifecycle handling to mitigate crashes when opening or closing the Application Launcher and Downloads Stack. Popups now keep their blur and contrast while open; a complete upstream fix requires KDE Frameworks 6.32 or newer.
+
+### Improved
+
+- Improved CI image build reliability with a verified KDE GitHub mirror fallback when the primary KDE host is unavailable.
 
 ## [0.8.0] - 2026-12-16
 

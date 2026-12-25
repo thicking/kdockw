@@ -73,6 +73,12 @@
     <color type="primary" scheme_preference="dark">#8CE7F5</color>
   </branding>
   <releases>
+    <release version="0.8.1" date="2026-12-25">
+      <description>
+        <p>Maintenance release fixing duplicate task entries and incorrect icons when reordering pinned applications, and improving Wayland popup lifecycle handling to mitigate crashes when opening or closing the Application Launcher and Downloads Stack on older KDE Frameworks versions.</p>
+        <p xml:lang="ru">Обслуживающий выпуск: исправлены дубликаты задач и неверные значки при перестановке закреплённых приложений, а также улучшена обработка жизненного цикла Wayland-попапов для смягчения падений при открытии и закрытии меню приложений и «Загрузок» на старых версиях KDE Frameworks.</p>
+      </description>
+    </release>
     <release version="0.8.0" date="2026-12-16">
       <description>
         <p>Stable release with the Graphics processor setting for hybrid NVIDIA laptops, Downloads Stack and Trash widgets, adaptive dock sizing and Overflow Stack, launcher and appearance improvements, update channels, and experimental Plasma Compatibility for Always visible docks.</p>
