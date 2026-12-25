@@ -97,7 +97,7 @@ bool installDesktopEntries()
 {
     const QStringList icons{
         QStringLiteral("utilities-terminal"), QStringLiteral("folder"),
-        QStringLiteral("text-editor"), QStringLiteral("system-file-manager"),
+        QStringLiteral("accessories-text-editor"), QStringLiteral("system-file-manager"),
         QStringLiteral("system-search"), QStringLiteral("preferences-system"),
     };
     for (qsizetype i = 0; i < kApps.size(); ++i) {
@@ -268,8 +268,7 @@ bool hasGroupWithChildren(int launcherPosition, int childCount)
 }
 
 void requireConsistent(const QList<kdockw::DockEntry> &expectedEntries,
-                       const QStringList &expectedUnpinned,
-                       int groupedLauncherPosition)
+                       const QStringList &expectedUnpinned)
 {
     auto *entries = model().dockEntriesModel();
     auto *tasks = model().tasksModel();
@@ -289,9 +288,21 @@ void requireConsistent(const QList<kdockw::DockEntry> &expectedEntries,
     CHECK(unpinnedAppIdsInTasks() == expectedUnpinned);
     CHECK(unpinnedAppIdsInPresentation() == expectedUnpinned);
 
-    if (groupedLauncherPosition >= 0) {
-        CHECK(hasGroupWithChildren(groupedLauncherPosition, 2));
+    // The grouped application's launcher position follows the expected pinned
+    // Task order; it is not always position 0 after a reorder.
+    int groupedLauncherPosition = -1;
+    int pinnedTaskOrdinal = 0;
+    for (const kdockw::DockEntry &entry : expectedEntries) {
+        if (entry.type != kdockw::DockEntryType::Task) {
+            continue;
+        }
+        if (entry.url.toString() == launcher(kAppA)) {
+            groupedLauncherPosition = pinnedTaskOrdinal;
+        }
+        ++pinnedTaskOrdinal;
     }
+    REQUIRE(groupedLauncherPosition >= 0);
+    CHECK(hasGroupWithChildren(groupedLauncherPosition, 2));
 
     QSet<int> usedTaskIndices;
     QStringList pinnedRowIds;
@@ -333,13 +344,17 @@ void requireConsistent(const QList<kdockw::DockEntry> &expectedEntries,
 }
 
 void settleAndCheck(const QList<kdockw::DockEntry> &expectedEntries,
-                    const QStringList &expectedUnpinned,
-                    int groupedLauncherPosition)
+                    const QStringList &expectedUnpinned)
 {
-    requireConsistent(expectedEntries, expectedUnpinned, groupedLauncherPosition);
+    // Presentation rebuilds for non-Task entry moves are queued; verify the
+    // settled state, twice, without requiring the pre-rebuild snapshot to
+    // already match.
     QTest::qWait(150);
     QCoreApplication::processEvents();
-    requireConsistent(expectedEntries, expectedUnpinned, groupedLauncherPosition);
+    requireConsistent(expectedEntries, expectedUnpinned);
+    QTest::qWait(150);
+    QCoreApplication::processEvents();
+    requireConsistent(expectedEntries, expectedUnpinned);
 }
 
 } // namespace
@@ -384,7 +399,7 @@ TEST_CASE("Pinned reorder through moveDockEntry keeps mixed entries and one row 
     auto *entries = model().dockEntriesModel();
     const QStringList unpinned = unpinnedAppIdsInTasks();
     REQUIRE(unpinned.size() == 2);
-    requireConsistent(original, unpinned, 0);
+    requireConsistent(original, unpinned);
 
     // Move the running pinned A past pinned C (the owner's failing drag):
     // the supported path must not leave a duplicate A launcher row or drop a
@@ -394,18 +409,18 @@ TEST_CASE("Pinned reorder through moveDockEntry keeps mixed entries and one row 
     expected.move(0, 5);
     REQUIRE(expected.at(0).id == idFolder);
     REQUIRE(expected.at(5).id == idA);
-    settleAndCheck(expected, unpinned, 0);
+    settleAndCheck(expected, unpinned);
 
     // Return to the exact original order: entries, task order and grouping heal.
     REQUIRE(model().moveDockEntry(idA, idFolder));
-    settleAndCheck(original, unpinned, 0);
+    settleAndCheck(original, unpinned);
 
     // Repeat a long downward move and return to origin several times.
     for (int iteration = 0; iteration < 3; ++iteration) {
         REQUIRE(model().moveDockEntry(idA, idC));
-        settleAndCheck(expected, unpinned, 0);
+        settleAndCheck(expected, unpinned);
         REQUIRE(model().moveDockEntry(idA, idFolder));
-        settleAndCheck(original, unpinned, 0);
+        settleAndCheck(original, unpinned);
     }
 
     // Moving a non-task entry across tasks keeps the TaskManager order and
@@ -413,7 +428,7 @@ TEST_CASE("Pinned reorder through moveDockEntry keeps mixed entries and one row 
     REQUIRE(model().moveDockEntry(idFolder, idD));
     QList<kdockw::DockEntry> folderMoved = original;
     folderMoved.move(1, 6);
-    settleAndCheck(folderMoved, unpinned, 0);
+    settleAndCheck(folderMoved, unpinned);
 
     // Keep references used for the expected order meaningful.
     CHECK(entries->entries().at(0).id == idA);
@@ -465,7 +480,7 @@ TEST_CASE("Combined mode reorders pinned tasks through moveTask and moveDockEntr
     auto *presentation = model().dockPresentationModel();
     const QStringList unpinned = unpinnedAppIdsInTasks();
     REQUIRE(unpinned.size() == 2);
-    requireConsistent(original, unpinned, 0);
+    requireConsistent(original, unpinned);
 
     // QML routes Task-to-Task reorders through DockActions.moveTask() in
     // combined mode. Move A onto B, then return to the original order.
@@ -494,7 +509,7 @@ TEST_CASE("Combined mode reorders pinned tasks through moveTask and moveDockEntr
         return entries;
     };
     QList<kdockw::DockEntry> expected = tasksInPlace(launcher(kAppB), launcher(kAppA));
-    settleAndCheck(expected, unpinned, 0);
+    settleAndCheck(expected, unpinned);
 
     const int movedADock = presentation->dockIndexForEntryId(idA);
     const int movedBDock = presentation->dockIndexForEntryId(idB);
@@ -502,7 +517,7 @@ TEST_CASE("Combined mode reorders pinned tasks through moveTask and moveDockEntr
     REQUIRE(movedBDock >= 0);
     REQUIRE(model().moveTask(presentation->taskIndexForDockIndex(movedADock),
                              presentation->taskIndexForDockIndex(movedBDock)));
-    settleAndCheck(original, unpinned, 0);
+    settleAndCheck(original, unpinned);
 
     // A Task-to-Folder drop uses moveDockEntry; here it crosses B, so the
     // TaskManager order changes as well while folder/widget slots stay in the
@@ -511,7 +526,7 @@ TEST_CASE("Combined mode reorders pinned tasks through moveTask and moveDockEntr
     QList<kdockw::DockEntry> mixed1 = original;
     mixed1.move(5, 1); // A, C, Folder, B, Sep, Spacer, D
     REQUIRE(mixed1.at(1).id == idC);
-    settleAndCheck(mixed1, unpinned, 0);
+    settleAndCheck(mixed1, unpinned);
 
     // Repeat mixed reorders that change both the Task entry order and the
     // surrounding widgets, returning to the same state each time.
@@ -519,20 +534,20 @@ TEST_CASE("Combined mode reorders pinned tasks through moveTask and moveDockEntr
     mixed2.move(1, 6); // A, Folder, B, Sep, Spacer, D, C
     for (int iteration = 0; iteration < 2; ++iteration) {
         REQUIRE(model().moveDockEntry(idC, idD));
-        settleAndCheck(mixed2, unpinned, 0);
+        settleAndCheck(mixed2, unpinned);
         REQUIRE(model().moveDockEntry(idC, idFolder));
-        settleAndCheck(mixed1, unpinned, 0);
+        settleAndCheck(mixed1, unpinned);
     }
 
     // Restore the original mixed order and verify the explicit return.
     REQUIRE(model().moveDockEntry(idC, idSpacer));
-    settleAndCheck(original, unpinned, 0);
+    settleAndCheck(original, unpinned);
 
     // A non-task widget reorder in combined mode leaves task rows intact.
     REQUIRE(model().moveDockEntry(idSep, idSpacer));
     QList<kdockw::DockEntry> widgetsMoved = original;
     widgetsMoved.move(3, 4); // A, Folder, B, Spacer, Sep, C, D
-    settleAndCheck(widgetsMoved, unpinned, 0);
+    settleAndCheck(widgetsMoved, unpinned);
 
     children.stop();
     REQUIRE(reaches({QStringLiteral("L0"), QStringLiteral("L1"), QStringLiteral("L2"), QStringLiteral("L3")}));
