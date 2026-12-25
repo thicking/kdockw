@@ -470,3 +470,33 @@ insertions / 35 deletions, 19 commits, no push/merge/version bump/tag/release.
 4. Release preparation (version bump, release notes/tag/GitHub Release) is
    explicitly out of scope and not started. DND-ICON-REG-01 is OWNER
    ACCEPTED / CI PENDING, not released.
+
+## 2026-12-25 — Complete owner acceptance (19/19 PASS) and CI qualification start
+
+### Owner manual acceptance on `baea416`
+
+Candidate: commit `baea416` (product head), GNU Build ID
+`613f505985d667522df4794cad466605f347a118`.
+
+- **DND-ICON-REG-01 — OWNER ACCEPTED / CI PENDING:** 12/12 PASS (details in the
+  preceding section; no product change after acceptance).
+- **ISSUE-09 — MITIGATION OWNER ACCEPTED / CI PENDING / REPORTER CONFIRMATION
+  PENDING:** 7/7 PASS in a real Plasma/Wayland session:
+  1. Application Launcher — repeated open/close;
+  2. Downloads Stack — repeated open/close;
+  3. fast switching between Launcher and Downloads Stack;
+  4. closing a popup by clicking the desktop;
+  5. closing a popup by clicking another application;
+  6. transparency and blur correctness;
+  7. no KDockW crash or hang.
+
+Combined owner result: **19/19 PASS**. The upstream KDE bug 522547 reporter is
+not contacted; reporter confirmation remains pending because the reply draft is
+not published. The KWindowSystem < 6.32 residual limitation for disabling blur
+on a still-visible popup remains documented and unchanged.
+
+### Product tree identity check
+
+`git diff baea416..HEAD -- src tests tools .github CMakeLists.txt packaging
+CHANGELOG.md` is empty; only QA/Obsidian/state documentation changed after the
+accepted product commit. The accepted product tree therefore equals `baea416`.
