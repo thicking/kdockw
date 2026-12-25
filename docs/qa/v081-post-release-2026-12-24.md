@@ -327,3 +327,146 @@ reorder restores the clean list. `TasksModel::syncLaunchers()` already calls
   use `tools/kdockw-v081-dev-start --profile v081-acceptance` (add
   `--task-diagnostics` for `moveDockEntry` traces). No Plasma/KWin restart was
   performed.
+
+## 2026-12-25 — Owner acceptance PASS, trace recovery and final branch audit
+
+### DND-ICON-REG-01 status: OWNER ACCEPTED / CI PENDING
+
+The owner completed manual acceptance of candidate `baea416`, GNU Build ID
+`613f505985d667522df4794cad466605f347a118`: **12/12 PASS**.
+
+Confirmed by the owner in a real Plasma/Wayland session:
+
+- moving a running pinned application left and right;
+- returning to the original position;
+- repeated reorders;
+- moving a non-running pinned application;
+- moving across a Folder Stack and widgets;
+- grouped windows of one application;
+- no duplicates in Task Manager;
+- no foreign icons or letter placeholders;
+- no flicker or noticeable delays;
+- stability without a Task Manager refresh.
+
+The successful code is unchanged. No further product edit was made in this
+follow-up.
+
+### Latest opt-in trace analysis (2026-12-25)
+
+Analyzed session in `diagnostics/v081-dev/logs/kdockw.log`, lines
+34813–40588 (start timestamp `138209.093`, profile `v081-trace`). The
+read-only analyzer/evidence is retained in
+`.agent-work/sessions/dnd-icon-reg-01-acceptance-2026-12-25/`.
+
+Session-level counts:
+
+- `moveDockEntry request`: 2; `moveDockEntry applied`: 2; both
+  `path=moveSyncLaunchers taskOrderChanged=true`.
+- `drag drop`: 2 (`Kate -> OpenCode`, then `Kate -> AnyDesk`).
+- `tasks rowsMoved`: 2 (`start=20/end=20/destinationChild=25`, then
+  `start=24/end=24/destinationChild=21`).
+- `tasks layoutChanged`: 4 (2 per move); `tasks modelReset`: 0.
+- `tasks dataChanged rows=0-28 roles=QList(268)` (`HasLauncher`): 2.
+- `iconName EMPTY`: 0; `iconRevision NULL`: 0.
+
+Invariant check of the rebuild after each move:
+
+- the pre-move/after-move and stable snapshots contain **33/33** rows with
+  **28 pinned Task rows**; every pinned Task row has a valid, unique
+  `taskIndex`, matching launcher URL, `taskDataPresent=true`, and a
+  non-empty icon; the unpinned Spectacle row is preserved and unique;
+- TaskManager diagnostic snapshots after each move report
+  `rows=29 windows=9 launchers=20` (later `windows=11` after a new grouped
+  Konsole window appears), with no duplicate root application row; the
+  presentation stays stable without a TaskManager refresh;
+- `moveDockEntry applied` reports `entries=33 taskRows=29` both times and the
+  final rebuilds at `138215.325` and `138219.714` are clean; later unrelated
+  window events keep the same clean row invariants.
+
+The synchronous trace also contains short-lived intermediate rebuild
+snapshots during each move: line 37945 (`138215.315`, Proxy Reset
+`taskIndex=-1`) and line 38593 (`138219.704`, LocalSend `taskIndex=-1`),
+followed by clean rebuilds at `138215.320/321/325` and
+`138219.708/710/714`. These intermediate states are inside the synchronous
+`TasksModel::move()` + `syncLaunchers()` sequence before the final
+invalidation/rebuild; they are not persistent, and the owner confirmed no
+visible flicker, no wrong final icon and no delay. Under opt-in tracing the
+extra logging of thousands of QML source changes makes the observed
+synchronous interval ~60–75 ms; the non-traced owner acceptance confirmed no
+noticeable delay. This is recorded as an observation, not a blocker and not
+a reason to change accepted code.
+
+### Final audit of `main..fix/v081-post-release`
+
+Baseline `main@9c12ef9`; branch head `9ccbcfe`. Net diff: 27 files, 2246
+insertions / 35 deletions, 19 commits, no push/merge/version bump/tag/release.
+
+- **ISSUE-09 (Wayland popup crash, P1):** `PopupGlass.qml` now never calls
+  `KWindowEffects` for a hidden or disappearing target; switching only
+  disables a still-visible old window. The regression
+  `test_popupCloseDoesNotDisableGlassOnHiddenWindow` in
+  `tests/qml/tst_downloads_stack.qml` passes in full QML CTest. Residual
+  limitation remains for explicitly disabling blur while a popup is still
+  visible on KWindowSystem < 6.32; owner live acceptance for this mitigation
+  is not separately recorded in the 2026-12-25 DND acceptance result.
+- **DND-ICON-REG-01 (P2):** final implementation is
+  `DockModel::moveDockEntry()` -> `TasksModel::move()` + `syncLaunchers()` for
+  Task-order changes, exact mixed `DockEntriesModel` order, presentation
+  pre-refresh, targeted changed-row notifications, stable-URL icon fallback,
+  and derived diagnostic tracing. `refreshActivatedLauncherFilter()`, the
+  old passing-independent KWin test, and the orphan mock change are gone.
+  The KDE bug draft has the correct `TaskGroupingProxyModel` root cause and
+  `ac7651caf5f1`; not published. Owner accepted 12/12; CI pending.
+- **CI-IMAGES-403 (P2):** both Dockerfiles use the KDE GitHub mirror fallback
+  after invent.kde.org and verify `FETCH_HEAD` equals the pinned
+  `SWAS_COMMIT`. Local fetch-path verification was recorded; actual CI image
+  rebuild/push is pending. Because both Dockerfiles changed, the image input
+  hashes changed (`ctest-fedora-43-a90e5089daa2`; runtime/builder hashes for
+  required targets are recomputed by `tests/distro/image-ref.sh`); a PR CI
+  run may build the missing ctest image locally, while the CI-images workflow
+  should publish the new refs after a main push.
+- **Repository hygiene/scope:** `ISSUE-09` and CI-IMAGES-403 files are
+  unchanged by the DND follow-up; production `/usr/bin/kdockw`, user
+  `kdockwrc`, and `branding/kdockw3.png` were untouched. Local build/test
+  artifacts and `.agent-work/` evidence are retained; no code defect was
+  found in the final audit.
+
+### Local test status and CI readiness
+
+- Local non-nested Production CTest: **350/350 passed** (367 registered);
+  Diagnostic: **357/357 passed**, 1 opt-in Wayland skip (374 registered).
+  The 17 nested-KWin tests are built in both configurations but were not run
+  locally by explicit constraint (no nested compositor on the work host).
+- New integration test `tests/kwin/test_dock_entry_reorder.cpp` is built
+  into `kdockw_dock_entry_reorder_tests`, registered in
+  `tests/kwin/CMakeLists.txt` when `kwin_wayland` and `dbus-run-session` are
+  found, has timeout 300 s, and is not excluded by `ctest -LE e2e`. It uses
+  `run-with-kwin.sh`, unique test app IDs and `QTemporaryDir`, so it is
+  parallel-safe. The CI `ctest-image` (`tests/appium/Dockerfile`) includes
+  `kwin-wayland`, `dbus-tools`, `plasma-workspace-devel`, `kf6-kservice-devel`
+  and icon themes; `.github/workflows/e2e.yml` runs `ctest -LE e2e` on
+  `tests/**` changes and `ci.yml` marks build tests applicable for PRs.
+- **Negative control:** no dedicated CI job is configured. The test is
+  expected to fail on the previous candidate (`51eb2c7` or reverting the
+  `baea416` product hunk while keeping the test files) because the old
+  `moveDockEntry()` only updates entries and calls `setLauncherList()`; the
+  presentation rebuild is queued, so `settleAndCheck()` observes stale row
+  order/duplicate mapping instead of the moved expected order. A one-off CI
+  negative-control run should apply the test-only
+  `tests/kwin/test_dock_entry_reorder.cpp` + CMake registration on the old
+  revision and run `kdockw_dock_entry_reorder_tests`; **NOT VERIFIED locally**
+  because nested KWin is prohibited on this host.
+
+### Remaining v0.8.1 release blockers / pending gates
+
+1. No push/merge/version bump has been performed by instruction; exact-SHA
+   CI Build & tests (including the new nested-KWin test and negative control)
+   and required Distro E2E/packaging checks remain unrun.
+2. ISSUE-09 mitigation has no separately recorded owner live acceptance for
+   this v0.8.1 candidate; confirm it during owner acceptance before release.
+3. CI-IMAGES-403 requires the changed Dockerfiles' image refs to be built
+   and published (or rebuilt locally by the first CI run); no actual CI
+   image run has occurred.
+4. Release preparation (version bump, release notes/tag/GitHub Release) is
+   explicitly out of scope and not started. DND-ICON-REG-01 is OWNER
+   ACCEPTED / CI PENDING, not released.

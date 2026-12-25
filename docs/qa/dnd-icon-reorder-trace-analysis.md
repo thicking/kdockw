@@ -114,3 +114,26 @@ Regression test idea: extend the `MovableTasksModel` fixture to cover a
 rebuild where a surviving row's `taskIndex` changes (e.g. to `-1` and
 back) and assert that `dataChanged` is emitted for that row during the
 rebuild even when the pre-refresh already applied the desired field.
+
+## 2026-12-25 — owner acceptance trace on candidate `baea416`
+
+Session `diagnostics/v081-dev/logs/kdockw.log`, lines 34813–40588, profile
+`v081-trace`, GNU Build ID `613f505985d667522df4794cad466605f347a118`.
+The two logged drags (`Kate -> OpenCode`, then `Kate -> AnyDesk`) each run
+`moveDockEntry request` with `taskOrderChanged=true`, one
+`tasks rowsMoved`, two `tasks layoutChanged`, and one
+`dataChanged rows=0-28 roles=QList(268)`; `tasks modelReset` is absent and
+`moveDockEntry applied` reports `path=moveSyncLaunchers`, `entries=33`,
+`taskRows=29`.
+
+Every stable rebuild after a move has 33/33 presentation rows and 28 pinned
+Task rows with valid, unique `taskIndex`, matching launcher URLs, and
+non-empty icons; the unpinned Spectacle row remains. TaskManager snapshots
+remain `rows=29 windows=9 launchers=20` with no duplicate root application
+rows. Transient intermediate rebuilds inside the synchronous move show one
+pinned row with `taskIndex=-1` (Proxy Reset at `138215.315`, LocalSend at
+`138219.704`); the following clean rebuilds (`138215.320`–`138215.325`,
+`138219.708`–`138219.714`) restore the invariant, and the owner confirmed no
+visible flicker, wrong icon, duplicate, placeholder or delay. `iconName
+EMPTY` and `iconRevision NULL` are both 0 in the session. Full analyzer
+evidence: `.agent-work/sessions/dnd-icon-reg-01-acceptance-2026-12-25/`.
