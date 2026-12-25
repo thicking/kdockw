@@ -500,3 +500,28 @@ on a still-visible popup remains documented and unchanged.
 `git diff baea416..HEAD -- src tests tools .github CMakeLists.txt packaging
 CHANGELOG.md` is empty; only QA/Obsidian/state documentation changed after the
 accepted product commit. The accepted product tree therefore equals `baea416`.
+
+## 2026-12-25 — CI qualification completed
+
+Final tested candidate: `5c9a315c6471a0a7c766683a366a2de9552f91e9` (product
+code identical to accepted `baea416`; only the new KWin test's CI setup was
+fixed after the first run exposed an absent CI icon `text-editor` and two test
+assumptions). Evidence is in `docs/qa/v081-ci-qualification-2026-12-25.md`:
+
+- CI images run `51714094862` SUCCESS; CI-IMAGES-403 fallback verified on all
+  three distro runtime builds (invent.kde.org 403 -> github.com/KDE, FETCH_HEAD
+  = pinned `d45a21e8f1b3591dc921f0be85f1ecd834cbe413`).
+- Build & tests exact SHA `5c9a315` run `51716043818`: 367/367 CTest,
+  `kdockw_dock_entry_reorder_tests` Passed 8.39s; release tooling 164 OK / 1
+  opt-in skip.
+- Negative control run `51716073412` on old product `51eb2c7` + updated test
+  (`9d290f7`): only `kdockw_dock_entry_reorder_tests` failed, 20 assertions all
+  on DND invariants (`taskPositions` 14, `pinnedRowIds` 6); no build/env
+  failures. Temporary branch deleted.
+- Distro E2E exact SHA `5c9a315` run `51716875314`: 708 passed, 0 failed
+  (Ubuntu 230+12+1, Debian 222, Fedora 230+12+1; expected skips).
+- Local clean install/remove and v0.8.0 -> candidate same-version overwrite
+  preserving `kdockwrc` PASS on Debian 13, Ubuntu 26.04, Fedora 45. Package
+  version intentionally unchanged (`0.8.0-1`).
+- Verdict: **READY** for v0.8.1 release preparation; no merge/version bump/
+  tag/release/publication performed.
