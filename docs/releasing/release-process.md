@@ -134,6 +134,14 @@ matched the manifest and published checksums. Issue #9 remains open pending
 reporter confirmation after the mitigation reply posted on the release
 ([comment](https://github.com/thicking/kdockw/issues/9#issuecomment-8062630580)).
 
+Catalog note (2026-12-25): the existing KDockW KDE Store card is
+[2382610](https://store.kde.org/p/2382610/) (owner `thicking`), verified via
+OCS API at version `0.8.0`; its v0.8.1 update packet awaits owner
+authentication. Krema record `2376676` is unrelated and must not be edited.
+Release-tooling debt: `prepare_submission_kit.py` still requires legacy
+`vX.Y.Z` tags and `release_stores.py` still pins Krema record `2376676`
+instead of card `2382610`; see `docs/qa/kde-store-2382610-2026-12-25.md`.
+
 AUR, OBS, COPR, and Launchpad/PPA are inactive. Optional adapter scripts may
 remain in the repository, but the release CLI's `all` selection means GitHub
 only. No release preflight or gate may require credentials, accounts, projects,

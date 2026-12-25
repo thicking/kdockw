@@ -60,24 +60,25 @@
     }
   ],
   "submission": {
-    "entry_url": "https://store.kde.org/",
-  "target_status": "proposed-project",
+    "entry_url": "https://store.kde.org/p/2382610/",
+    "target_status": "existing",
     "steps": [
-      "No KDockW listing is configured. Record 2376676 is Krema by Byeonghoon Yoo and must not be edited for KDockW.",
-      "A separately authorized KDockW listing would need to be created by its maintainer. This offline packet does not create an account, listing, or publication.",
-      "Only after an authorized listing exists, verify its identity and owner publicly before preparing an update packet."
+      "Update the existing KDockW KDE Store card 2382610 (https://store.kde.org/p/2382610/), owned by thicking; do not create a new card.",
+      "Record 2376676 is Krema by Byeonghoon Yoo and is unrelated to KDockW; do not edit it.",
+      "The authenticated update requires the owner's KDE Store session; offline tooling does not authenticate or publish."
     ]
   },
   "evidence_urls": [
-    "https://store.kde.org/",
+    "https://store.kde.org/p/2382610/",
     "https://github.com/{{repository}}/releases/tag/{{tag}}",
     "https://raw.githubusercontent.com/{{repository}}/{{commit}}/src/com.thicking.kdockw.metainfo.xml"
   ],
   "evidence_notes": [
-    "KDockW has no verified KDE Store listing. Public record 2376676 is Krema and is retained only as a do-not-edit identity guard."
+    "KDockW card 2382610 was verified read-only via OCS on 2026-12-25 at version 0.8.0 (owner thicking); the v0.8.1 update packet is prepared separately. Record 2376676 is Krema (isac322) and is kept only as a do-not-edit identity guard."
   ],
   "limitations": [
-    "This schema is preparation metadata only. No KDockW KDE Store listing or authenticated submission form has been verified.",
+    "This schema is legacy preparation metadata only. The schema tag assumptions are incompatible with current kdockw-vX.Y.Z release tags and observed_release is a stale baseline; release_stores.py still pins Krema record 2376676 instead of KDockW card 2382610.",
+    "No authenticated KDE Store write was attempted; the public card remains 0.8.0 until the owner updates it manually.",
     "The staged media are existing KDockW icon and website artwork; no screenshots or replacement logo were invented."
   ]
 }

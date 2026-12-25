@@ -118,4 +118,4 @@ Before any public announcement:
 - Search Console and Bing Webmaster account access was not available in this environment. The public sitemap and `robots.txt` are reachable. Sampled public search queries returned no results; this does not prove the site is absent from either index.
 - The Pages site deployed on main commit `5c29dd6d8ede819bad094c2a0f42dd9146c3d282` (run 42468222323).
 - No posts were published. Prepared drafts are in `marketing/discovery-drafts.md`.
-- KDE Store/Pling is a possible discovery listing for libre software, but no KDockW listing was found or submitted. See the provider's [creator FAQ](https://store.kde.org/faq-pling); account ownership and any listing decision remain with the project owner.
+- KDE Store/Pling is a possible discovery listing for libre software. The owner-confirmed KDockW card is [record 2382610](https://store.kde.org/p/2382610/), currently public at version 0.8.0; its v0.8.1 catalog update is prepared and requires the owner's manual update. See the provider's [creator FAQ](https://store.kde.org/faq-pling).

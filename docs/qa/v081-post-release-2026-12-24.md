@@ -543,6 +543,9 @@ assumptions). Evidence is in `docs/qa/v081-ci-qualification-2026-12-25.md`:
 - Pages run `51764941249` succeeded; live site shows v0.8.1.
 - Issue #9 reply posted: https://github.com/thicking/kdockw/issues/9#issuecomment-8062630580
   (issue remains OPEN pending reporter confirmation).
-- KDE Store: no verified KDockW listing exists (record 2376676 is Krema);
-  no new card created; offline owner update packet prepared.
+- KDE Store (corrected 2026-12-25): existing KDockW card **2382610**
+  (https://store.kde.org/p/2382610/) verified via OCS API, owner `thicking`,
+  currently version `0.8.0`; record `2376676` is Krema (`isac322`) and is
+  unrelated. No new card created; v0.8.1 update packet prepared and awaiting
+  owner authentication. Details: `docs/qa/kde-store-2382610-2026-12-25.md`.
 - Final report: `docs/qa/v081-release-2026-12-25.md`.
