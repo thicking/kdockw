@@ -113,6 +113,27 @@ the Fedora RPM and `SHA256SUMS`; every downloaded asset matched the manifest
 and published checksums. The Trash widget contribution by `@svan71` is credited
 in the release notes. Issue #3 remains open/blocked and is not claimed fixed.
 
+KDockW v0.8.1 was published as the stable release on 2026-12-25 from commit
+`2dd5f7ed7a0c661eb17bcbbde44e66bf038f4bcf` with signed tag `kdockw-v0.8.1`
+(tag object `c7551bb8b35d3b8f339422cc029f42a087f8bd07`), verified with the
+pinned signing key. Exact-SHA Build & tests
+[51730364994](https://github.com/thicking/kdockw/actions/runs/51730364994)
+passed Release tooling 164 tests with one opt-in skip and CTest 367/367;
+Distro E2E [51730380372](https://github.com/thicking/kdockw/actions/runs/51730380372)
+passed on Debian 13 (222 passed, 21 skipped), Ubuntu 26.04 (230 passed,
+13 skipped, plus two-output 12 and three-output 1) and Fedora 45 (230 passed,
+13 skipped, plus 12 and 1), **708 passed with zero failures**. Package install
+and real `0.8.0 -> 0.8.1` package-manager upgrades preserving `kdockwrc`
+passed on all three targets. Pages
+[51764941249](https://github.com/thicking/kdockw/actions/runs/51764941249)
+deployed the site. The public
+[GitHub Release](https://github.com/thicking/kdockw/releases/tag/kdockw-v0.8.1)
+is Latest with `draft=false`, `prerelease=false` and contains the source
+archive, both DEBs, the Fedora RPM and `SHA256SUMS`; every downloaded asset
+matched the manifest and published checksums. Issue #9 remains open pending
+reporter confirmation after the mitigation reply posted on the release
+([comment](https://github.com/thicking/kdockw/issues/9#issuecomment-8062630580)).
+
 AUR, OBS, COPR, and Launchpad/PPA are inactive. Optional adapter scripts may
 remain in the repository, but the release CLI's `all` selection means GitHub
 only. No release preflight or gate may require credentials, accounts, projects,

@@ -525,3 +525,24 @@ assumptions). Evidence is in `docs/qa/v081-ci-qualification-2026-12-25.md`:
   version intentionally unchanged (`0.8.0-1`).
 - Verdict: **READY** for v0.8.1 release preparation; no merge/version bump/
   tag/release/publication performed.
+
+## 2026-12-25 — KDockW v0.8.1 Stable published
+
+- Final owner acceptance: **25/25 PASS** (pre-release 19/19 + final installed
+  production package 6/6: error-free upgrade, preserved settings/icon layout,
+  pinned-app drag works, Application Launcher and Downloads Stack work, no
+  appearance/performance regressions, Settings shows 0.8.1).
+- Release commit `2dd5f7ed7a0c661eb17bcbbde44e66bf038f4bcf` fast-forwarded to
+  `main`; signed tag `kdockw-v0.8.1` (tag object
+  `c7551bb8b35d3b8f339422cc029f42a087f8bd07`), verified with pinned key
+  `90798370719E91DDE1D5028AAA660B7C5AB258E7`.
+- GitHub Release https://github.com/thicking/kdockw/releases/tag/kdockw-v0.8.1
+  published `2026-12-25T09:44:31Z` as Latest Stable (`draft=false`,
+  `prerelease=false`); all five assets downloaded and verified against
+  `SHA256SUMS`.
+- Pages run `51764941249` succeeded; live site shows v0.8.1.
+- Issue #9 reply posted: https://github.com/thicking/kdockw/issues/9#issuecomment-8062630580
+  (issue remains OPEN pending reporter confirmation).
+- KDE Store: no verified KDockW listing exists (record 2376676 is Krema);
+  no new card created; offline owner update packet prepared.
+- Final report: `docs/qa/v081-release-2026-12-25.md`.
